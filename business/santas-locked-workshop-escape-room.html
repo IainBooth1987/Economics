@@ -1100,10 +1100,32 @@ function wireDraw(w){ const svg=w.querySelector('svg.wsvg'); if(!svg) return; sv
     a.classList.add('linked'); a.style.borderLeftColor=c; bb.classList.add('linked'); bb.style.borderLeftColor=c; } }
 window.addEventListener('resize',()=>document.querySelectorAll('#pzBody .wire').forEach(wireDraw));
 
+/* Shuffle answer options each time a puzzle opens, so the order never gives the answer away.
+   - Dropdowns with 4+ options: one shared shuffled order per option list, never left as 1,2,3...
+   - Multiple choice: options shuffled unless they are all numbers (kept in their natural order).
+   Values are unchanged, so checking, hints, the answer view and the printed key all still work. */
+function mixRaw(e){
+  const groups={};
+  e.querySelectorAll('select[data-ans]').forEach(s=>{ const o=[...s.options].slice(1); if(o.length<4) return; const k=o.map(x=>x.value).join('\u0001'); (groups[k] ||= []).push(s); });
+  Object.values(groups).forEach(sels=>{
+    const vals=[...sels[0].options].slice(1).map(x=>x.value);
+    const pos=v=>vals.indexOf(v);
+    let order, tries=0;
+    do{ order=shuffle(vals); tries++; }
+    while(tries<30 && (order.every((v,i)=>v===vals[i]) || (sels.length>1 && sels.every((s,i)=>i===0||order.indexOf(s.dataset.ans)>order.indexOf(sels[i-1].dataset.ans)))));
+    sels.forEach(s=>{ const map={}; [...s.options].slice(1).forEach(x=>map[x.value]=x); order.forEach(v=>s.appendChild(map[v])); });
+  });
+  e.querySelectorAll('.mcq').forEach(m=>{
+    const o=[...m.querySelectorAll('.opt')]; if(o.length<3) return;
+    if(o.every(x=>/^[\s£$€%\-−–.,0-9kmbn×x()]+$/i.test(x.textContent.trim()))) return;
+    shuffle(o).forEach(x=>m.appendChild(x));
+  });
+  return e;
+}
 const W = {
   h:{ render:b=>mk('h4',null,b.x), answer:b=>`<h4>${b.x}</h4>` },
   data:{ render:b=>mk('div','data',b.x), answer:b=>`<div class="data">${b.x}</div>` },
-  raw:{ render:b=>mk('div','blk',b.html), check:gCheck, solve:gSolve, answer:b=>gAnswer(b.html) },
+  raw:{ render:b=>mixRaw(mk('div','blk',b.html)), check:gCheck, solve:gSolve, answer:b=>gAnswer(b.html) },
 
   /* ---- connect-the-wires matching ---- */
   wire:{ render(b){ const w=mk('div','wire'); const L=mk('div','wcol',`<div class="wcolh">${b.lh||''}</div>`), R=mk('div','wcol',`<div class="wcolh">${b.rh||''}</div>`);
@@ -1155,7 +1177,7 @@ const W = {
 
   /* ---- true / false switches ---- */
   tf:{ render(b){ const w=mk('div'); w.innerHTML=instr('Decide whether each statement is true or false.');
-      b.items.forEach(([t,a])=>{ const r=mk('div','tfrow',`<span>${t}</span><span class="tfb"><button type="button" class="t">True</button><button type="button" class="f">False</button></span>`); r.dataset.a=a?'T':'F';
+      shuffle(b.items).forEach(([t,a])=>{ const r=mk('div','tfrow',`<span>${t}</span><span class="tfb"><button type="button" class="t">True</button><button type="button" class="f">False</button></span>`); r.dataset.a=a?'T':'F';
         r.addEventListener('click',e=>{ const bt=e.target.closest('button'); if(!bt) return; sfx.click(); r.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===bt)); r.dataset.v=bt.classList.contains('t')?'T':'F'; r.classList.remove('ok','bad'); });
         w.appendChild(r); }); return w; },
     check(w,b){ let ok=0,blank=0; w.querySelectorAll('.tfrow').forEach(r=>{ r.classList.remove('ok','bad'); if(!r.dataset.v) blank++; const g=r.dataset.v===r.dataset.a; r.classList.add(g?'ok':'bad'); if(g) ok++; }); return {ok,total:b.items.length,blank}; },
