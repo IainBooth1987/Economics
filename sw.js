@@ -16,7 +16,7 @@
    change VERSION below (e.g. "v2") and upload this file.
    ============================================================ */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const PAGES = 'bizomics-pages-' + VERSION;
 const ASSETS = 'bizomics-assets-' + VERSION;
 const CORE = 'bizomics-core-' + VERSION;
