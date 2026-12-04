@@ -190,6 +190,18 @@ const CATEGORY_COLOURS = {
     "#biz-theme-toggle:focus-visible{outline:2px solid #f59e0b;outline-offset:2px;}",
     ".bn-light#biz-theme-toggle{--bn-bg:#ffffff;--bn-bd:rgba(15,23,42,0.12);--bn-tx:#0f172a;box-shadow:0 6px 20px rgba(15,23,42,0.1);}",
     "body.biz-nav-open #biz-theme-toggle{opacity:0;pointer-events:none;}",
+
+    /* ---- Print button for pages that don't have their own ---- */
+    "#biz-print-btn{--bn-bg:#0e1424;--bn-bd:rgba(255,255,255,0.12);--bn-tx:#f1f5f9;",
+      "position:fixed;left:16px;z-index:2147483000;width:42px;height:42px;border-radius:12px;padding:0;",
+      "display:grid;place-items:center;cursor:pointer;background:var(--bn-bg);color:var(--bn-tx);border:1px solid var(--bn-bd);",
+      "box-shadow:0 6px 20px rgba(0,0,0,0.25);transition:border-color .15s,transform .15s;}",
+    "#biz-print-btn:hover{border-color:#f59e0b;transform:translateY(-1px);}",
+    "#biz-print-btn:focus-visible{outline:2px solid #f59e0b;outline-offset:2px;}",
+    ".bn-light#biz-print-btn{--bn-bg:#ffffff;--bn-bd:rgba(15,23,42,0.12);--bn-tx:#0f172a;box-shadow:0 6px 20px rgba(15,23,42,0.1);}",
+    "body.biz-nav-open #biz-print-btn{opacity:0;pointer-events:none;}",
+    ".bz-print-header{display:none;}",
+    "@media print{#biz-print-btn{display:none!important;}}",
     "html.bz-invert{filter:invert(1) hue-rotate(180deg);}",
     "html.bz-invert img,html.bz-invert video,html.bz-invert canvas,html.bz-invert iframe,html.bz-invert picture,",
       "html.bz-invert embed,html.bz-invert object,html.bz-invert [data-no-invert]{filter:invert(1) hue-rotate(180deg);}",
@@ -198,6 +210,7 @@ const CATEGORY_COLOURS = {
     "@media (prefers-reduced-motion:reduce){#biz-nav-panel,#biz-nav-overlay,#biz-nav-toggle{transition:none;}}"
   ].join("");
   var style = document.createElement("style");
+  style.id = "biz-nav-styles";
   style.textContent = css;
   document.head.appendChild(style);
 
@@ -388,6 +401,84 @@ const CATEGORY_COLOURS = {
     });
   }
   overlay.addEventListener("click", closeNav);
+  // ---- Print button ----
+  // Pages without their own Print button get one in the bottom-left stack.
+  // Pages without their own print layout also get the BIZ-OMICS print
+  // layout: black serif text on white, a BIZ-OMICS header, and no menus,
+  // buttons, tabs, inputs or diagrams.
+  (function () {
+    var hasPrintBtn = !!document.querySelector("[onclick*='print(']") ||
+      Array.prototype.some.call(document.querySelectorAll("button,a,[role='button']"), function (el) {
+        return el.id !== "biz-print-btn" && /^\W*print\b/i.test((el.textContent || "").trim());
+      });
+    var hasPrintCss = false;
+    try {
+      Array.prototype.forEach.call(document.styleSheets, function (sh) {
+        if (sh.ownerNode && sh.ownerNode.id === "biz-nav-styles") return;
+        var rules; try { rules = sh.cssRules; } catch (e) { return; }
+        if (sh.media && /print/.test(sh.media.mediaText)) hasPrintCss = true;
+        Array.prototype.forEach.call(rules || [], function (r) {
+          if (r.media && /print/.test(r.media.mediaText)) hasPrintCss = true;
+        });
+      });
+    } catch (e) {}
+
+    if (!hasPrintCss) {
+      var title = (document.title || "").replace(/\s*[|\u2014\u2013\u00b7-]\s*BIZ-OMICS.*$/i, "").trim();
+      var hdr = document.createElement("div");
+      hdr.className = "bz-print-header";
+      hdr.innerHTML = "<strong>BIZ-OMICS</strong><span></span>";
+      hdr.lastChild.textContent = title;
+      document.body.insertBefore(hdr, document.body.firstChild);
+      var ps = document.createElement("style");
+      ps.id = "biz-print-styles";
+      ps.media = "print";
+      ps.textContent = [
+        "@page{margin:15mm;}",
+        "html,body{background:#fff!important;height:auto!important;overflow:visible!important;}",
+        "body{font-family:Georgia,'Times New Roman',serif!important;font-size:11.5pt!important;line-height:1.5!important;}",
+        "*,*::before,*::after{color:#000!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;}",
+        "*{position:static!important;min-height:0!important;max-height:none!important;overflow:visible!important;transform:none!important;animation:none!important;}",
+        "section,main,article,header,footer,.hero,.section{height:auto!important;}",
+        "h1,h2,h3,h4,h5,h6,p,li,td,th,dd,dt,blockquote,span,div,strong,em,label{font-family:Georgia,'Times New Roman',serif!important;}",
+        "h2{page-break-before:auto;break-after:avoid;}h1,h2,h3,h4{break-after:avoid;}",
+        "nav,header nav,button,input,select,textarea,svg,canvas,video,iframe,[role='tablist'],[role='tab'],.tabs,.tab-bar,.filter-bar,.filters,.controls,.toolbar,",
+        "#biz-nav-toggle,#biz-theme-toggle,#biz-print-btn,#biz-nav-panel,#biz-nav-overlay{display:none!important;}",
+        "table{border-collapse:collapse!important;}td,th{border:1px solid #999!important;padding:4pt!important;}",
+        "a{text-decoration:none!important;}",
+        "img{max-width:100%!important;break-inside:avoid;}",
+        ".bz-print-header{display:flex!important;justify-content:space-between;align-items:baseline;border-bottom:2px solid #000!important;",
+          "padding-bottom:6pt;margin-bottom:14pt;font-size:10pt;}",
+        ".bz-print-header strong{font-size:13pt;letter-spacing:.02em;}"
+      ].join("");
+      document.head.appendChild(ps);
+    }
+
+    if (hasPrintBtn) return;
+    var pb = document.createElement("button");
+    pb.id = "biz-print-btn";
+    pb.type = "button";
+    pb.setAttribute("aria-label", "Print this page");
+    pb.title = "Print this page";
+    pb.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>';
+    document.body.appendChild(pb);
+    function place() {
+      var themeBtn = document.getElementById("biz-theme-toggle");
+      if (BOTTOM || !document.getElementById("biz-nav-toggle")) {
+        var gap = themeBtn ? 120 : 68;
+        pb.style.bottom = "calc(" + gap + "px + env(safe-area-inset-bottom,0px))";
+        pb.style.top = "auto";
+      } else {
+        pb.style.top = "14px"; pb.style.bottom = "auto";
+        pb.style.left = themeBtn ? "116px" : "66px";
+      }
+      pb.classList.toggle("bn-light", toggle.classList.contains("bn-light"));
+    }
+    place();
+    window.addEventListener("load", function () { setTimeout(place, 1600); });
+    pb.addEventListener("click", function () { window.print(); });
+  })();
+
   document.getElementById("biz-nav-close").addEventListener("click", closeNav);
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && panel.classList.contains("open")) closeNav();
