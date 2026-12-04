@@ -110,7 +110,7 @@ const CATEGORY_COLOURS = {
   // ---- Styles ----
   var css = [
     "#biz-nav-toggle{--bn-bg:#0e1424;--bn-bd:rgba(255,255,255,0.12);--bn-tx:#f1f5f9;",
-      "position:fixed;top:14px;left:16px;z-index:298;width:42px;height:42px;border-radius:12px;",
+      "position:fixed;top:14px;left:16px;z-index:2147483000;width:42px;height:42px;border-radius:12px;",
       "border:1px solid var(--bn-bd);background:var(--bn-bg);color:var(--bn-tx);cursor:pointer;",
       "display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,0.3);",
       "transition:border-color .2s,transform .2s,opacity .2s;}",
@@ -120,11 +120,11 @@ const CATEGORY_COLOURS = {
     "body.biz-nav-open #biz-nav-toggle{opacity:0;pointer-events:none;}",
 
     "#biz-nav-overlay{position:fixed;inset:0;background:rgba(3,6,14,0.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);",
-      "z-index:299;opacity:0;pointer-events:none;transition:opacity .25s;}",
+      "z-index:2147483001;opacity:0;pointer-events:none;transition:opacity .25s;}",
     "#biz-nav-overlay.open{opacity:1;pointer-events:auto;}",
 
     "#biz-nav-panel{--p-bg:#0b1120;--p-bg2:#111a2e;--p-bd:rgba(255,255,255,0.08);--p-tx:#f1f5f9;--p-mu:#94a3b8;--p-hover:rgba(255,255,255,0.05);",
-      "position:fixed;top:0;left:0;bottom:0;width:320px;max-width:86vw;z-index:300;",
+      "position:fixed;top:0;left:0;bottom:0;width:320px;max-width:86vw;z-index:2147483002;",
       "background:radial-gradient(ellipse 120% 40% at 0% 0%,rgba(245,158,11,0.08),transparent 60%),var(--p-bg);",
       "border-right:1px solid var(--p-bd);box-shadow:20px 0 60px rgba(0,0,0,0.35);",
       "transform:translateX(-102%);transition:transform .32s cubic-bezier(.2,.8,.2,1);",
@@ -179,7 +179,22 @@ const CATEGORY_COLOURS = {
 
     "@media (max-width:600px){#biz-nav-toggle{top:12px;left:12px;}}",
     "#biz-nav-toggle.bn-bottom{top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:16px;}",
-    "@media print{#biz-nav-toggle,#biz-nav-panel,#biz-nav-overlay{display:none!important;}}",
+    "@media print{#biz-nav-toggle,#biz-nav-panel,#biz-nav-overlay,#biz-theme-toggle{display:none!important;}}",
+
+    /* ---- Light/dark switch for pages that don't have their own ---- */
+    "#biz-theme-toggle{--bn-bg:#0e1424;--bn-bd:rgba(255,255,255,0.12);--bn-tx:#f1f5f9;",
+      "position:fixed;left:16px;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:2147483000;width:42px;height:42px;border-radius:12px;",
+      "display:grid;place-items:center;cursor:pointer;background:var(--bn-bg);color:var(--bn-tx);border:1px solid var(--bn-bd);",
+      "box-shadow:0 6px 20px rgba(0,0,0,0.25);font-size:17px;line-height:1;padding:0;transition:border-color .15s,transform .15s;}",
+    "#biz-theme-toggle:hover{border-color:#f59e0b;transform:translateY(-1px);}",
+    "#biz-theme-toggle:focus-visible{outline:2px solid #f59e0b;outline-offset:2px;}",
+    ".bn-light#biz-theme-toggle{--bn-bg:#ffffff;--bn-bd:rgba(15,23,42,0.12);--bn-tx:#0f172a;box-shadow:0 6px 20px rgba(15,23,42,0.1);}",
+    "body.biz-nav-open #biz-theme-toggle{opacity:0;pointer-events:none;}",
+    "html.bz-invert{filter:invert(1) hue-rotate(180deg);}",
+    "html.bz-invert img,html.bz-invert video,html.bz-invert canvas,html.bz-invert iframe,html.bz-invert picture,",
+      "html.bz-invert embed,html.bz-invert object,html.bz-invert [data-no-invert]{filter:invert(1) hue-rotate(180deg);}",
+    "html.bz-invert picture img{filter:none;}",
+    "@media print{html.bz-invert,html.bz-invert *{filter:none!important;}}",
     "@media (prefers-reduced-motion:reduce){#biz-nav-panel,#biz-nav-overlay,#biz-nav-toggle{transition:none;}}"
   ].join("");
   var style = document.createElement("style");
@@ -289,6 +304,50 @@ const CATEGORY_COLOURS = {
   syncLight();
 
   toggle.addEventListener("click", function () { syncLight(); openNav(); });
+
+  // ---- Light/dark switch ----
+  // Pages with their own theme button keep it. Every other page gets a
+  // sun/moon button above the menu button. Switching to the page's
+  // opposite look flips its colours (photos, videos and 3D scenes are
+  // kept as they are). The choice is remembered across the whole site
+  // in the same "biz-omics-theme" setting the hub pages use.
+  var THEME_KEY = "biz-omics-theme";
+  var hasOwnSwitch = !!document.querySelector(
+    "button[id*='theme' i],button[class*='theme' i],a[id*='theme' i],[role='button'][id*='theme' i]," +
+    "[onclick*='Theme'],[onclick*='theme'],input[id*='theme' i]");
+  if (!hasOwnSwitch) {
+    var nativeLight = isLightPage();
+    var nativeBg = getComputedStyle(document.body).backgroundColor;
+    var themeBtn = document.createElement("button");
+    themeBtn.id = "biz-theme-toggle";
+    themeBtn.type = "button";
+    if (!BOTTOM) themeBtn.style.cssText = "top:14px;bottom:auto;left:66px;";
+    if (nativeLight) themeBtn.classList.add("bn-light");
+    document.body.appendChild(themeBtn);
+
+    var stored = null;
+    try { stored = localStorage.getItem(THEME_KEY); } catch (e) {}
+    function applyTheme(mode) {
+      var flip = (mode === "light") !== nativeLight;
+      var root = document.documentElement;
+      root.classList.toggle("bz-invert", flip);
+      if (flip && nativeBg && !/rgba?\(0, 0, 0, 0\)|transparent/.test(nativeBg)) root.style.backgroundColor = nativeBg;
+      else if (!flip) root.style.backgroundColor = "";
+      themeBtn.innerHTML = mode === "light"
+        ? '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+      themeBtn.setAttribute("aria-label", mode === "light" ? "Switch to dark mode" : "Switch to light mode");
+      themeBtn.title = themeBtn.getAttribute("aria-label");
+      current = mode;
+    }
+    var current = nativeLight ? "light" : "dark";
+    applyTheme(stored === "light" || stored === "dark" ? stored : current);
+    themeBtn.addEventListener("click", function () {
+      var next = current === "light" ? "dark" : "light";
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      applyTheme(next);
+    });
+  }
   overlay.addEventListener("click", closeNav);
   document.getElementById("biz-nav-close").addEventListener("click", closeNav);
   document.addEventListener("keydown", function (e) {
