@@ -288,14 +288,36 @@ const CATEGORY_COLOURS = {
   if (BOTTOM && toggle.id === "biz-nav-toggle") toggle.classList.add("bn-bottom");
 
   // Pages without a data-theme switch: match the button and panel to a light page background
-  function isLightPage() {
-    if (document.documentElement.getAttribute("data-theme") || document.body.getAttribute("data-theme")) return false;
-    var els = [document.body, document.documentElement];
-    for (var i = 0; i < els.length; i++) {
-      var m = getComputedStyle(els[i]).backgroundColor.match(/[\d.]+/g);
-      if (m && (m.length < 4 || parseFloat(m[3]) > 0)) return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) > 150;
+  // Judge light/dark by what is actually on screen: sample points across the
+  // viewport and find the first solid background behind each one.
+  function lum(c) { var m = (c || "").match(/[\d.]+/g); return m && m.length >= 3 ? (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) : null; }
+  function bgAt(x, y) {
+    var stack = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+    for (var i = 0; i < stack.length; i++) {
+      var el = stack[i];
+      if (/^biz-(nav-toggle|theme-toggle|nav-panel|nav-overlay)$/.test(el.id) || (el.closest && el.closest("#biz-nav-panel"))) continue;
+      var cs = getComputedStyle(el);
+      var m = cs.backgroundColor.match(/[\d.]+/g);
+      if (m && (m.length < 4 || parseFloat(m[3]) > 0.5)) return lum(cs.backgroundColor);
+      var cols = (cs.backgroundImage || "").match(/rgba?\([^)]*\)|#[0-9a-f]{6}\b/gi) || [];
+      for (var j = 0; j < cols.length; j++) {
+        var c = cols[j];
+        if (c.charAt(0) === "#") return lum("rgb(" + parseInt(c.substr(1, 2), 16) + "," + parseInt(c.substr(3, 2), 16) + "," + parseInt(c.substr(5, 2), 16) + ")");
+        var v = c.match(/[\d.]+/g);
+        if (v.length < 4 || parseFloat(v[3]) > 0.5) return lum(c);
+      }
     }
-    return true;
+    return 255; // nothing painted: the browser's white canvas
+  }
+  function isLightPage() {
+    var w = window.innerWidth, h = window.innerHeight, light = 0, dark = 0;
+    [0.1, 0.3, 0.5, 0.7, 0.9].forEach(function (fx) {
+      [0.1, 0.3, 0.5, 0.7, 0.9].forEach(function (fy) {
+        var l = bgAt(w * fx, h * fy);
+        if (l > 140) light++; else dark++;
+      });
+    });
+    return light >= dark;
   }
   function syncLight() {
     var light = isLightPage();
@@ -331,6 +353,7 @@ const CATEGORY_COLOURS = {
       var flip = (mode === "light") !== nativeLight;
       var root = document.documentElement;
       root.classList.toggle("bz-invert", flip);
+      themeBtn.classList.toggle("bn-light", nativeLight);
       if (flip && nativeBg && !/rgba?\(0, 0, 0, 0\)|transparent/.test(nativeBg)) root.style.backgroundColor = nativeBg;
       else if (!flip) root.style.backgroundColor = "";
       themeBtn.innerHTML = mode === "light"
@@ -341,10 +364,26 @@ const CATEGORY_COLOURS = {
       current = mode;
     }
     var current = nativeLight ? "light" : "dark";
-    applyTheme(stored === "light" || stored === "dark" ? stored : current);
+    var wanted = (stored === "light" || stored === "dark") ? stored : null;
+    applyTheme(wanted || current);
+    // Pages often finish drawing after this script runs (password screens,
+    // loaders, intro screens), so look again once everything has loaded.
+    function recheck() {
+      var flipped = document.documentElement.classList.contains("bz-invert");
+      nativeLight = isLightPage();
+      if (wanted) applyTheme(wanted);
+      else applyTheme((nativeLight !== flipped) ? "light" : "dark");
+      syncLight();
+    }
+    window.addEventListener("load", function () { setTimeout(recheck, 50); setTimeout(recheck, 1500); });
     themeBtn.addEventListener("click", function () {
+      // Re-check what's on screen (e.g. a password screen has since closed)
+      var flipped = document.documentElement.classList.contains("bz-invert");
+      nativeLight = isLightPage();
+      current = (nativeLight !== flipped) ? "light" : "dark";
       var next = current === "light" ? "dark" : "light";
       try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      wanted = next;
       applyTheme(next);
     });
   }
