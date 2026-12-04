@@ -356,7 +356,9 @@ const CATEGORY_COLOURS = {
     var themeBtn = document.createElement("button");
     themeBtn.id = "biz-theme-toggle";
     themeBtn.type = "button";
-    if (!BOTTOM) themeBtn.style.cssText = "top:14px;bottom:auto;left:66px;";
+    // Where the menu button sits top-left in the header, keep the header
+    // clear and start the stack in the bottom-left corner instead.
+    if (!BOTTOM) themeBtn.style.bottom = "calc(16px + env(safe-area-inset-bottom,0px))";
     if (nativeLight) themeBtn.classList.add("bn-light");
     document.body.appendChild(themeBtn);
 
@@ -464,14 +466,11 @@ const CATEGORY_COLOURS = {
     document.body.appendChild(pb);
     function place() {
       var themeBtn = document.getElementById("biz-theme-toggle");
-      if (BOTTOM || !document.getElementById("biz-nav-toggle")) {
-        var gap = themeBtn ? 120 : 68;
-        pb.style.bottom = "calc(" + gap + "px + env(safe-area-inset-bottom,0px))";
-        pb.style.top = "auto";
-      } else {
-        pb.style.top = "14px"; pb.style.bottom = "auto";
-        pb.style.left = themeBtn ? "116px" : "66px";
-      }
+      // Bottom-left stack: menu (when it lives at the bottom), then the
+      // light/dark switch, then Print on top.
+      var gap = (BOTTOM ? 68 : 16) + (themeBtn ? 52 : 0);
+      pb.style.bottom = "calc(" + gap + "px + env(safe-area-inset-bottom,0px))";
+      pb.style.top = "auto";
       pb.classList.toggle("bn-light", toggle.classList.contains("bn-light"));
     }
     place();
