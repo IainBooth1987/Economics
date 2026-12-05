@@ -34,6 +34,10 @@
 
      <script src="/nav.js" data-position="bottom-left" defer></script>
 
+   On theory/notes pages, add data-print="on" to get a Print button:
+
+     <script src="/nav.js" data-position="bottom-left" data-print="on" defer></script>
+
    THEMING
    ------------------------------------------------------------
    Matches the 2026 BIZ-OMICS look (navy, Space Grotesk / Inter).
@@ -456,7 +460,11 @@ const CATEGORY_COLOURS = {
       document.head.appendChild(ps);
     }
 
-    if (hasPrintBtn) return;
+    // The button only appears on theory/notes pages, which opt in with
+    //   <script src="/nav.js" data-print="on" defer></script>
+    // (Every page still prints neatly with Ctrl+P / Share > Print.)
+    var wantsBtn = !!(SCRIPT && SCRIPT.getAttribute("data-print") === "on");
+    if (hasPrintBtn || !wantsBtn) return;
     var pb = document.createElement("button");
     pb.id = "biz-print-btn";
     pb.type = "button";
