@@ -1935,5 +1935,73 @@ $('loading').remove(); $('intro').classList.remove('hidden');
 requestAnimationFrame(frame);
 </script>
 <script src="/nav.js" data-position="bottom-left" defer></script>
+<script>
+/* =========================================================
+   TEACHER ACCESS GATE — codes, skip and answer key need the teacher code.
+   The code itself is not stored here, only a scrambled check value.
+   Any teacher tool used during a run marks it as a TEACHER PREVIEW.
+   ========================================================= */
+(function(){
+  const GATE_HASH='lqqiuo0hm6';
+  const CONTACT='contact@biz-omics.co.uk';
+  const SKEY='bizomics-teacher-ok';
+  const ROOM=document.title.replace(/\s*[|·—-].*$/,'').trim()||'escape room';
+  const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  function cyrb53(str,seed){ let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed; for(let i=0,ch;i<str.length;i++){ ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); }
+    h1=Math.imul(h1^(h1>>>16),2246822507); h1^=Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507); h2^=Math.imul(h1^(h1>>>13),3266489909);
+    return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
+  const check=c=>cyrb53('bizomics|'+norm(c),7)===GATE_HASH;
+  const ss={ get(){ try{ return sessionStorage.getItem(SKEY)==='1'; }catch(e){ return !!window.__bizTeacher; } },
+             set(){ window.__bizTeacher=true; try{ sessionStorage.setItem(SKEY,'1'); }catch(e){} } };
+  window.teacherUnlocked=()=>ss.get();
+
+  /* ---------- teacher preview stamp ---------- */
+  const hasSave=typeof SAVE_KEY!=='undefined';
+  const TPKEY=hasSave?SAVE_KEY+'-tp':null;
+  const css=document.createElement('style');
+  css.textContent=`#tpBadge{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;background:#b91c1c;color:#fff;font:800 12px/1 system-ui,sans-serif;letter-spacing:.12em;padding:7px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none;display:none}
+body.tp #tpBadge{display:block}
+#endScreen .tpNote{display:none;margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#fee2e2;color:#7f1d1d;font-weight:700;font-size:14px}
+body.tp #endScreen .tpNote{display:block}
+body.tp #printLog::before{content:'TEACHER PREVIEW — teacher tools were used in this run, so it is not a student completion.';display:block;border:2px solid #b91c1c;color:#b91c1c;font-weight:800;padding:8px;margin-bottom:10px;text-align:center}
+#gateBox .sheet{width:min(460px,100%)} #gateBox input{width:100%;font-size:20px;letter-spacing:.12em;text-transform:uppercase;padding:10px 12px;border-radius:8px;border:2px solid #94a3b8;margin:10px 0 6px;box-sizing:border-box}
+#gateBox .gmsg{min-height:20px;font-size:13.5px;font-weight:700;color:#dc2626} #gateBox .gsmall{font-size:13.5px;opacity:.85;margin-top:12px;line-height:1.45} #gateBox .gsmall a{color:inherit;font-weight:800}
+.gate-lock::before{content:'🔒 '}`;
+  document.head.appendChild(css);
+  const badge=document.createElement('div'); badge.id='tpBadge'; badge.textContent='TEACHER PREVIEW'; document.body.appendChild(badge);
+  const endHead=document.querySelector('#endScreen .sheet-body'); if(endHead){ const n=document.createElement('div'); n.className='tpNote'; n.textContent='Teacher preview: teacher tools were used in this run, so it does not count as a student completion.'; endHead.insertBefore(n,endHead.firstChild); }
+  function markPreview(){ if(!S.running && !S.finished) return; document.body.classList.add('tp'); if(TPKEY){ try{ localStorage.setItem(TPKEY,'1'); }catch(e){} } }
+  if(TPKEY){ try{ if(localStorage.getItem(TPKEY)==='1' && localStorage.getItem(SAVE_KEY)) document.body.classList.add('tp'); }catch(e){} }
+  if(typeof clearSave==='function' && TPKEY){ const _cs=clearSave; clearSave=function(){ try{ localStorage.removeItem(TPKEY); }catch(e){} return _cs.apply(this,arguments); }; }
+
+  /* ---------- the code prompt ---------- */
+  const ov=document.createElement('div'); ov.className='overlay hidden'; ov.id='gateBox'; ov.style.zIndex='70';
+  const subj=encodeURIComponent('Teacher access code: '+ROOM);
+  const body=encodeURIComponent('Hello,\n\nPlease could I have the teacher access code for the BIZ-OMICS escape rooms ('+ROOM+').\n\nName:\nSchool:\nSubject(s) I teach:\n\nThank you');
+  ov.innerHTML=`<div class="sheet"><div class="sheet-head"><div class="kicker">Teachers only</div><h1 class="title" style="font-size:26px">Teacher access</h1></div>
+    <div class="sheet-body"><p style="margin:0">The room codes, the skip button and the answer key are for teachers. Enter the teacher access code to open them.</p>
+    <input id="gateIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Access code" aria-label="Teacher access code">
+    <div class="gmsg" id="gateMsg" role="status"></div>
+    <div class="row"><button class="btn go" id="gateGo">Unlock</button><button class="btn ghost" id="gateCancel">Cancel</button></div>
+    <div class="gsmall">No code yet? Email <a href="mailto:${CONTACT}?subject=${subj}&body=${body}">${CONTACT}</a> from your school email address and we'll send it to you. One code opens every BIZ-OMICS escape room.</div></div></div>`;
+  document.body.appendChild(ov);
+  let pending=null, tries=0, lockUntil=0;
+  function ask(then){ if(ss.get()){ then(); return; } pending=then; $('gateIn').value=''; $('gateMsg').textContent=''; ov.classList.remove('hidden'); setTimeout(()=>$('gateIn').focus(),50); }
+  function tryCode(){ const now=Date.now(); if(now<lockUntil){ $('gateMsg').textContent='Too many tries — wait a moment.'; return; }
+    if(check($('gateIn').value)){ ss.set(); ov.classList.add('hidden'); const p=pending; pending=null; if(p) p(); }
+    else { tries++; if(tries>=3){ tries=0; lockUntil=now+30000; } $('gateMsg').textContent='That code isn’t right.'; $('gateIn').select(); } }
+  $('gateGo').onclick=tryCode; $('gateCancel').onclick=()=>{ pending=null; ov.classList.add('hidden'); };
+  $('gateIn').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter'){ e.preventDefault(); tryCode(); } if(e.key==='Escape'){ $('gateCancel').click(); } });
+  window.teacherGate=ask;
+
+  /* ---------- wire the teacher tools through the gate ---------- */
+  const tb=$('bTeacher'), openPanel=tb.onclick;
+  tb.onclick=()=>ask(()=>{ markPreview(); tb.dataset.arm='1'; openPanel(); });
+  const skip=$('tSkip').onclick; $('tSkip').onclick=function(){ if(!ss.get()) return; markPreview(); return skip.apply(this,arguments); };
+  const keyPrint=()=>ask(()=>{ markPreview(); doPrint('key'); });
+  ['printKeyBtn','endPrint','tPrint'].forEach(id=>{ const b=document.getElementById(id); if(b){ b.onclick=keyPrint; if(id!=='tPrint') b.classList.add('gate-lock'); } });
+  if(typeof teacherSkip==='function'){ const ts=teacherSkip; teacherSkip=function(){ if(!ss.get()) return; return ts.apply(this,arguments); }; }
+})();
+</script>
 </body>
 </html>

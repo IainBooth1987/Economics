@@ -1327,6 +1327,42 @@ const mk=(tag,cls,html)=>{ const e=document.createElement(tag); if(cls) e.classN
 const shuffle=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; };
 const derange=n=>{ const idx=[...Array(n).keys()]; if(n<2) return idx; let s; do{ s=shuffle(idx); }while(s.every((v,i)=>v===i)); return s; };
 const instr=t=>`<div class="inst">${t}</div>`;
+/* ---------- safety net: if a graph puzzle fails to show, offer the same questions as plain drop-downs ---------- */
+function plainBlock(b){ const w=mk('div','adwrap plainwrap');
+  if(b.t==='sdshift'){
+    w.innerHTML=instr('For each event, choose <b>which curve shifts and which way</b>, then what happens to the <b>equilibrium price</b>.');
+    b.items.forEach((it,i)=>{ const c=mk('div','adcard'); c.dataset.curve=''; c.dataset.dir='0'; c.dataset.p='';
+      c.innerHTML=`<div class="adq"><b>${i+1}.</b> ${it[0]}</div><select class="adw"><option value="">Which curve shifts?</option><option value="D|1">Demand shifts right (increase)</option><option value="D|-1">Demand shifts left (decrease)</option><option value="S|1">Supply shifts right (increase)</option><option value="S|-1">Supply shifts left (decrease)</option></select>
+        <select class="adc" style="margin-top:6px"><option value="">The equilibrium price will…</option><option value="1">rise</option><option value="-1">fall</option></select>`;
+      const sw=c.querySelector('.adw');
+      sw.onchange=()=>{ const [cv,d]=sw.value?sw.value.split('|'):['','0']; c.dataset.curve=cv; c.dataset.dir=d; c.classList.remove('ok','bad'); };
+      c.querySelector('.adc').onchange=e=>{ c.dataset.p=e.target.value; c.classList.remove('ok','bad'); };
+      c._set=(cv,d)=>{ sw.value=cv+'|'+d; sw.onchange(); };
+      w.appendChild(c); });
+  } else if(b.t==='adshift'){
+    const comps=['C — consumption','I — investment','G — government spending','X − M — net exports','None — a change in the price level'];
+    w.innerHTML=instr('For each event, choose what happens to <b>aggregate demand (AD)</b>, then which <b>component</b> of AD is affected.');
+    b.items.forEach((it,i)=>{ const c=mk('div','adcard'); c.dataset.v='0'; c.dataset.c='';
+      c.innerHTML=`<div class="adq"><b>${i+1}.</b> ${it[0]}</div><select class="adw"><option value="">What happens to AD?</option><option value="1">AD shifts right (increase)</option><option value="-1">AD shifts left (decrease)</option><option value="0">No shift — a movement along AD</option></select>
+        <select class="adc" style="margin-top:6px"><option value="">Which component? …</option>${comps.map((t,k)=>`<option value="${k}">${t}</option>`).join('')}</select>`;
+      const sw=c.querySelector('.adw');
+      sw.onchange=()=>{ if(sw.value===''){ delete c.dataset.touched; c.dataset.v='0'; } else { c.dataset.touched='1'; c.dataset.v=sw.value; } c.classList.remove('ok','bad'); };
+      c.querySelector('.adc').onchange=e=>{ c.dataset.c=e.target.value; c.classList.remove('ok','bad'); };
+      c._set=d=>{ sw.value=String(d); sw.onchange(); };
+      w.appendChild(c); });
+  }
+  const s=w.querySelectorAll('select'); s.forEach(x=>{ x.style.width='100%'; x.style.padding='7px'; x.style.fontSize='14px'; });
+  return w; }
+function graphCardsOK(e,b){ if(!e || !e.offsetHeight) return true; const cs=[...e.querySelectorAll('.adcard')];
+  if(cs.length<b.items.length) return false;
+  return cs.every(c=>c.offsetHeight>=80 && c.querySelectorAll('.adbtns button').length && c.querySelector('.adbtns').offsetHeight>0); }
+function graphSafetyNet(){ let tries=0; const run=()=>{ if(!curBlocks||!curBlocks.length) return; let wait=false;
+    curBlocks.forEach(pair=>{ const [b,e]=pair; if(b.t!=='sdshift' && b.t!=='adshift') return; if(e.classList.contains('plainwrap')) return;
+      if(!e.offsetHeight){ wait=true; return; }
+      if(!graphCardsOK(e,b)){ const p=plainBlock(b); e.replaceWith(p); pair[1]=p; console.warn('Graph puzzle replaced with drop-downs'); } });
+    if(wait && ++tries<10) setTimeout(run,300); };
+  setTimeout(run,250); }
+
 const norm=s=>String(s||'').toLowerCase().replace(/[‐-―-]/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 
 function gCheck(root){ let ok=0,total=0,blank=0;
@@ -1579,7 +1615,7 @@ function openPuzzle(zi, si){
   const solved=S.solved[zi][si], body=$('pzBody'); body.innerHTML=''; body.classList.remove('locked');
   body.appendChild(mk('div','pz-story',st.story));
   if(solved){ body.appendChild(mk('div','ansview',st.blocks.map(b=>W[b.t].answer(b)).join(''))); curBlocks=[]; }
-  else curBlocks=st.blocks.map((b,bi)=>{ const e=W[b.t].render(b); body.appendChild(e); if(b.qh && S.hintMode!=='off') body.appendChild(qhintRow(zi,si,bi,b.qh)); return [b,e]; });
+  else { curBlocks=st.blocks.map((b,bi)=>{ let e=null; try{ e=W[b.t].render(b); }catch(err){ console.error(err); } if(!e||!e.nodeType){ if(b.t==='sdshift'||b.t==='adshift') e=plainBlock(b); else { e=mk('div','inst'); e.textContent='This part could not load — tell your teacher.'; } } body.appendChild(e); if(b.qh && S.hintMode!=='off') body.appendChild(qhintRow(zi,si,bi,b.qh)); return [b,e]; }); graphSafetyNet(); }
   const tl=termsFor(st); body.insertAdjacentHTML('beforeend',`<div class="pz-terms" id="pzTermsBox"><h5>📖 Key terms for this puzzle</h5>${termsHTML(tl)}</div><div class="pz-hint" id="pzHintBox"><b>Hint:</b> ${st.hint}</div><div class="stamp" id="pzStamp"></div>`);
   { const sto=body.querySelector('.pz-story'), tb=$('pzTermsBox'); if(sto&&tb) sto.after(tb); }
   $('pzTerms').classList.toggle('hidden', S.termMode==='off' || !tl.length); $('pzTerms').textContent = S.termMode==='cost' && !S.termsUsed[zi+'-'+si] ? '📖 Key terms (−1 min)' : '📖 Key terms'; delete $('pzTerms').dataset.arm;
@@ -2428,5 +2464,73 @@ window.addEventListener('keydown',e=>{ if(S.mode!=='inspect') return; const tag=
 
 </script>
 <script src="/nav.js" data-position="bottom-left" defer></script>
+<script>
+/* =========================================================
+   TEACHER ACCESS GATE — codes, skip and answer key need the teacher code.
+   The code itself is not stored here, only a scrambled check value.
+   Any teacher tool used during a run marks it as a TEACHER PREVIEW.
+   ========================================================= */
+(function(){
+  const GATE_HASH='lqqiuo0hm6';
+  const CONTACT='contact@biz-omics.co.uk';
+  const SKEY='bizomics-teacher-ok';
+  const ROOM=document.title.replace(/\s*[|·—-].*$/,'').trim()||'escape room';
+  const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  function cyrb53(str,seed){ let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed; for(let i=0,ch;i<str.length;i++){ ch=str.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); }
+    h1=Math.imul(h1^(h1>>>16),2246822507); h1^=Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507); h2^=Math.imul(h1^(h1>>>13),3266489909);
+    return (4294967296*(2097151&h2)+(h1>>>0)).toString(36); }
+  const check=c=>cyrb53('bizomics|'+norm(c),7)===GATE_HASH;
+  const ss={ get(){ try{ return sessionStorage.getItem(SKEY)==='1'; }catch(e){ return !!window.__bizTeacher; } },
+             set(){ window.__bizTeacher=true; try{ sessionStorage.setItem(SKEY,'1'); }catch(e){} } };
+  window.teacherUnlocked=()=>ss.get();
+
+  /* ---------- teacher preview stamp ---------- */
+  const hasSave=typeof SAVE_KEY!=='undefined';
+  const TPKEY=hasSave?SAVE_KEY+'-tp':null;
+  const css=document.createElement('style');
+  css.textContent=`#tpBadge{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;background:#b91c1c;color:#fff;font:800 12px/1 system-ui,sans-serif;letter-spacing:.12em;padding:7px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none;display:none}
+body.tp #tpBadge{display:block}
+#endScreen .tpNote{display:none;margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#fee2e2;color:#7f1d1d;font-weight:700;font-size:14px}
+body.tp #endScreen .tpNote{display:block}
+body.tp #printLog::before{content:'TEACHER PREVIEW — teacher tools were used in this run, so it is not a student completion.';display:block;border:2px solid #b91c1c;color:#b91c1c;font-weight:800;padding:8px;margin-bottom:10px;text-align:center}
+#gateBox .sheet{width:min(460px,100%)} #gateBox input{width:100%;font-size:20px;letter-spacing:.12em;text-transform:uppercase;padding:10px 12px;border-radius:8px;border:2px solid #94a3b8;margin:10px 0 6px;box-sizing:border-box}
+#gateBox .gmsg{min-height:20px;font-size:13.5px;font-weight:700;color:#dc2626} #gateBox .gsmall{font-size:13.5px;opacity:.85;margin-top:12px;line-height:1.45} #gateBox .gsmall a{color:inherit;font-weight:800}
+.gate-lock::before{content:'🔒 '}`;
+  document.head.appendChild(css);
+  const badge=document.createElement('div'); badge.id='tpBadge'; badge.textContent='TEACHER PREVIEW'; document.body.appendChild(badge);
+  const endHead=document.querySelector('#endScreen .sheet-body'); if(endHead){ const n=document.createElement('div'); n.className='tpNote'; n.textContent='Teacher preview: teacher tools were used in this run, so it does not count as a student completion.'; endHead.insertBefore(n,endHead.firstChild); }
+  function markPreview(){ if(!S.running && !S.finished) return; document.body.classList.add('tp'); if(TPKEY){ try{ localStorage.setItem(TPKEY,'1'); }catch(e){} } }
+  if(TPKEY){ try{ if(localStorage.getItem(TPKEY)==='1' && localStorage.getItem(SAVE_KEY)) document.body.classList.add('tp'); }catch(e){} }
+  if(typeof clearSave==='function' && TPKEY){ const _cs=clearSave; clearSave=function(){ try{ localStorage.removeItem(TPKEY); }catch(e){} return _cs.apply(this,arguments); }; }
+
+  /* ---------- the code prompt ---------- */
+  const ov=document.createElement('div'); ov.className='overlay hidden'; ov.id='gateBox'; ov.style.zIndex='70';
+  const subj=encodeURIComponent('Teacher access code: '+ROOM);
+  const body=encodeURIComponent('Hello,\n\nPlease could I have the teacher access code for the BIZ-OMICS escape rooms ('+ROOM+').\n\nName:\nSchool:\nSubject(s) I teach:\n\nThank you');
+  ov.innerHTML=`<div class="sheet"><div class="sheet-head"><div class="kicker">Teachers only</div><h1 class="title" style="font-size:26px">Teacher access</h1></div>
+    <div class="sheet-body"><p style="margin:0">The room codes, the skip button and the answer key are for teachers. Enter the teacher access code to open them.</p>
+    <input id="gateIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Access code" aria-label="Teacher access code">
+    <div class="gmsg" id="gateMsg" role="status"></div>
+    <div class="row"><button class="btn go" id="gateGo">Unlock</button><button class="btn ghost" id="gateCancel">Cancel</button></div>
+    <div class="gsmall">No code yet? Email <a href="mailto:${CONTACT}?subject=${subj}&body=${body}">${CONTACT}</a> from your school email address and we'll send it to you. One code opens every BIZ-OMICS escape room.</div></div></div>`;
+  document.body.appendChild(ov);
+  let pending=null, tries=0, lockUntil=0;
+  function ask(then){ if(ss.get()){ then(); return; } pending=then; $('gateIn').value=''; $('gateMsg').textContent=''; ov.classList.remove('hidden'); setTimeout(()=>$('gateIn').focus(),50); }
+  function tryCode(){ const now=Date.now(); if(now<lockUntil){ $('gateMsg').textContent='Too many tries — wait a moment.'; return; }
+    if(check($('gateIn').value)){ ss.set(); ov.classList.add('hidden'); const p=pending; pending=null; if(p) p(); }
+    else { tries++; if(tries>=3){ tries=0; lockUntil=now+30000; } $('gateMsg').textContent='That code isn’t right.'; $('gateIn').select(); } }
+  $('gateGo').onclick=tryCode; $('gateCancel').onclick=()=>{ pending=null; ov.classList.add('hidden'); };
+  $('gateIn').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter'){ e.preventDefault(); tryCode(); } if(e.key==='Escape'){ $('gateCancel').click(); } });
+  window.teacherGate=ask;
+
+  /* ---------- wire the teacher tools through the gate ---------- */
+  const tb=$('bTeacher'), openPanel=tb.onclick;
+  tb.onclick=()=>ask(()=>{ markPreview(); tb.dataset.arm='1'; openPanel(); });
+  const skip=$('tSkip').onclick; $('tSkip').onclick=function(){ if(!ss.get()) return; markPreview(); return skip.apply(this,arguments); };
+  const keyPrint=()=>ask(()=>{ markPreview(); doPrint('key'); });
+  ['printKeyBtn','endPrint','tPrint'].forEach(id=>{ const b=document.getElementById(id); if(b){ b.onclick=keyPrint; if(id!=='tPrint') b.classList.add('gate-lock'); } });
+  if(typeof teacherSkip==='function'){ const ts=teacherSkip; teacherSkip=function(){ if(!ss.get()) return; return ts.apply(this,arguments); }; }
+})();
+</script>
 </body>
 </html>
