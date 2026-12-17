@@ -300,6 +300,8 @@ terrainMat.onBeforeCompile = sh => {
       float e2=1.-smoothstep(0.,.5,abs(dv-uPyro));gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.3,.2),e2*.9);}
     #include <dithering_fragment>`);
 };
+const H0 = Float32Array.from(HMAP); let terrainDirty = false;
+function restoreTerrain() { if (!terrainDirty) return; HMAP.set(H0); for (let i = 0; i < pos.count; i++) pos.setY(i, H0[i]); pos.needsUpdate = true; geo.computeVertexNormals(); terrainDirty = false; }
 const terrain = new T.Mesh(geo, terrainMat); terrain.receiveShadow = true; terrain.castShadow = true;
 const world = new T.Group(); world.add(terrain); scene.add(world);
 
@@ -326,7 +328,7 @@ function updateSea(t) {
 const wGeo = new T.PlaneGeometry(SIZE, SIZE, SEG, SEG); wGeo.rotateX(-Math.PI / 2);
 const wMat = new T.MeshPhysicalMaterial({ color: C('#3a5f66'), roughness: .2, transparent: true, opacity: .86, clearcoat: .4 });
 const water = new T.Mesh(wGeo, wMat); water.receiveShadow = true; world.add(water);
-const FLOOD = { level: .8, defence: 0 };
+const FLOOD = { level: .8, defence: 0 }; const maxW = new Float32Array(N * N), floodIdx = [];
 const nearMerrow = (x, z) => Math.hypot(x - 38, z - 14) < 18;
 function updateWater() {
   const p = wGeo.attributes.position;
@@ -335,6 +337,7 @@ function updateWater() {
     const lvl = FLOOD.level, levee = nearMerrow(p.getX(i), p.getZ(i)) ? FLOOD.defence : 0, over = lvl >= 1.05 + levee;
     let y = bed + lvl;
     if ((!over && d > cw * 1.15) || d > w * 2.6 || y < h + .02 || h < -.2) y = h - 1.5;
+    else if (d > cw * 1.2 && S.sc === 'flood' && S.run) { if (!maxW[i]) floodIdx.push(i); maxW[i] = Math.max(maxW[i], y - h); }
     p.setY(i, y);
   }
   p.needsUpdate = true; wGeo.computeVertexNormals();
@@ -351,6 +354,7 @@ const trunkGeo = new T.CylinderGeometry(.09, .13, 1.1, 5); trunkGeo.translate(0,
 const leafMat = new T.MeshStandardMaterial({ roughness: .92 });
 const trees = new T.InstancedMesh(tier1, leafMat, 5200), trees2 = new T.InstancedMesh(tier2, leafMat, 5200), broad = new T.InstancedMesh(crownGeo, new T.MeshStandardMaterial({ roughness: .95 }), 2600), trunks = new T.InstancedMesh(trunkGeo, new T.MeshStandardMaterial({ color: C('#4a3a2a'), roughness: 1 }), 7800);
 for (const m of [trees, trees2, broad, trunks]) { m.castShadow = true; m.receiveShadow = true; }
+let TREES = [];
 const SETS = [
   { name: 'Port Ardel', x: 22, z: 70, pop: 85000, kind: 'city' },
   { name: 'Merrow', x: 40, z: 14, pop: 18000, kind: 'town' },
@@ -362,6 +366,7 @@ const SETS = [
 SETS.forEach(s => { s.r = 2.4 * Math.sqrt(s.pop / 1000); s.y = hAt(s.x, s.z); });
 {
   const m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), p = new T.Vector3(); let n = 0, nb = 0, nt = 0, tries = 0;
+  
   while (n + nb < 7000 && n < 5200 && nt < 7800 && tries++ < 120000) {
     const x = (Math.random() - .5) * SIZE * .98, z = (Math.random() - .5) * SIZE * .98, h = hAt(x, z), f = forestN(x, z);
     if (f < .12 + Math.random() * .1 || h < 1.5 || h > 18) continue;
@@ -371,13 +376,62 @@ SETS.forEach(s => { s.r = 2.4 * Math.sqrt(s.pop / 1000); s.y = hAt(s.x, s.z); })
     const k = .7 + Math.random() * .8; sc.set(k, k * (.8 + Math.random() * .5), k); p.set(x, h - .2, z);
     q.setFromAxisAngle(new T.Vector3(0, 1, 0), Math.random() * 6);
     m4.compose(p, q, sc); trunks.setMatrixAt(nt++, m4);
-    if (h < 8 && Math.random() < .45 && nb < broad.count) { broad.setMatrixAt(nb, m4); broad.setColorAt(nb++, C(['#3f5a28', '#4a6230', '#344f24', '#56632f'][nb % 4]).multiplyScalar(.75 + Math.random() * .3)); continue; }
+    const rec = { x, z, t: nt - 1, c: -1, b: -1 }; TREES.push(rec);
+    if (h < 8 && Math.random() < .45 && nb < broad.count) { rec.b = nb; broad.setMatrixAt(nb, m4); broad.setColorAt(nb++, C(['#3f5a28', '#4a6230', '#344f24', '#56632f'][nb % 4]).multiplyScalar(.75 + Math.random() * .3)); continue; }
     const col = C(['#2a4320', '#324d25', '#25391c', '#3a5428'][n % 4]).multiplyScalar(.8 + Math.random() * .35);
-    trees.setMatrixAt(n, m4); trees2.setMatrixAt(n, m4); trees.setColorAt(n, col); trees2.setColorAt(n, col); n++;
+    rec.c = n; trees.setMatrixAt(n, m4); trees2.setMatrixAt(n, m4); trees.setColorAt(n, col); trees2.setColorAt(n, col); n++;
   }
   trees.count = trees2.count = n; broad.count = nb; trunks.count = nt;
 }
 world.add(trees, trees2, broad, trunks);
+
+/* ================= aftermath: damaged trees, rubble, fires ================= */
+const TREE_MESHES = [trees, trees2, broad, trunks];
+let TREE_SAVE = null, treesDirty = false;
+const CHAR = C('#1f1c19');
+const _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3();
+function treeSet(r, mode) {
+  if (r.state === mode || r.state === 'gone') return; r.state = mode;
+  const ms = r.c >= 0 ? [[trees, r.c], [trees2, r.c]] : [[broad, r.b]];
+  if (mode === 'gone') { _m.makeScale(0, 0, 0); for (const [m, i] of ms) m.setMatrixAt(i, _m); trunks.setMatrixAt(r.t, _m); }
+  else {
+    trunks.getMatrixAt(r.t, _m); _m.decompose(_p, _q, _s);
+    const d = new T.Vector3(r.x - VX, 0, r.z - VZ).normalize();
+    _q.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(d.z, 0, -d.x), mode === 'flat' ? 1.4 : .25));
+    _m.compose(_p, _q, _s); for (const [m, i] of ms) { m.setMatrixAt(i, _m); m.setColorAt(i, CHAR); } trunks.setMatrixAt(r.t, _m);
+  }
+  treesDirty = true;
+}
+function restoreTrees() {
+  if (!TREE_SAVE) return;
+  TREE_MESHES.forEach((m, k) => { m.instanceMatrix.array.set(TREE_SAVE[k].m); if (TREE_SAVE[k].c) m.instanceColor.array.set(TREE_SAVE[k].c); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+  TREES.forEach(r => r.state = null);
+}
+const rocks = new T.InstancedMesh(new T.DodecahedronGeometry(.4, 0), new T.MeshStandardMaterial({ roughness: 1 }), 3000);
+rocks.castShadow = rocks.receiveShadow = true; rocks.setColorAt(0, new T.Color(1, 1, 1)); rocks.count = 0; world.add(rocks); let rockN = 0;
+function addRock(x, z, sc, col) {
+  if (rockN >= 3000) return;
+  _q.setFromEuler(new T.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3)); _p.set(x, hAt(x, z) + sc * .15, z); _s.set(sc, sc * (.5 + Math.random() * .5), sc);
+  rocks.setMatrixAt(rockN, _m.compose(_p, _q, _s)); rocks.setColorAt(rockN, col.clone().multiplyScalar(.75 + Math.random() * .4)); rockN++;
+  rocks.count = rockN; rocks.instanceMatrix.needsUpdate = true; rocks.instanceColor.needsUpdate = true;
+}
+const fireSmoke = { sites: [] };
+const flames = new T.InstancedMesh(new T.ConeGeometry(.45, 1.3, 7).translate(0, .65, 0), new T.MeshStandardMaterial({ color: C('#3a1404'), emissive: new T.Color('#ff6a14'), emissiveIntensity: 2.4 }), 14);
+flames.count = 0; world.add(flames);
+const fireLights = [0, 1, 2].map(() => { const l = new T.PointLight(0xff7a2a, 0, 22, 2); world.add(l); return l; });
+function addFire(b) { if (fireSmoke.sites.length >= 14) return; fireSmoke.sites.push({ x: b.x, z: b.z, y: b.y + .2, ph: Math.random() * 9 }); flames.count = fireSmoke.sites.length; }
+function stepFires(dt, t) {
+  fireSmoke.sites.forEach((f, i) => {
+    const k = .8 + .35 * Math.sin(t * 9 + f.ph) + .15 * Math.sin(t * 23 + f.ph * 2);
+    _q.identity(); _p.set(f.x, f.y, f.z); _s.set(k, k * (1 + .2 * Math.sin(t * 13 + f.ph)), k); flames.setMatrixAt(i, _m.compose(_p, _q, _s));
+    for (let j = 0; j < 55 * dt; j++) fsmoke.emit(f.x + (Math.random() - .5) * .6, f.y + 1, f.z + (Math.random() - .5) * .6, (Math.random() - .5) * .6 + .9, 2.5 + Math.random() * 1.5, (Math.random() - .5) * .6, 6 + Math.random() * 4, .7 + Math.random() * .5);
+    if (i < 3) { fireLights[i].position.set(f.x, f.y + 2, f.z); fireLights[i].intensity = 1.6 * k; }
+  });
+  flames.instanceMatrix.needsUpdate = true;
+}
+function clearAftermath() {
+  restoreTrees(); rockN = 0; rocks.count = 0; fireSmoke.sites = []; flames.count = 0; fireLights.forEach(l => l.intensity = 0);
+}
 
 /* ================= buildings ================= */
 const B = [];
@@ -403,15 +457,16 @@ const roofGeo = new T.ConeGeometry(.78, .55, 4); roofGeo.rotateY(Math.PI / 4); r
 const walls = new T.InstancedMesh(boxGeo, new T.MeshStandardMaterial({ roughness: .85 }), B.length);
 const roofs = new T.InstancedMesh(roofGeo, new T.MeshStandardMaterial({ roughness: .8 }), B.length);
 for (const m of [walls, roofs]) { m.castShadow = true; m.receiveShadow = true; world.add(m); }
-const rubble = C('#5d5750'), soot = C('#1e1b19'), ashRoof = C('#8b8780');
+const MUD = C('#6a5a42'), rubble = C('#5d5750'), soot = C('#1e1b19'), ashRoof = C('#8b8780');
 function drawBuilding(i) {
   const b = B[i], m4 = new T.Matrix4(), q = new T.Quaternion(), qt = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3();
   const collapsed = b.dmg > .72;
   const hh = collapsed ? b.h * .22 : b.h;
   q.setFromAxisAngle(new T.Vector3(0, 1, 0), b.rot); qt.setFromAxisAngle(b.axis, Math.min(b.dmg, .72) * .45); q.premultiply(qt);
-  p.set(b.x, b.y - .25 - (collapsed ? .1 : 0), b.z); s.set(b.w * (collapsed ? 1.25 : 1), hh + .25, b.d * (collapsed ? 1.25 : 1));
+  p.set(b.x, b.y - .25 - (collapsed ? .1 : 0) + (b.lift || 0) - (b.sink || 0), b.z); s.set(b.w * (collapsed ? 1.25 : 1), hh + .25, b.d * (collapsed ? 1.25 : 1));
   walls.setMatrixAt(i, m4.compose(p, q, s));
   const wc = C(b.wall); if (b.burnt) wc.lerp(soot, .85); else if (collapsed) wc.lerp(rubble, .8); else wc.lerp(rubble, b.dmg * .6);
+  if (b.fd) wc.lerp(MUD, Math.min(.75, b.fd * 1.4));
   walls.setColorAt(i, wc);
   if (b.tall || collapsed) s.set(0, 0, 0); else { p.y = b.y + hh; s.set(b.w * 1.05, 1, b.d * 1.05); }
   roofs.setMatrixAt(i, m4.compose(p, q, s));
@@ -472,7 +527,7 @@ class Smoke {
   }
   clear() { this.age.fill(1e9); for (let i = 0; i < this.n; i++) this.p[i * 3 + 1] = -999; this.pts.geometry.attributes.position.needsUpdate = true; }
 }
-const plume = new Smoke(2600, 22, '#6f6964'), pyro = new Smoke(1600, 13, '#857a6e'), dust = new Smoke(900, 5, '#a89a86'), steam = new Smoke(500, 8, '#d9d6d0');
+const fsmoke = new Smoke(2400, 4.5, '#3a3633'), plume = new Smoke(2600, 22, '#6f6964'), pyro = new Smoke(1600, 13, '#857a6e'), dust = new Smoke(900, 5, '#a89a86'), steam = new Smoke(900, 3.5, '#cfcac3');
 
 /* ================= labels ================= */
 const LABELS = SETS.map(s => ({ s, p: new T.Vector3(s.x, s.y + 6, s.z) })).concat([
@@ -499,9 +554,11 @@ const craterLight = new T.PointLight(0xff6a20, 0, 60, 2); craterLight.position.s
 
 function resetAll() {
   S.run = false; S.t = 0; shake.amp = 0;
-  B.forEach(b => { b.dmg = 0; b.burnt = false; b.ash = 0; b.hit = false; b.wet = false; b.fd = 0; }); drawAll();
+  B.forEach(b => { b.dmg = 0; b.burnt = false; b.ash = 0; b.hit = false; b.wet = false; b.fd = 0; b.lift = 0; b.sink = 0; }); drawAll();
+  if (!TREE_SAVE) TREE_SAVE = TREE_MESHES.map(m => ({ m: m.instanceMatrix.array.slice(), c: m.instanceColor ? m.instanceColor.array.slice() : null }));
+  clearAftermath(); restoreTerrain(); RUP.on = false; SLID.fill(0); maxW.fill(0); floodIdx.length = 0; S.debris = false;
   colors.set(baseCol); geo.attributes.color.needsUpdate = true;
-  plume.clear(); pyro.clear(); dust.clear(); steam.clear();
+  plume.clear(); pyro.clear(); dust.clear(); steam.clear(); fsmoke.clear();
   lava.forEach(l => { world.remove(l.mesh); l.mesh.geometry.dispose(); }); lava = [];
   if (lavaLight) { world.remove(lavaLight); lavaLight = null; }
   craterLight.intensity = 0; TSU.on = false; TSU.surge = 0; terrainU.uAmp.value = 0;
@@ -564,9 +621,9 @@ function startEruption() {
 function stepVolcano(dt) {
   const t = S.t, v = vei(), top = hAt(VX, VZ) + 1, w = windVec();
   shake.amp = t < 3 ? .25 * t / 3 : t < 6 ? .35 * (v / 6) : .05;
-  craterLight.intensity = Math.min(3 + v, t * 2);
+  craterLight.intensity = Math.min(3 + v, t * 2) * (1 - sm(40, 60, t) * .85);
   if (t > 2) {
-    const rate = [0, 10, 30, 70, 130, 200, 260][v], H = [0, 12, 25, 45, 70, 95, 120][v];
+    const rate = t < 40 ? [0, 10, 30, 70, 130, 200, 260][v] : 0, H = [0, 12, 25, 45, 70, 95, 120][v];
     for (let k = 0; k < rate * dt; k++) {
       const r = Math.random(); plume.emit(VX + (Math.random() - .5) * 3, top, VZ + (Math.random() - .5) * 3, (Math.random() - .5) * 2, 10 + v * 4 + Math.random() * 6, (Math.random() - .5) * 2, 10 + Math.random() * 12, .65 + r * .5);
     }
@@ -576,14 +633,18 @@ function stepVolcano(dt) {
       P.v[i * 3] = lerp(P.v[i * 3], w.x * ws * k, .02) + (Math.random() - .5) * 3 * dt; P.v[i * 3 + 2] = lerp(P.v[i * 3 + 2], w.y * ws * k, .02) + (Math.random() - .5) * 3 * dt;
       if (y > H * .6 && Math.random() < .02) P.v[i * 3 + 1] -= .5; });
     plume.mat.size = 16 + v * 6;
-    const dim = Math.min(1, (t - 2) / 15) * (v / 6) * .8;
+    const dim = Math.min(1, (t - 2) / 15) * (v / 6) * .8 * (1 - sm(46, 80, t));
     skyMat.uniforms.top.value.copy(SKY.top).lerp(SKY.ashTop, dim); skyMat.uniforms.hor.value.copy(SKY.hor).lerp(SKY.ashHor, dim);
     scene.fog.color.copy(skyMat.uniforms.hor.value); scene.fog.density = .0028 + dim * .004; sun.intensity = 1.9 * (1 - dim * .6);
   }
   const prog = Math.min(1, Math.max(0, (t - 3) / 30));
+  const cool = Math.max(.08, 1 - sm(34, 62, t));
   lava.forEach(l => {
+    l.mesh.material.emissiveIntensity = 1.6 * cool; if (lavaLight) lavaLight.intensity = 2.5 * cool;
+    if (t > 34 && Math.random() < .8 * cool) { const q = l.pts[Math.floor(Math.random() * l.pts.length)]; steam.emit(q.x + (Math.random() - .5), q.y + .5, q.z + (Math.random() - .5), (Math.random() - .5) * .5, 1.5 + Math.random(), (Math.random() - .5) * .5, 2.5 + Math.random() * 2, 1); }
     l.mesh.geometry.setDrawRange(0, Math.floor(l.total * prog / 3) * 3);
-    const idx = Math.min(l.pts.length - 1, Math.floor(l.pts.length * prog)); if (lavaLight) { lavaLight.position.copy(l.pts[idx]).add(new T.Vector3(0, 3, 0)); lavaLight.intensity = 2.5; }
+    const idx = Math.min(l.pts.length - 1, Math.floor(l.pts.length * prog)); if (lavaLight) lavaLight.position.copy(l.pts[idx]).add(new T.Vector3(0, 3, 0));
+    l.idx = idx;
     for (const b of B) if (!b.burnt && l.pts.slice(0, idx + 1).some(p => Math.abs(p.x - b.x) < 2 && Math.abs(p.z - b.z) < 2)) { b.burnt = true; b.dmg = 1; S.dirty = true; }
   });
   if (v >= 4 && t > 8 && t < 26) {
@@ -599,16 +660,49 @@ function stepVolcano(dt) {
     for (const b of B) { const cm = ashCm(b.x, b.z) * k; b.ash = Math.min(1, cm / 15); if (cm > 25 && !b.tall && Math.random() < .01) b.dmg = Math.max(b.dmg, .8); }
     S.dirty = true;
   }
+  if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) for (const r of TREES) {
+    if (r.state === 'gone') continue;
+    const d = Math.hypot(r.x - VX, r.z - VZ) * KM;
+    if (v >= 4 && d < pyroKm() && t > 8 + d / pyroKm() * 10) treeSet(r, 'flat');
+    else if (d < 16 && lava.some(l => l.pts.slice(0, (l.idx || 0) + 1).some(p => Math.abs(p.x - r.x) < 2.2 && Math.abs(p.z - r.z) < 2.2))) treeSet(r, 'gone');
+    else if (r.state !== 'flat' && ashCm(r.x, r.z) * Math.min(1, (t - 6) / 30) > 30) treeSet(r, 'char');
+  }
+  steam.step(dt);
   if (v >= 4 && t > 8) for (const b of B) { const d = Math.hypot(b.x - VX, b.z - VZ) * KM; if (d < pyroKm() && !b.burnt && t > 8 + d / pyroKm() * 10) { b.burnt = true; b.dmg = .9; S.dirty = true; } }
 }
 
 /* ---------- earthquake ---------- */
 const EPI = { offshore: [92, 96], town: [38, 14], hills: [-10, -78] };
 const Q = { x: 92, z: 96, rings: 0 };
+const RUP = { on: false }, SLID = new Uint8Array(N * N);
+const FISSURE = C('#2a2119'), SCARP = C('#8a6a48'), SANDBOIL = C('#9b9484'), TSUMUD = C('#6f6450'), STONE = C('#8c8478');
+function planRupture() {
+  RUP.on = depthKm() <= 10 && mag() >= 6 && hAt(Q.x, Q.z) > -1;
+  if (!RUP.on) return;
+  const th = -.35; RUP.dx = Math.cos(th); RUP.dz = Math.sin(th);
+  RUP.L = Math.min(130, Math.pow(10, .59 * mag() - 2.44) / KM * .3); RUP.off = Math.min(1.6, (mag() - 5.8) * .55);
+  RUP.idx = [];
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) - Q.x, z = pos.getZ(i) - Q.z, al = x * RUP.dx + z * RUP.dz, cr = -x * RUP.dz + z * RUP.dx; if (Math.abs(al) < RUP.L / 2 + 2 && Math.abs(cr) < 7) RUP.idx.push(i); }
+}
+function applyRupture(front) {
+  const half = RUP.L / 2, reach = Math.min(half, front), bc = [0, 0, 0];
+  for (const i of RUP.idx) {
+    const x = pos.getX(i) - Q.x, z = pos.getZ(i) - Q.z, al = x * RUP.dx + z * RUP.dz; if (Math.abs(al) > reach) continue;
+    const cr = -x * RUP.dz + z * RUP.dx + fbm(al * .15, 3.3, 3) * 2.2, taper = 1 - Math.pow(Math.abs(al) / half, 3), w = .55 + .3 * vn(al * .4, 1);
+    const crack = Math.exp(-((cr / w) ** 2)) * 1.7 * taper, lift = RUP.off * sm(-.3, 2.5, cr) * taper;
+    const h = H0[i] - crack + lift; HMAP[i] = h; pos.setY(i, h);
+    const e = Math.exp(-(((cr - .9) / 1.3) ** 2)) * taper * .7, k = Math.min(1, crack / 1.1);
+    for (let j = 0; j < 3; j++) colors[i * 3 + j] = lerp(lerp(baseCol[i * 3 + j], [SCARP.r, SCARP.g, SCARP.b][j], e), [FISSURE.r, FISSURE.g, FISSURE.b][j], k);
+  }
+  pos.needsUpdate = true; geo.computeVertexNormals(); geo.attributes.color.needsUpdate = true; terrainDirty = true;
+  for (const b of B) { const x = b.x - Q.x, z = b.z - Q.z, al = x * RUP.dx + z * RUP.dz; if (Math.abs(al) > reach) continue; const cr = -x * RUP.dz + z * RUP.dx;
+    if (Math.abs(cr) < 2.8) { if (b.dmg < 1) { b.dmg = 1; S.dirty = true; } } if (cr > 0 && cr < 6) { b.lift = RUP.off * sm(-.3, 2.5, cr) * (1 - Math.pow(Math.abs(al) / half, 3)); S.dirty = true; } }
+  for (const r of TREES) { const x = r.x - Q.x, z = r.z - Q.z, al = x * RUP.dx + z * RUP.dz; if (Math.abs(al) < reach && Math.abs(-x * RUP.dz + z * RUP.dx) < 1.4) treeSet(r, 'gone'); }
+}
 const mag = () => +$('mag').value, depthKm = () => +$('depth').value;
 const intensity = (x, z) => { const R = Math.hypot(Math.hypot(x - Q.x, z - Q.z) * KM, depthKm()); return 1.5 * mag() - 3 * Math.log10(Math.max(R, 1)) + 1; };
 function startQuake() {
-  resetAll(); S.run = true; S.t = 0; S.dur = 22;
+  resetAll(); S.run = true; S.t = 0; S.dur = 22; planRupture();
   terrainU.uEpi.value.set(Q.x, Q.z); terrainU.uM.value = mag(); terrainU.uDep.value = depthKm();
   const seaHere = hAt(Q.x, Q.z) < -.5; TSU.pending = seaHere && mag() >= 7.5 && depthKm() < 100;
 }
@@ -623,21 +717,42 @@ function stepQuake(dt) {
     b.hit = true; const I = intensity(b.x, b.z) + (Math.random() - .5) * 1.2;
     const strong = S.hic ? (b.tall ? 8.3 : 7.9) : (b.tall ? 6.2 : 5.8);
     b.dmg = Math.max(0, Math.min(1, (I - strong) / (S.hic ? 3.6 : 2.4)));
+    const rr = b.r || (b.r = nearRiver(b.x, b.z));
+    if (I > 7.3 && (rr.d < halfW(rr.s) * 1.3 || b.y < 1.6) && Math.random() < .7) { b.sink = .25 + Math.random() * .45; b.dmg = Math.max(b.dmg, .45 + Math.random() * .2); }
+    if (b.dmg > .72) { const wc = C(b.wall).lerp(rubble, .8).multiplyScalar(.7); for (let k = 0; k < 3; k++) addRock(b.x + (Math.random() - .5) * 1.8, b.z + (Math.random() - .5) * 1.8, .2 + Math.random() * .25, wc);
+      if (Math.random() < (S.hic ? .05 : .1)) addFire(b); }
     if (b.dmg > .72) for (let k = 0; k < 6; k++) dust.emit(b.x + (Math.random() - .5), b.y + .5, b.z + (Math.random() - .5), (Math.random() - .5) * 1.5, 1 + Math.random() * 1.5, (Math.random() - .5) * 1.5, 3 + Math.random() * 3);
     S.dirty = true;
   }
   dust.step(dt);
-  if (Math.floor(t * 2) !== Math.floor((t - dt) * 2) && t < 8) {
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (Math.hypot(x - Q.x, z - Q.z) > R) continue; const sl = 1 - nrm.getY(i);
-      if (sl > .33 && intensity(x, z) > 7 && hash(i, 7) < .6) for (let j = 0; j < 3; j++) colors[i * 3 + j] = lerp(colors[i * 3 + j], [PAL.slide.r, PAL.slide.g, PAL.slide.b][j], .55); }
+  if (Math.floor(t * 2) !== Math.floor((t - dt) * 2) && t < 10) {
+    if (RUP.on) applyRupture(R);
+    let moved = false;
+    for (let i = 0; i < pos.count; i++) {
+      if (SLID[i]) continue; const x = pos.getX(i), z = pos.getZ(i); if (Math.hypot(x - Q.x, z - Q.z) > R) continue;
+      const sl = 1 - nrm.getY(i), I = intensity(x, z);
+      if (sl > .3 && I > 7 && hash(i, 7) < .65) {
+        SLID[i] = 1; moved = true; const drop = .5 + Math.min(1, (I - 7) / 3) * 1.1; HMAP[i] -= drop; pos.setY(i, HMAP[i]);
+        for (let j = 0; j < 3; j++) colors[i * 3 + j] = lerp(baseCol[i * 3 + j], [PAL.slide.r, PAL.slide.g, PAL.slide.b][j], .8);
+        if (hash(i, 11) < .12) { const gx = nrm.getX(i), gz = nrm.getZ(i), gl = Math.hypot(gx, gz) || 1, run = 2 + hash(i, 3) * 5; addRock(x + gx / gl * run, z + gz / gl * run, .35 + hash(i, 5) * .6, PAL.slide.clone().lerp(STONE, .5)); }
+      } else if (I > 7.3 && HMAP[i] > -.2 && (RD[i] < halfW(RS[i]) * 1.3 || HMAP[i] < 1.4) && vn(x * .35, z * .35) > .66) {
+        SLID[i] = 2; for (let j = 0; j < 3; j++) colors[i * 3 + j] = lerp(baseCol[i * 3 + j], [SANDBOIL.r, SANDBOIL.g, SANDBOIL.b][j], .7);
+      }
+    }
+    if (moved) { pos.needsUpdate = true; geo.computeVertexNormals(); terrainDirty = true; }
     geo.attributes.color.needsUpdate = true;
+    for (const r of TREES) { if (r.state || Math.hypot(r.x - Q.x, r.z - Q.z) > R) continue; const sl = Math.abs(hAt(r.x + 1, r.z) - hAt(r.x - 1, r.z)) + Math.abs(hAt(r.x, r.z + 1) - hAt(r.x, r.z - 1)); if (sl > 1.4 && intensity(r.x, r.z) > 7 && hash(Math.round(r.x * 7), Math.round(r.z * 7)) < .7) treeSet(r, 'gone'); }
   }
   if (TSU.pending && !TSU.on && t > 1) { TSU.on = true; TSU.t0 = clockT; TSU.x = Q.x; TSU.z = Q.z; TSU.amp = (mag() - 7) * 1.6; }
   if (TSU.on) {
     const age = clockT - TSU.t0, coastD = Math.hypot(Q.x - 22, Q.z - 70);
     TSU.surge = age * 14 > coastD - 10 ? Math.max(0, Math.sin(Math.min(1, (age * 14 - coastD + 10) / 60) * Math.PI)) * (mag() - 7) * 1.4 : 0;
-    if (TSU.surge > .3) for (const b of B) if (!b.wet && b.y < TSU.surge + .5) { b.wet = true; b.dmg = Math.max(b.dmg, Math.min(1, (TSU.surge - b.y + 1) / 2.5)); S.dirty = true; }
+    if (TSU.surge > .3) for (const b of B) if (!b.wet && b.y < TSU.surge + .5) { b.wet = true; b.dmg = Math.max(b.dmg, Math.min(1, (TSU.surge - b.y + 1) / 2.5)); if (b.dmg > .72) for (let k = 0; k < 4; k++) addRock(b.x + (Math.random() - .5) * 4, b.z + (Math.random() - .5) * 4, .2 + Math.random() * .25, C(b.wall).lerp(rubble, .8).multiplyScalar(.7)); S.dirty = true; }
+    if (TSU.surge > .3 && Math.floor(clockT * 2) !== Math.floor((clockT - dt) * 2)) {
+      for (let i = 0; i < pos.count; i++) if (HMAP[i] > -.3 && HMAP[i] < TSU.surge + .4 && RD[i] > chanW(RS[i])) for (let j = 0; j < 3; j++) colors[i * 3 + j] = lerp(colors[i * 3 + j], [TSUMUD.r, TSUMUD.g, TSUMUD.b][j], .35);
+      geo.attributes.color.needsUpdate = true;
+      for (const r of TREES) if (!r.state && hAt(r.x, r.z) < TSU.surge + .4) treeSet(r, 'gone');
+    }
   }
 }
 
@@ -669,6 +784,14 @@ function stepFlood() {
     const d = Math.max(0, Math.min(.6, depth * .4)); if (d > (b.fd || 0)) { b.fd = d; b.dmg = d; S.dirty = true; }
   }
   S.hrs = hrs; S.q = q;
+  if (floodIdx.length && Math.floor(S.t * 2) !== Math.floor((S.t - 1 / 60) * 2)) {
+    for (const i of floodIdx) { const a = Math.min(.85, .35 + maxW[i] * 1.2); for (let j = 0; j < 3; j++) colors[i * 3 + j] = lerp(baseCol[i * 3 + j], [MUD.r, MUD.g, MUD.b][j], a); }
+    geo.attributes.color.needsUpdate = true;
+  }
+  if (!S.debris && hrs > FL.peakT + 4 && floodIdx.length) {
+    S.debris = true; const DEB = C('#4d4234');
+    for (let k = 0; k < Math.min(260, floodIdx.length / 4); k++) { const i = floodIdx[Math.floor(Math.random() * floodIdx.length)]; addRock(pos.getX(i) + (Math.random() - .5), pos.getZ(i) + (Math.random() - .5), .15 + Math.random() * .3, DEB); }
+  }
   if (Math.floor(S.t * 4) !== Math.floor((S.t - 1 / 60) * 4)) drawHydro();
   const raining = hrs < +$('dur').value, gloom = Math.min(1, Math.max(0, raining ? (FL.R[0] / 8) : 0));
   S.gloom = lerp(S.gloom || 0, gloom, .03);
@@ -736,20 +859,21 @@ function impacts() {
     $('iTitle').textContent = 'Impacts of the eruption';
     P.push('Lava flows destroy buildings, roads and farmland in their path.', 'Ash falls downwind: roofs can collapse under wet ash and crops are buried.');
     if (vei() >= 4) P.push(`Pyroclastic flows sweep ${pyroKm()} km from the vent: nothing in their path survives.`);
-    Sx.push('Ash closes roads and airports and contaminates water supplies.', 'Lahars (volcanic mudflows) can follow heavy rain for months.', 'Lost crops and tourism hit the local economy.');
+    Sx.push('Forests are flattened and burnt by pyroclastic flows; lava cools into new black rock that buries farmland for decades.', 'Ash closes roads and airports and contaminates water supplies.', 'Lahars (volcanic mudflows) can follow heavy rain for months.', 'Lost crops and tourism hit the local economy.');
     if (hic) Rx.push('Volcano observatory gave days of warning; an exclusion zone was enforced.', 'Evacuation by road with shelters and food ready; insurance helps rebuilding.', 'Long-term: hazard maps and land-use planning keep new homes out of danger zones.');
     else Rx.push('Limited monitoring meant little warning; some people refused to leave their land and animals.', 'Aid agencies and NGOs provide tents, food and clean water.', 'Long-term: rebuilding depends on international aid; families may return to the slopes because the soil is fertile.');
   } else if (sc === 'quake') {
     $('iTitle').textContent = 'Impacts of the earthquake';
     P.push(`Magnitude ${mag().toFixed(1)}: about ${Math.round(Math.pow(31.6, mag() - 6) * 10) / 10 >= 1 ? Math.round(Math.pow(31.6, mag() - 6)).toLocaleString('en-GB') + '×' : (Math.round(Math.pow(31.6, mag() - 6) * 100) / 100) + '×'} the energy of a magnitude 6.`, 'Buildings and bridges collapse; people are injured or trapped.', 'Gas, water and power lines break.');
-    Sx.push('Landslides on steep slopes block roads (shown in brown).', 'Fires break out from broken gas pipes.');
+    if (RUP.on) P.unshift(`The ground ruptured along the fault: a crack about ${Math.round(RUP.L * KM)} km long, with one side lifted by up to ${Math.max(1, Math.round(RUP.off * 2))} m.`);
+    Sx.push('Landslides strip steep slopes and leave rockfalls at their base (shown in brown).', 'Fires break out from broken gas pipes; rubble blocks streets.', 'Liquefaction: wet, soft ground by the river behaves like a liquid, so buildings sink and tilt.');
     if (TSU.pending) Sx.unshift('A tsunami is generated offshore and floods the low-lying coast at Port Ardel.');
     if (hic) Rx.push('Strict building codes, base isolators and cross-bracing reduce collapse.', 'Trained search-and-rescue teams arrive within hours; earthquake drills mean people know what to do.', 'Long-term: insurance and government funds pay for rebuilding.');
     else Rx.push('Poorly built, unreinforced homes collapse at lower intensities.', 'Rescue relies on neighbours digging by hand until international teams arrive.', 'Long-term: rebuilding can take years and depends on foreign aid.');
   } else {
     $('iTitle').textContent = 'Impacts of the flood';
     P.push('Homes and businesses on the floodplain fill with water.', 'Roads and bridges close; vehicles are swept away.');
-    Sx.push('Insurance costs rise and some homes become hard to insure.', 'Water supplies are contaminated; disease risk rises.', 'Farmland is waterlogged and crops are lost.');
+    Sx.push('As the water goes down it leaves mud, sewage and debris behind; homes need stripping out and drying for months.', 'Insurance costs rise and some homes become hard to insure.', 'Water supplies are contaminated; disease risk rises.', 'Farmland is waterlogged and crops are lost.');
     if (hic) Rx.push('Environment Agency flood warnings give hours of notice; sandbags and flood barriers go up.', 'Hard engineering (walls, embankments) and soft engineering (planting trees upstream, floodplain zoning) reduce risk.');
     else Rx.push('Little forecasting means little warning; temporary shelters are crowded.', 'Few defences: people rebuild on the floodplain because it is the only available land.');
   }
@@ -815,13 +939,15 @@ function frame(now) {
   if (flyT) { flyT.k = Math.min(1, flyT.k + dt / 1.6); const k = flyT.k * flyT.k * (3 - 2 * flyT.k); camera.position.lerpVectors(flyT.p0, flyT.p1, k); controls.target.lerpVectors(flyT.t0, flyT.t1, k); if (flyT.k >= 1) flyT = null; }
   if (S.run) {
     stepSim(dt);
-    if (S.t >= S.dur && S.sc !== 'quake') S.run = S.sc === 'volcano';
+    if (S.sc === 'volcano' && S.t > 85) S.run = false;
     if (S.sc === 'flood' && S.t >= S.dur) S.run = false;
-    if (S.sc === 'quake' && S.t > S.dur) { S.run = false; terrainU.uAmp.value = 0; shake.amp = 0; }
+    if (S.sc === 'quake' && S.t > S.dur) { S.run = false; terrainU.uAmp.value = 0; shake.amp = 0; if (TSU.on) TSU.surge = 0; }
     $('clock').textContent = S.sc === 'volcano' ? `${Math.min(99, Math.round(S.t / S.dur * 48))} h after the eruption began` : `${Math.round(S.t)} s`;
     $('scrub').value = Math.min(1, S.t / S.dur);
   } else { plume.step(dt); pyro.step(dt); dust.step(dt); }
-  steam.step(dt);
+  if (S.sc !== 'volcano' || !S.run) steam.step(dt);
+  if (fireSmoke.sites.length) stepFires(dt, clockT); fsmoke.step(dt);
+  if (treesDirty) { TREE_MESHES.forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); treesDirty = false; }
   if (S.dirty) { drawAll(); S.dirty = false; }
   if ((impT += dt) > .5) { impT = 0; if (S.run) impacts(); }
   world.position.set(shake.amp ? (Math.random() - .5) * shake.amp : 0, shake.amp ? (Math.random() - .5) * shake.amp * .5 : 0, shake.amp ? (Math.random() - .5) * shake.amp : 0);
