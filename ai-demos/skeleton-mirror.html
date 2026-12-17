@@ -33,6 +33,8 @@ body.clean .ui{opacity:0;pointer-events:none}
 #brand h2{font-size:20px}
 #brand p{margin:2px 0 0;font-size:13px;color:#a9c4be}
 #bar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:var(--panel);border-radius:14px;max-width:calc(100% - 24px)}
+#cam{font:600 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;max-width:220px}
+body.idle .ui{opacity:0;pointer-events:none}body.idle{cursor:none}
 #bar .grp{display:flex;flex-wrap:wrap;gap:4px;padding-right:6px;margin-right:2px;border-right:1px solid var(--line)}
 #banner{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--coral);color:#2a0a05;font-weight:600;font-size:14px;padding:8px 16px;border-radius:999px;text-align:center}
 #hint{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);padding:14px 20px;border-radius:12px;font-size:18px;text-align:center}
@@ -83,6 +85,8 @@ body.clean .ui{opacity:0;pointer-events:none}
   <button id="night" aria-pressed="false">Night-out mode</button>
   <button id="race">Reaction challenge</button>
   <button id="explore">Organs in 3D</button>
+  <button id="two" aria-pressed="false">2 people</button>
+  <select id="cam" class="hide" aria-label="Camera"></select>
   <button id="full">Full screen</button>
 </div>
 
@@ -209,22 +213,40 @@ const lerp = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l }; };
 
+async function openCamera(id) {
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  const v = id ? { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 } } : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' };
+  const stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+  video.srcObject = stream; await video.play(); sizeCanvas(); smoothed = []; hist = [];
+  return stream;
+}
+// laptops with a front and a rear camera: list them, and move to the front one if Windows opened the rear one
+async function listCameras(first) {
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const cur = video.srcObject?.getVideoTracks()[0], curId = cur?.getSettings().deviceId;
+  $('cam').innerHTML = cams.map((c, i) => `<option value="${c.deviceId}">${(c.label || 'Camera ' + (i + 1)).replace(/[<>&"]/g, '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '')}</option>`).join('');
+  $('cam').value = curId || ''; $('cam').classList.toggle('hide', cams.length < 2);
+  if (first && cams.length > 1 && /back|rear|world/i.test(cur?.label || '')) {
+    const front = cams.find(c => /front|user|integrated|facing/i.test(c.label) && !/back|rear|world/i.test(c.label));
+    if (front) { await openCamera(front.deviceId); $('cam').value = front.deviceId; }
+  }
+}
+
 async function start() {
   $('go').disabled = true;
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
     status('Asking for the camera…');
     // iPhones rotate this to portrait themselves when the phone is upright
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
-    video.srcObject = stream;
-    await video.play();
+    await openCamera();
+    await listCameras(true);
     sizeCanvas();
     status('Loading the pose model (about 6 MB)…');
     let vision;
     try { vision = await import(`${BASE}/vision_bundle.mjs`); } catch (e) { vision = await import(BASE); }
     const { FilesetResolver, PoseLandmarker } = vision;
     const files = await FilesetResolver.forVisionTasks(`${BASE}/wasm`);
-    const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 2,
+    const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 1,
       minPoseDetectionConfidence: .6, minPosePresenceConfidence: .6, minTrackingConfidence: .6 });
     try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
     catch (e) { status('Graphics card unavailable, using the processor…'); landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
@@ -256,6 +278,10 @@ function ingest(raw, now) {
   const clean = raw.map(lm => lm.map(p => ({ x: p.x, y: p.y, visibility: (p.x < -.02 || p.x > 1.02 || p.y < -.02 || p.y > 1.02) ? 0 : (p.visibility ?? 1) })));
   const list = clean.filter(lm => (lm[11].visibility + lm[12].visibility + lm[0].visibility) / 3 > .55)
     .sort((a, b) => (b[11].x + b[12].x) - (a[11].x + a[12].x)).slice(0, 2);
+  if (list.length === 2 && Math.hypot(list[0][0].x - list[1][0].x, list[0][0].y - list[1][0].y) < .12) {
+    const score = lm => lm[0].visibility + lm[11].visibility + lm[12].visibility;
+    list.splice(score(list[0]) >= score(list[1]) ? 1 : 0, 1);
+  }
   smoothed = list.map((lm, pi) => {
     const prev = smoothed[pi];
     if (!prev || prev.length !== lm.length) return lm.map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 }));
@@ -289,11 +315,14 @@ function torso(P) {
   const X = { x: sL.x - sR.x, y: sL.y - sR.y }, Sw = Math.hypot(X.x, X.y);
   if (Sw < 8) return null;
   const O = { x: (sL.x + sR.x) / 2, y: (sL.y + sR.y) / 2 };
+  // "down" must point away from the face, even if the tracker swaps left and right shoulders
+  const away = vis(P[0], .4) ? { x: O.x - P[0].x, y: O.y - P[0].y } : { x: 0, y: 1 };
   let Y = { x: X.y * 1.45, y: -X.x * 1.45 };
+  if (Y.x * away.x + Y.y * away.y < 0) Y = { x: -Y.x, y: -Y.y };
   const hL = P[23], hR = P[24];
-  if (vis(hL, .4) && vis(hR, .4)) {
+  if (vis(hL, .5) && vis(hR, .5)) {
     const c = { x: (hL.x + hR.x) / 2 - O.x, y: (hL.y + hR.y) / 2 - O.y }, len = Math.hypot(c.x, c.y);
-    if (len > Sw * .8 && len < Sw * 2.6) Y = c;
+    if (len > Sw * .8 && len < Sw * 2.6 && c.x * away.x + c.y * away.y > 0) Y = c;
   }
   const F = (u, v) => ({ x: O.x + X.x * u + Y.x * v, y: O.y + X.y * u + Y.y * v });
   return { X, Y, O, S: Sw, F, up: unit(-Y.x, -Y.y) };
@@ -304,7 +333,10 @@ function head(P) {
   if (!vis(a, .3) || !vis(b, .3)) { a = P[3]; b = P[6]; k = 1.7; if (!vis(a, .3) || !vis(b, .3)) return null; }
   const hx = { x: (a.x - b.x) * k, y: (a.y - b.y) * k }, hw = Math.hypot(hx.x, hx.y);
   if (hw < 6) return null;
-  const E = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, th = Math.atan2(hx.y, hx.x) + Math.PI;
+  const E = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  let th = Math.atan2(hx.y, hx.x) + Math.PI;
+  const sh = vis(P[11], .3) && vis(P[12], .3) ? { x: (P[11].x + P[12].x) / 2 - E.x, y: (P[11].y + P[12].y) / 2 - E.y } : { x: 0, y: 1 };
+  if (-Math.sin(th) * sh.x + Math.cos(th) * sh.y < 0) th += Math.PI;
   const toL = p => { const dx = p.x - E.x, dy = p.y - E.y, c = Math.cos(-th), s = Math.sin(-th); return { x: (dx * c - dy * s) / hw, y: (dx * s + dy * c) / hw }; };
   const toS = (x, y) => { const c = Math.cos(th), s = Math.sin(th); return { x: E.x + (x * c - y * s) * hw, y: E.y + (x * s + y * c) * hw }; };
   const h = { E, th, hw, toL, toS };
@@ -520,6 +552,7 @@ function hand(P, wr, pk, ix, th, Sw) {
   const W0 = P[wr];
   if (!vis(P[pk], .3) || !vis(P[ix], .3)) { blob(W0, Sw * .04, Sw * .035); return; }
   const mid = lerp(P[pk], P[ix], .5), L0 = dist(W0, mid), d = unit(mid.x - W0.x, mid.y - W0.y), n = { x: -d.y, y: d.x }, cw = Sw * .018;
+  if (L0 > Sw * .45 || dist(P[pk], P[ix]) > Sw * .35) { blob(W0, Sw * .04, Sw * .035); return; }
   for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
     const p = add(add(W0, d, L0 * (.08 + r * .13)), n, (i - 1.5) * cw * 1.6 * (1 + r * .15));
     blob(p, cw * .85, cw * .7, Math.atan2(d.y, d.x));
@@ -532,14 +565,14 @@ function hand(P, wr, pk, ix, th, Sw) {
     let p = head;
     lens.forEach((len, j) => { const q = add(p, fd, len); longBone(p, q, Sw * (.019 - j * .003), SMALL); p = q; });
   }
-  if (vis(P[th], .3)) {
+  if (vis(P[th], .3) && dist(P[th], W0) < Sw * .4) {
     const T = P[th], tb = add(W0, d, L0 * .2);
     const a = lerp(tb, T, .42), b = lerp(tb, T, .74);
     longBone(tb, a, Sw * .024, SMALL); longBone(a, b, Sw * .02, SMALL); longBone(b, T, Sw * .017, SMALL);
   }
 }
 function foot(P, an, he, ft, Sw, out) {
-  if (!vis(P[an]) || !vis(P[ft], .3)) return;
+  if (!vis(P[an]) || !vis(P[ft], .3) || dist(P[an], P[ft]) > Sw * .7) return;
   const A = P[an], T = P[ft], Hl = vis(P[he], .3) ? P[he] : A, d = unit(T.x - A.x, T.y - A.y), n = { x: -d.y, y: d.x }, len = dist(A, T), sp = Sw * .035;
   blob(lerp(A, Hl, .5), Sw * .05, Sw * .04);
   blob(add(A, d, len * .12), Sw * .045, Sw * .035);
@@ -886,12 +919,24 @@ function loop() {
   }
   if (C.on) challenge(now, list);
   ctx.restore();
+  if ((S.view === 'muscle' || S.view === 'skel') && video.readyState >= 2) selfView(poses);
   if (S.night) {
     const g = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .7); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,0,20,.6)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
   $('hint').classList.toggle('hide', !!list.length || !landmarker);
   $('chal').classList.toggle('hide', !C.on);
+}
+
+// small camera preview with the tracked points, so it's obvious when tracking is struggling
+function selfView(poses) {
+  const w = Math.round(W * .2), h = Math.round(w * H / W), x = W - w - W * .015, y = H * .02;
+  ctx.save(); ctx.globalAlpha = .9;
+  ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, w, h); ctx.restore();
+  ctx.save(); ctx.strokeStyle = 'rgba(127,227,212,.8)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = TEAL;
+  for (const lm of poses) for (const p of lm) if (p.v > .45) { ctx.beginPath(); ctx.arc(x + (1 - p.x) * w, y + p.y * h, Math.max(2, w / 110), 0, 7); ctx.fill(); }
+  ctx.restore();
 }
 
 /* ---------- start-page demo figure ---------- */
@@ -1315,6 +1360,12 @@ $('labels').addEventListener('click', () => toggle('labels', 'labels'));
 $('night').addEventListener('click', () => toggle('night', 'night'));
 $('race').addEventListener('click', () => startChallenge(performance.now()));
 $('full').addEventListener('click', full);
+$('cam').addEventListener('change', async () => { try { await openCamera($('cam').value); } catch (e) { console.warn(e); } });
+$('two').addEventListener('click', async () => { const on = $('two').getAttribute('aria-pressed') !== 'true'; $('two').setAttribute('aria-pressed', on); smoothed = []; hist = []; try { await landmarker?.setOptions({ numPoses: on ? 2 : 1 }); } catch (e) { console.warn(e); } });
+// on a laptop, fade the controls after a few seconds without the mouse moving
+let idleT = 0;
+const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); if (landmarker && !narrow() && !modalOpen) idleT = setTimeout(() => document.body.classList.add('idle'), 4000); };
+for (const ev of ['pointermove', 'pointerdown', 'keydown']) addEventListener(ev, wake);
 $('closeRes').addEventListener('click', () => $('results').classList.add('hide'));
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && modalOpen) { closeModal(); return; }
