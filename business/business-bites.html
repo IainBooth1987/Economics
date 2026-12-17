@@ -835,6 +835,8 @@ body.page-bites{--glow-a:rgba(239,68,68,0.16);--glow-b:rgba(59,130,246,0.12);}
 .print-btn{font-family:var(--ff-sans);font-size:0.82rem;font-weight:600;padding:0.65rem 1rem;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;}
 .print-btn:hover{border-color:var(--bite);}
 .bites-status{font-size:0.8rem;color:var(--muted);margin:0.3rem 0 1.4rem;min-height:1rem;}
+.bite-sec{margin-top:1.4rem;}.bite-sec:first-child{margin-top:0;}
+.spec-section-ref.cur{color:var(--amber);background:rgba(245,158,11,0.1);border-color:rgba(245,158,11,0.3);}
 .filter-note{font-size:0.8rem;color:var(--muted);margin-bottom:1rem;line-height:1.55;}
 .bites-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1.1rem;}
 .vcard{position:relative;display:flex;flex-direction:column;background:var(--surface2);border:1px solid var(--border);border-radius:20px;overflow:hidden;transition:transform 0.25s cubic-bezier(0.2,0.8,0.2,1),border-color 0.25s,box-shadow 0.25s;}
@@ -940,6 +942,10 @@ body.page-bites{--glow-a:rgba(239,68,68,0.16);--glow-b:rgba(59,130,246,0.12);}
       <button type="button" class="chip on" data-f="all" onclick="setFilter('all')">All episodes</button>
       <button type="button" class="chip" data-f="new" onclick="setFilter('new')">New spec &middot; 7138</button>
       <button type="button" class="chip" data-f="cur" onclick="setFilter('cur')">Current spec &middot; 7132</button>
+    </div>
+    <div class="chips" role="group" aria-label="Order episodes">
+      <button type="button" class="chip ochip on" data-o="ep" onclick="setOrder('ep')">Episode order</button>
+      <button type="button" class="chip ochip" data-o="spec" onclick="setOrder('spec')">Spec order</button>
     </div>
     <div class="search-box">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -1149,8 +1155,57 @@ var EPISODES = [
   }
 ];
 
+/* ===== SPECIFICATION ORDER =====
+   Episode numbers listed in the order their content appears in each specification.
+   When you add an episode, put its number in the right place in each list it belongs to. */
+var SPEC_ORDER = {
+  'new': [7, 5, 4, 6, 2, 3, 1, 9, 12, 13, 10, 14, 15, 8, 11],
+  'cur': [6, 1, 12, 13, 9, 14, 15, 8, 10, 11]
+};
+/* Section headings shown in specification order. The key is matched against the start of each episode's ref. */
+var SPEC_SECTIONS = {
+  'new': [
+    ['3.1.1', 'Business and objectives'],
+    ['3.1.2', 'Forms of business and stakeholders'],
+    ['3.1.3', 'Marketing management'],
+    ['3.1.4', 'Financial management']
+  ],
+  'cur': [
+    ['3.1', 'What is business?'],
+    ['3.3', 'Decision making to improve marketing performance'],
+    ['3.5', 'Decision making to improve financial performance'],
+    ['3.7', 'Analysing the strategic position of a business']
+  ]
+};
+
 var CHANNEL = 'https://www.youtube.com/channel/UCe8C5P1Dq-0EFo4v9z3Ia1A';
 var filter = 'all';
+var order = 'ep';
+
+function setOrder(o){
+  order = o;
+  document.querySelectorAll('.ochip').forEach(function(c){ c.classList.toggle('on', c.getAttribute('data-o') === o); });
+  try{ var u = new URL(location.href); if (o === 'spec') u.searchParams.set('order','spec'); else u.searchParams.delete('order'); history.replaceState(null,'',u); }catch(err){}
+  render();
+}
+
+/* Which spec drives the order: the filtered spec, or the new spec when showing all episodes. */
+function orderSpec(){ return filter === 'cur' ? 'cur' : 'new'; }
+
+function sectionFor(e, spec){
+  var ref = (e.ref && e.ref[spec]) || '';
+  var list = SPEC_SECTIONS[spec], best = null;
+  list.forEach(function(s){ if (ref.indexOf(s[0] + '.') === 0 || ref.indexOf(s[0] + ' ') === 0) { if (!best || s[0].length > best[0].length) best = s; } });
+  return best;
+}
+
+function orderedIndexes(){
+  var idx = EPISODES.map(function(e, i){ return i; });
+  if (order !== 'spec') return idx;
+  var spec = orderSpec(), list = SPEC_ORDER[spec];
+  function pos(i){ var p = list.indexOf(EPISODES[i].ep); return p === -1 ? 1000 + EPISODES[i].ep : p; }
+  return idx.sort(function(a, b){ return pos(a) - pos(b); });
+}
 
 function esc(s){ return String(s || '').replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function norm(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
@@ -1159,14 +1214,16 @@ function watchUrl(e){ return e.youtube ? 'https://www.youtube.com/watch?v=' + e.
 
 function setFilter(f){
   filter = f;
-  document.querySelectorAll('.chip').forEach(function(c){ c.classList.toggle('on', c.getAttribute('data-f') === f); });
+  document.querySelectorAll('.chip[data-f]').forEach(function(c){ c.classList.toggle('on', c.getAttribute('data-f') === f); });
   render();
 }
 
 function render(){
   var q = norm(document.getElementById('bite-search').value);
-  var grid = document.getElementById('bites-grid'), html = '', shown = 0;
-  EPISODES.forEach(function(e, i){
+  var grid = document.getElementById('bites-grid'), html = '', shown = 0, lastSec = null;
+  var ospec = orderSpec();
+  orderedIndexes().forEach(function(i){
+    var e = EPISODES[i];
     if (filter !== 'all' && e.specs.indexOf(filter) === -1) return;
     var refs = Object.keys(e.ref || {}).map(function(k){ return e.ref[k]; }).join(' ');
     if (q){
@@ -1175,6 +1232,15 @@ function render(){
       if (!ok) return;
     }
     shown++;
+    if (order === 'spec'){
+      var sec = sectionFor(e, ospec);
+      var key = sec ? sec[0] : 'other';
+      if (key !== lastSec){
+        lastSec = key;
+        html += '<div class="spec-section bite-sec"><span class="spec-section-ref ' + ospec + '">' + (sec ? (ospec === 'new' ? '7138 ' : '7132 ') + esc(sec[0]) : 'Other') + '</span>' +
+          '<span class="spec-section-title">' + (sec ? esc(sec[1]) : 'More episodes') + '</span><span class="spec-section-line"></span></div>';
+      }
+    }
     var thumb = e.youtube ? '<img src="https://i.ytimg.com/vi/' + esc(e.youtube) + '/hqdefault.jpg" alt="" loading="lazy">' : '';
     var tags = '';
     if (e.specs.indexOf('new') !== -1) tags += '<span class="spec-tag n">7138</span>';
@@ -1210,7 +1276,8 @@ function render(){
     'new': 'Showing episodes for the <b>new specification (7138)</b>, first assessed in 2028.',
     'cur': 'Showing episodes that also fit the <b>current specification (7132)</b>, last assessed in 2027. The series is made for the new spec, so not every episode is here.'
   };
-  document.getElementById('filter-note').innerHTML = notes[filter];
+  document.getElementById('filter-note').innerHTML = notes[filter] +
+    (order === 'spec' ? (notes[filter] ? ' ' : '') + 'In <b>specification order</b> (' + (ospec === 'new' ? 'new spec 7138' : 'current spec 7132') + ').' : '');
   document.getElementById('bites-status').innerHTML = q ? 'Showing <strong>' + shown + '</strong> of ' + EPISODES.length + ' episodes' : '';
 }
 
@@ -1244,7 +1311,8 @@ function toggleTheme(){
   document.getElementById('st-eps').textContent = EPISODES.length;
   document.getElementById('st-new').textContent = EPISODES.filter(function(e){ return e.specs.indexOf('new') !== -1; }).length;
   document.getElementById('st-cur').textContent = EPISODES.filter(function(e){ return e.specs.indexOf('cur') !== -1; }).length;
-  var spec = new URLSearchParams(location.search).get('spec');
+  var qs = new URLSearchParams(location.search), spec = qs.get('spec');
+  if (qs.get('order') === 'spec') { order = 'spec'; document.querySelectorAll('.ochip').forEach(function(c){ c.classList.toggle('on', c.getAttribute('data-o') === 'spec'); }); }
   if (spec === 'new' || spec === 'cur') setFilter(spec); else render();
 })();
 </script>
