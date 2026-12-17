@@ -25,6 +25,7 @@ button[aria-pressed=true]{background:var(--teal);color:#062a26;border-color:var(
 
 <style>
 #cv{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+@media (max-width:760px){#cv{object-fit:cover}}
 #vid{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 .ui{transition:opacity .3s}
 body.clean .ui{opacity:0;pointer-events:none}
@@ -200,7 +201,8 @@ const C = { on: false };
 const HIC = { next: 0, until: 0 };
 const VER = '0.10.14';
 const BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const PHONE = /iPhone|iPad|Android/i.test(navigator.userAgent);
+const MODEL = `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${PHONE ? 'lite' : 'full'}/float16/1/pose_landmarker_${PHONE ? 'lite' : 'full'}.task`;
 
 const status = t => { $('status').textContent = t; };
 const lerp = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
@@ -212,8 +214,8 @@ async function start() {
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
     status('Asking for the camera…');
-    const tall = innerHeight > innerWidth;
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: tall ? 720 : 1280 }, height: { ideal: tall ? 1280 : 720 }, facingMode: 'user' }, audio: false });
+    // iPhones rotate this to portrait themselves when the phone is upright
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
     video.srcObject = stream;
     await video.play();
     sizeCanvas();
@@ -223,7 +225,7 @@ async function start() {
     const { FilesetResolver, PoseLandmarker } = vision;
     const files = await FilesetResolver.forVisionTasks(`${BASE}/wasm`);
     const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 2,
-      minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
+      minPoseDetectionConfidence: .6, minPosePresenceConfidence: .6, minTrackingConfidence: .6 });
     try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
     catch (e) { status('Graphics card unavailable, using the processor…'); landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
     $('intro').classList.add('hide');
@@ -249,13 +251,17 @@ function sizeCanvas() {
 }
 
 /* ---------- tracking ---------- */
-function ingest(list, now) {
+function ingest(raw, now) {
+  // ignore points the tracker has guessed outside the picture, drop phantom people, keep people in left-to-right order
+  const clean = raw.map(lm => lm.map(p => ({ x: p.x, y: p.y, visibility: (p.x < -.02 || p.x > 1.02 || p.y < -.02 || p.y > 1.02) ? 0 : (p.visibility ?? 1) })));
+  const list = clean.filter(lm => (lm[11].visibility + lm[12].visibility + lm[0].visibility) / 3 > .55)
+    .sort((a, b) => (b[11].x + b[12].x) - (a[11].x + a[12].x)).slice(0, 2);
   smoothed = list.map((lm, pi) => {
     const prev = smoothed[pi];
     if (!prev || prev.length !== lm.length) return lm.map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 }));
     return lm.map((p, i) => {
-      const q = prev[i], jump = Math.abs(p.x - q.x) + Math.abs(p.y - q.y), k = jump > .15 ? 1 : .55;
-      return { x: q.x + (p.x - q.x) * k, y: q.y + (p.y - q.y) * k, v: p.visibility ?? 1 };
+      const q = prev[i], jump = Math.abs(p.x - q.x) + Math.abs(p.y - q.y), k = jump > .15 ? 1 : jump > .03 ? .6 : .35;
+      return { x: q.x + (p.x - q.x) * k, y: q.y + (p.y - q.y) * k, v: q.v + ((p.visibility ?? 1) - q.v) * .5 };
     });
   });
   hist.push({ t: now, poses: smoothed });
@@ -1283,7 +1289,7 @@ $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeMo
 
 /* ---------- click organs on the live view ---------- */
 function canvasPoint(e) {
-  const r = cv.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H), ox = (r.width - W * s) / 2, oy = (r.height - H * s) / 2;
+  const r = cv.getBoundingClientRect(), cover = getComputedStyle(cv).objectFit === 'cover', s = (cover ? Math.max : Math.min)(r.width / W, r.height / H), ox = (r.width - W * s) / 2, oy = (r.height - H * s) / 2;
   return { x: (e.clientX - r.left - ox) / s, y: (e.clientY - r.top - oy) / s };
 }
 const hotAt = p => { let best = null, bd = Infinity; for (const h of hot) { const d = dist(h.p, p); if (d < h.r && d < bd) { best = h; bd = d; } } return best; };
@@ -1295,7 +1301,7 @@ function setView(v) {
   S.view = v; document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
   $('sub').textContent = v === 'organs' ? 'Click an organ for a 3D close-up' : 'Biology · live pose tracking on this laptop';
 }
-function toggle(key, id) { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); if (key === 'night') $('banner').classList.toggle('hide', !S.night); }
+function toggle(key, id) { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); if (key === 'night') { $('banner').textContent = narrow() ? 'Night-out mode on' : 'Night-out mode: 0.45 s reaction delay · double vision · wobble'; $('banner').classList.toggle('hide', !S.night); } }
 function full() { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); }
 $('go').addEventListener('click', start);
 const narrow = () => matchMedia('(max-width:760px),(max-height:520px)').matches;
