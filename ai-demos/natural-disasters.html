@@ -71,7 +71,22 @@ ul.fx li{margin:3px 0}
 #timebar span{white-space:nowrap;font-weight:600}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#0d1214;z-index:20;font-weight:600;color:var(--mute)}
 @media(max-width:1100px){#hydro,#timebar{left:12px;right:12px}#impact{top:auto;bottom:220px;max-height:30vh}}
-@media(max-width:760px){#ctrl{width:auto;right:12px;max-height:40vh;top:auto;bottom:12px}#impact{display:none}#hydro,#timebar{display:none!important}.brand h1{font-size:18px}}
+#mob{display:none}
+@media(max-width:760px){
+  header{top:8px;left:8px;right:8px;gap:6px}
+  .brand{display:none}
+  .seg{padding:3px;gap:2px}
+  .seg button{min-height:34px;padding:0 10px;font-size:12.5px}
+  .long{display:none}
+  #ctrl,#impact,#hydro{display:none;left:0;right:0;top:auto;bottom:0;width:auto;max-height:58vh;border-radius:16px 16px 0 0;padding-bottom:70px}
+  #hydro{height:auto}
+  body.sh-ctrl #ctrl,body.sh-imp #impact,body.sh-hydro #hydro{display:block!important}
+  #timebar{display:none!important}
+  #mob{display:flex;position:fixed;left:8px;right:8px;bottom:8px;gap:6px;justify-content:center;z-index:3}
+  #mob button{background:var(--panel);backdrop-filter:blur(6px);min-height:44px;flex:1;max-width:150px}
+  #mob button[aria-pressed=true]{background:var(--ink);color:#111}
+  .lab{font-size:0}.lab b{font-size:12px}.lab.geo b{font-size:11px}
+}
 </style>
 <canvas id="view" aria-label="3D landscape with a volcano, river, coast and towns"></canvas>
 <div id="labels"></div>
@@ -85,8 +100,8 @@ ul.fx li{margin:3px 0}
     <button role="tab" data-sc="flood" aria-selected="false">River flood</button>
   </div>
   <div class="seg" role="group" aria-label="Country">
-    <button id="hic" aria-pressed="true">Higher-income country</button>
-    <button id="lic" aria-pressed="false">Lower-income country</button>
+    <button id="hic" aria-pressed="true">Higher-income<span class="long"> country</span></button>
+    <button id="lic" aria-pressed="false">Lower-income<span class="long"> country</span></button>
   </div>
 </header>
 
@@ -130,6 +145,7 @@ ul.fx li{margin:3px 0}
   <p class="hint" style="margin-top:14px">Drag to rotate · right-drag to move · scroll to zoom. A fictional landscape: figures are modelled for teaching.</p>
 </div>
 
+<div id="mob"><button data-sh="ctrl" aria-pressed="false">Controls</button><button data-sh="imp" aria-pressed="false">Impacts</button><button data-sh="hydro" aria-pressed="false" class="hide">Hydrograph</button></div>
 <div id="impact" class="panel">
   <h2 id="iTitle">Impacts</h2>
   <div class="kpis"><div><b id="k1">–</b><span id="k1l">people affected</span></div><div><b id="k2">–</b><span id="k2l">buildings damaged</span></div></div>
@@ -746,14 +762,15 @@ function setScenario(sc) {
   S.sc = sc; resetAll();
   document.querySelectorAll('[data-sc]').forEach(b => b.setAttribute('aria-selected', b.dataset.sc === sc));
   document.querySelectorAll('[data-for]').forEach(d => d.classList.toggle('hide', d.dataset.for !== sc));
-  $('hydro').classList.toggle('hide', sc !== 'flood'); $('timebar').classList.toggle('hide', sc === 'flood');
+  $('hydro').classList.toggle('hide', sc !== 'flood' && !small()); $('timebar').classList.toggle('hide', sc === 'flood');
   setLevees(sc === 'flood' ? +$('def').value : 0); if (sc === 'flood') { hydrograph(); drawHydro(); }
+  document.querySelector('[data-sh=hydro]').classList.toggle('hide', sc !== 'flood'); if (document.body.classList.contains('sh-hydro') && sc !== 'flood') sheet(null);
   S.map = false; document.querySelectorAll('[data-map]').forEach(b => b.setAttribute('aria-pressed', false)); terrainU.uMode.value = 0;
   fly(sc);
 }
 const VIEWS = { volcano: [[-10, 70, 55], [-40, 8, -30]], quake: [[110, 85, 150], [30, 4, 30]], flood: [[95, 55, 70], [38, 2, 15]] };
 let flyT = null;
-function fly(sc) { const [p, t] = VIEWS[sc]; flyT = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new T.Vector3(...p), t1: new T.Vector3(...t), k: 0 }; }
+function fly(sc) { let [p, t] = VIEWS[sc]; if (small()) p = p.map((v, i) => i === 1 ? v * 2.3 : t[i] + (v - t[i]) * 2.3); flyT = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new T.Vector3(...p), t1: new T.Vector3(...t), k: 0 }; }
 document.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => setScenario(b.dataset.sc));
 $('hic').onclick = () => { S.hic = true; $('hic').setAttribute('aria-pressed', true); $('lic').setAttribute('aria-pressed', false); resetAll(); };
 $('lic').onclick = () => { S.hic = false; $('lic').setAttribute('aria-pressed', true); $('hic').setAttribute('aria-pressed', false); resetAll(); };
@@ -767,7 +784,11 @@ const lbl = () => { $('vVEI').textContent = VEI_TXT[vei()]; $('vEvac').textConte
 ['vei', 'evac', 'mag', 'rain', 'wind', 'depth'].forEach(id => $(id).addEventListener('input', lbl)); lbl();
 ['rain', 'dur', 'land', 'sat'].forEach(id => $(id).addEventListener('input', () => { if (!S.run) { hydrograph(); drawHydro(); } }));
 $('def').addEventListener('input', () => { FLOOD.defence = +$('def').value; setLevees(FLOOD.defence); });
-$('erupt').onclick = startEruption; $('shake').onclick = startQuake; $('storm').onclick = startStorm;
+const small = () => matchMedia('(max-width:760px)').matches;
+function sheet(name) { for (const k of ['ctrl', 'imp', 'hydro']) document.body.classList.toggle('sh-' + k, k === name); document.querySelectorAll('[data-sh]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sh === name)); }
+document.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => sheet(document.body.classList.contains('sh-' + b.dataset.sh) ? null : b.dataset.sh));
+const go = f => () => { f(); if (small()) sheet(S.sc === 'flood' ? 'hydro' : null); };
+$('erupt').onclick = go(startEruption); $('shake').onclick = go(startQuake); $('storm').onclick = go(startStorm);
 document.querySelectorAll('[data-epi]').forEach(b => b.onclick = () => { [Q.x, Q.z] = EPI[b.dataset.epi]; document.querySelectorAll('[data-epi]').forEach(x => x.setAttribute('aria-pressed', x === b)); placeEpi(); });
 const epiMark = new T.Mesh(new T.RingGeometry(1.6, 2.4, 40), new T.MeshBasicMaterial({ color: 0xff5a3a, side: T.DoubleSide, transparent: true, opacity: .9, depthTest: false }));
 epiMark.rotation.x = -Math.PI / 2; epiMark.renderOrder = 5; world.add(epiMark);
@@ -808,7 +829,7 @@ function frame(now) {
   updateSea(clockT);
   controls.update(); renderer.render(scene, camera); placeLabels();
 }
-updateWater(); setScenario('volcano'); camera.position.set(-10, 70, 55); flyT = null; controls.target.set(-40, 8, -30);
+updateWater(); setScenario('volcano'); camera.position.set(...(small() ? [30, 165, 165] : [-10, 70, 55])); flyT = null; controls.target.set(-40, 8, -30);
 $('loading').classList.add('hide');
 requestAnimationFrame(frame);
 }
