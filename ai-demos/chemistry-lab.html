@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual Chemistry Lab</title>
+<meta name="claude:search" content="A virtual chemistry lab for GCSE and A-level: run a titration with a burette and indicator while the pH curve draws itself, test everyday substances with indicators on the pH scale, and investigate rates of reaction between magnesium and hydrochloric acid with a gas syringe, particle view and graphs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f7f8;--card:#fff;--ink:#14212b;--mute:#5b6b75;--line:#d9e2e6;--blue:#1f5fbf;--teal:#0f8a7e;--pink:#d6337a;--warn:#b45309}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
+button,select,input{font:600 14px Inter,system-ui,sans-serif}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #8bb4f0;outline-offset:2px}
+select,input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);font-size:16px}
+.hide{display:none!important}
+body:not(.alevel) .alevel{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:#fff}
+header .in{max-width:1240px;margin:0 auto;padding:18px 20px 0;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(30px,4vw,44px)}
+header p{margin:4px 0 0;color:#b9c7d0}
+header a{color:#9cc3ff}
+.lvl{display:flex;gap:4px;background:#22323e;padding:4px;border-radius:12px}
+.lvl button{background:transparent;color:#d7e1e7;border:0;min-height:40px}
+.lvl button[aria-pressed=true]{background:#fff;color:var(--ink)}
+nav.tabs{max-width:1240px;margin:14px auto 0;padding:0 20px;display:flex;gap:6px;overflow-x:auto}
+nav.tabs button{border:0;border-radius:10px 10px 0 0;background:#22323e;color:#d7e1e7;flex:none}
+nav.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{font-size:18px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row+.row{margin-top:8px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
+.stat div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font:800 22px Archivo,sans-serif}
+.stat span{font-size:12px;color:var(--mute)}
+.msg{border-left:4px solid var(--blue);background:#eef4fd;padding:10px 12px;border-radius:8px;margin-top:10px;font-size:15px}
+.msg.warn{border-color:var(--warn);background:#fdf4e7}
+.msg.good{border-color:var(--teal);background:#e8f6f3}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+th{color:var(--mute);font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+svg text{font-family:Inter,sans-serif}
+.chart{width:100%;height:280px;display:block}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+<header>
+  <div class="in">
+    <div>
+      <h1>Virtual Chemistry Lab</h1>
+      <p>Titrations, the pH scale and rates of reaction · <a href="index.html">All AI demos</a></p>
+    </div>
+    <div class="lvl" role="group" aria-label="Level">
+      <button id="lvGCSE" aria-pressed="true">GCSE</button>
+      <button id="lvA" aria-pressed="false">A-level</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Experiments">
+    <button role="tab" data-tab="titration" aria-selected="true">Titration</button>
+    <button role="tab" data-tab="ph" aria-selected="false">pH explorer</button>
+    <button role="tab" data-tab="rates" aria-selected="false">Rates of reaction</button>
+  </nav>
+</header>
+
+<main>
+<!-- ================= TITRATION ================= -->
+<section id="titration" class="tab">
+  <div class="grid">
+    <div class="card">
+      <svg id="rig" viewBox="0 0 300 600" role="img" aria-label="Burette above a conical flask on a white tile" style="width:100%;max-height:640px">
+        <defs>
+          <clipPath id="flaskClip"><path d="M128 468 L128 498 L84 572 Q82 578 90 578 L210 578 Q218 578 216 572 L172 498 L172 468 Z"/></clipPath>
+          <clipPath id="burClip"><rect x="139" y="20" width="22" height="388"/></clipPath>
+          <linearGradient id="glass" x1="0" x2="1"><stop offset="0" stop-color="#dfeaf0" stop-opacity=".9"/><stop offset=".35" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#c9d8e0" stop-opacity=".9"/></linearGradient>
+        </defs>
+        <rect x="30" y="582" width="230" height="14" rx="3" fill="#3b4750"/>
+        <rect x="52" y="20" width="8" height="564" fill="#6b7882"/>
+        <rect x="58" y="128" width="78" height="8" fill="#6b7882"/>
+        <rect x="132" y="120" width="10" height="24" rx="2" fill="#4d5963"/><rect x="158" y="120" width="10" height="24" rx="2" fill="#4d5963"/>
+        <g clip-path="url(#burClip)"><rect id="burLiquid" x="139" y="40" width="22" height="368" fill="#bfe0f5"/></g>
+        <rect x="138" y="20" width="24" height="388" rx="4" fill="url(#glass)" stroke="#8da2ae" stroke-width="1.5" fill-opacity=".55"/>
+        <g id="burTicks" stroke="#41505a" stroke-width="1"></g>
+        <path d="M146 408 L146 420 L154 420 L154 408" fill="#bfe0f5" stroke="#8da2ae"/>
+        <rect id="tap" x="134" y="413" width="32" height="7" rx="3" fill="#2d3a44"/>
+        <path d="M147 420 L148 446 L152 446 L153 420 Z" fill="#cfe3ef" stroke="#8da2ae"/>
+        <circle id="drop" cx="150" cy="450" r="3.2" fill="#9fd0f0" opacity="0"/>
+        <rect x="62" y="578" width="176" height="6" fill="#fff" stroke="#c7d2d8"/>
+        <g clip-path="url(#flaskClip)"><rect id="flaskLiquid" x="80" y="540" width="140" height="40" fill="#e6f1f8"/></g>
+        <path d="M128 468 L128 498 L84 572 Q82 578 90 578 L210 578 Q218 578 216 572 L172 498 L172 468" fill="url(#glass)" fill-opacity=".45" stroke="#8da2ae" stroke-width="1.8"/>
+        <text x="190" y="60" font-size="13" font-weight="600" fill="#41505a">Burette</text>
+        <text x="190" y="76" font-size="12" fill="#5b6b75">NaOH(aq)</text>
+        <text x="190" y="91" font-size="12" fill="#5b6b75">0.100 mol/dm³</text>
+        <text id="flaskLabel" x="222" y="520" font-size="11" fill="#5b6b75">25.0 cm³ acid</text>
+      </svg>
+      <div class="row" style="justify-content:center">
+        <svg id="mag" viewBox="0 0 220 120" style="width:260px;background:#f9fbfc;border:1px solid var(--line);border-radius:12px" aria-label="Magnified burette scale at the meniscus"></svg>
+      </div>
+      <p style="text-align:center;margin:6px 0 0;font-size:14px;color:var(--mute)">Read the bottom of the meniscus · <label><input type="checkbox" id="showRead" checked style="min-height:auto"> show reading</label> <b id="readTxt"></b></p>
+    </div>
+
+    <div>
+      <div class="card">
+        <h3>Set up</h3>
+        <div class="row">
+          <label class="f">Acid in the flask
+            <select id="acidSel">
+              <option value="hcl-unknown">Hydrochloric acid, unknown concentration</option>
+              <option value="hcl-known">Hydrochloric acid, 0.100 mol/dm³</option>
+              <option value="eth-unknown" class="alevel">Ethanoic acid (weak), unknown concentration</option>
+            </select>
+          </label>
+          <label class="f">Indicator
+            <select id="indSel">
+              <option value="phenolphthalein">Phenolphthalein</option>
+              <option value="methylorange">Methyl orange</option>
+              <option value="universal">Universal indicator</option>
+              <option value="none">None</option>
+            </select>
+          </label>
+          <label class="f" style="align-self:end"><span><input type="checkbox" id="probe" style="min-height:auto"> pH probe</span></label>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button id="add1">Add 1.00 cm³</button>
+          <button id="add01">Add 0.10 cm³</button>
+          <button id="addDrop">Add 1 drop</button>
+          <button id="hold" class="primary">Hold to open tap</button>
+        </div>
+        <div class="row">
+          <button id="record">Record titre (end point)</button>
+          <button id="newRun">New run</button>
+          <button id="resetAll">Clear results</button>
+        </div>
+        <div class="stat">
+          <div><b id="sVol">0.00</b><span>cm³ added this run</span></div>
+          <div><b id="sPH">–</b><span>pH probe</span></div>
+          <div><b id="sCol">–</b><span>flask colour</span></div>
+        </div>
+        <div id="tMsg" class="msg">Open the tap to add sodium hydroxide. Stop at the <b>end point</b>, when the indicator first changes colour permanently, then record your titre.</div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Titration curve</h3>
+        <svg id="curve" class="chart" aria-label="pH against volume of sodium hydroxide added"></svg>
+        <p id="curveNote" style="margin:6px 0 0;font-size:14px;color:var(--mute)">The shaded band is the range over which your indicator changes colour.</p>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Results</h3>
+        <div class="scroll" style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Run</th><th class="num">Initial reading / cm³</th><th class="num">Final reading / cm³</th><th class="num">Titre / cm³</th><th>Concordant</th></tr></thead>
+            <tbody id="tBody"><tr><td colspan="5" style="color:var(--mute)">No titres yet. Your first run is a rough titration.</td></tr></tbody>
+          </table>
+        </div>
+        <div id="calc"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= pH EXPLORER ================= -->
+<style>
+.subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px;max-height:520px;overflow:auto;padding:2px}
+.subs button{text-align:left;min-height:56px;padding:8px 10px;display:grid;gap:2px}
+.subs button small{font-weight:400;color:var(--mute);font-size:12px}
+.subs button[aria-pressed=true] small{color:#c9d3da}
+.scale{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));border-radius:8px;overflow:hidden;margin-top:10px}
+.scale div{height:34px;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff}
+.marker{position:relative;height:18px}
+.marker i{position:absolute;top:0;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:14px solid var(--ink);transform:translateX(-9px);transition:left .5s}
+</style>
+<section id="ph" class="tab hide">
+  <div class="grid">
+    <div class="card">
+      <h3>Choose a substance</h3>
+      <input id="subSearch" type="search" placeholder="Search substances" aria-label="Search substances" style="width:100%">
+      <div id="subs" class="subs"></div>
+      <p class="note">Values are typical; real samples vary.</p>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3 id="phName" style="margin:0">Pick a substance</h3>
+        <label class="f">Indicator
+          <select id="phInd">
+            <option value="universal">Universal indicator</option>
+            <option value="litmus">Litmus</option>
+            <option value="methylorange">Methyl orange</option>
+            <option value="phenolphthalein">Phenolphthalein</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" style="gap:24px;align-items:center;margin-top:10px">
+        <svg viewBox="0 0 120 260" style="width:120px" aria-label="Test tube">
+          <defs><clipPath id="tubeClip"><path d="M40 20 L40 220 Q40 245 60 245 Q80 245 80 220 L80 20 Z"/></clipPath></defs>
+          <g clip-path="url(#tubeClip)"><rect id="tubeLiquid" x="38" y="120" width="44" height="130" fill="#eef3f6" style="transition:fill .6s"/></g>
+          <path d="M40 14 L40 220 Q40 245 60 245 Q80 245 80 220 L80 14" fill="none" stroke="#8da2ae" stroke-width="2.5"/>
+          <path d="M44 30 L44 210" stroke="#fff" stroke-width="3" opacity=".7"/>
+        </svg>
+        <div style="flex:1">
+          <div class="stat" style="margin-top:0">
+            <div><b id="phVal">–</b><span>pH</span></div>
+            <div><b id="phType">–</b><span>acid, neutral or alkali</span></div>
+            <div class="alevel"><b id="phH">–</b><span>[H⁺] / mol dm⁻³</span></div>
+          </div>
+          <p id="phColour" style="margin:0"></p>
+        </div>
+      </div>
+      <div class="scale" id="scale"></div>
+      <div class="marker"><i id="mark" style="left:50%"></i></div>
+      <div id="phMsg" class="msg">Each step down the pH scale means ten times more hydrogen ions (H⁺) in the solution.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RATES ================= -->
+<section id="rates" class="tab hide">
+  <div class="grid">
+    <div class="card">
+      <svg id="rRig" viewBox="0 0 360 300" style="width:100%" aria-label="Flask of acid with magnesium, connected to a gas syringe">
+        <defs><clipPath id="rFlask"><path d="M60 110 L60 140 L20 225 Q18 232 26 232 L134 232 Q142 232 140 225 L100 140 L100 110 Z"/></clipPath></defs>
+        <rect id="bath" x="6" y="150" width="148" height="96" rx="8" fill="#f9c784" opacity="0"/>
+        <g clip-path="url(#rFlask)"><rect x="10" y="168" width="150" height="70" fill="#e3eef5"/><g id="mg"></g><g id="bubbles"></g></g>
+        <path d="M60 110 L60 140 L20 225 Q18 232 26 232 L134 232 Q142 232 140 225 L100 140 L100 110" fill="none" stroke="#8da2ae" stroke-width="2"/>
+        <rect x="56" y="98" width="48" height="16" rx="3" fill="#6b4f3a"/>
+        <path d="M80 98 L80 70 L160 70" fill="none" stroke="#8da2ae" stroke-width="5"/>
+        <rect x="160" y="58" width="180" height="24" rx="4" fill="#f2f7fa" stroke="#8da2ae" stroke-width="2"/>
+        <g id="syrTicks" stroke="#5b6b75"></g>
+        <rect id="gas" x="162" y="60" width="0" height="20" fill="#dbe9ff"/>
+        <g id="plunger"><rect x="0" y="56" width="6" height="28" fill="#5b6b75"/><rect x="6" y="67" width="160" height="6" fill="#9aa8b1"/><rect x="166" y="60" width="6" height="20" fill="#5b6b75"/></g>
+        <text x="250" y="46" font-size="12" fill="#5b6b75" text-anchor="middle">Gas syringe / cm³</text>
+        <g id="thermo"><rect x="122" y="120" width="8" height="100" rx="4" fill="#fff" stroke="#8da2ae"/><rect id="mercury" x="124" y="180" width="4" height="38" fill="#d6333a"/><text id="tLab" x="135" y="128" font-size="12" fill="#5b6b75">20 °C</text></g>
+        <text x="80" y="258" font-size="12" fill="#5b6b75" text-anchor="middle">Mg + 2HCl → MgCl₂ + H₂</text>
+      </svg>
+      <h3 style="margin-top:12px">Particle view</h3>
+      <canvas id="parts" width="560" height="220" style="width:100%;background:#0f1c24;border-radius:12px" aria-label="Acid particles colliding with magnesium"></canvas>
+      <p style="margin:6px 0 0;font-size:14px;color:var(--mute)">Only collisions with enough energy (at least the activation energy) react. They flash <b style="color:#e0a400">yellow</b>. Successful collisions per second: <b id="succ">0</b></p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Variables</h3>
+        <div class="row">
+          <label class="f" style="flex:1">Temperature: <b id="vT">20 °C</b><input id="rT" type="range" min="20" max="60" step="5" value="20" style="min-height:auto"></label>
+          <label class="f" style="flex:1">Acid concentration: <b id="vC">1.00 mol/dm³</b><input id="rC" type="range" min="0.5" max="2" step="0.25" value="1" style="min-height:auto"></label>
+        </div>
+        <div class="row">
+          <label class="f">Magnesium (0.048 g)
+            <select id="rS"><option value="ribbon">Ribbon (small surface area)</option><option value="powder">Powder (large surface area)</option></select>
+          </label>
+          <label class="f">Speed
+            <select id="rSpeed"><option value="1">Real time</option><option value="5" selected>5× faster</option><option value="20">20× faster</option></select>
+          </label>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="rGo" class="primary">Start</button>
+          <button id="rReset">Reset</button>
+          <button id="rKeep">Keep this run on the graph</button>
+          <button id="rClear">Clear kept runs</button>
+        </div>
+        <div class="stat">
+          <div><b id="rTime">0 s</b><span>time</span></div>
+          <div><b id="rVol">0.0</b><span>cm³ of hydrogen</span></div>
+          <div><b id="rRate">–</b><span>initial rate / cm³ s⁻¹</span></div>
+        </div>
+        <div id="rMsg" class="msg">Change one variable at a time. Keep a run, change a variable, then run again to compare the curves.</div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Volume of hydrogen against time</h3>
+        <svg id="rChart" class="chart" aria-label="Volume of gas against time"></svg>
+        <div id="rLegend" class="row" style="font-size:13px"></div>
+      </div>
+      <div class="card alevel" style="margin-top:16px">
+        <h3>Maxwell–Boltzmann distribution</h3>
+        <svg id="mb" class="chart" style="height:230px" aria-label="Distribution of molecular energies"></svg>
+        <p style="margin:6px 0 0;font-size:14px;color:var(--mute)">Dashed: 20 °C. Solid: current temperature. The shaded area beyond E<sub>a</sub> is the fraction of collisions with enough energy to react. Shape exaggerated for clarity.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<p class="note">Built with AI as a teaching demonstration. Values are modelled for teaching at 25 °C unless stated. Check with your Chemistry department before relying on any figure.</p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+/* ---------- level and tabs ---------- */
+function setLevel(a) {
+  document.body.classList.toggle('alevel', a);
+  $('lvGCSE').setAttribute('aria-pressed', !a); $('lvA').setAttribute('aria-pressed', a);
+  if (!a && $('acidSel').value === 'eth-unknown') { $('acidSel').value = 'hcl-unknown'; newAcid(); }
+  drawMB();
+}
+$('lvGCSE').onclick = () => setLevel(false); $('lvA').onclick = () => setLevel(true);
+function showTab(t) {
+  if (!['titration', 'ph', 'rates'].includes(t)) t = 'titration';
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('hide', s.id !== t));
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  if (t === 'titration') drawCurve(); if (t === 'rates') { drawRChart(); drawMB(); }
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { location.hash = b.dataset.tab; });
+addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+
+/* ---------- chemistry ---------- */
+const KW = 1e-14, KA_ETH = 1.74e-5;
+// pH of acid (strong or weak) partly neutralised by NaOH, solved from the charge balance
+function solvePH(strong, Va, Ca, Vb, Cb) {
+  const V = (Va + Vb) / 1000, Ct = Ca * Va / 1000 / V, Na = Cb * Vb / 1000 / V;
+  const f = h => h + Na - (strong ? Ct : Ct * KA_ETH / (KA_ETH + h)) - KW / h;
+  let lo = -15, hi = 1;
+  for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (f(10 ** m) > 0) hi = m; else lo = m; }
+  return -(lo + hi) / 2;
+}
+const mix = (a, b, k) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const UI = ['#c8102e', '#e0262f', '#f0542a', '#f7892b', '#fbb82f', '#f6e03a', '#b7d63f', '#4caf50', '#1f9e89', '#1f7fc2', '#2f5fb3', '#3f3fa3', '#5a2d91', '#6a2387', '#5b1a73'];
+const IND = {
+  phenolphthalein: { name: 'Phenolphthalein', lo: 8.2, hi: 10, col: p => p <= 8.2 ? null : mix('#fbe3ef', '#d6337a', Math.min(1, (p - 8.2) / 1.8)), word: p => p < 8.2 ? 'colourless' : p < 9 ? 'pale pink' : 'pink' },
+  methylorange: { name: 'Methyl orange', lo: 3.1, hi: 4.4, col: p => p <= 3.1 ? '#d7263d' : p >= 4.4 ? '#f2c12e' : mix(mix('#d7263d', '#f08a24', Math.min(1, (p - 3.1) / .65)), '#f2c12e', Math.max(0, (p - 3.75) / .65)), word: p => p < 3.1 ? 'red' : p < 4.4 ? 'orange' : 'yellow' },
+  universal: { name: 'Universal indicator', lo: 0, hi: 14, col: p => { const i = Math.max(0, Math.min(13.999, p)), k = Math.floor(i); return mix(UI[k], UI[k + 1], i - k); }, word: p => p < 3 ? 'red' : p < 5 ? 'orange' : p < 6.5 ? 'yellow' : p < 7.5 ? 'green' : p < 10 ? 'blue' : 'purple' },
+  litmus: { name: 'Litmus', lo: 4.5, hi: 8.3, col: p => p < 4.5 ? '#d63a4a' : p > 8.3 ? '#3a56c8' : mix('#d63a4a', '#3a56c8', (p - 4.5) / 3.8), word: p => p < 4.5 ? 'red' : p > 8.3 ? 'blue' : 'purple' },
+  none: { name: 'No indicator', lo: null, hi: null, col: () => null, word: () => 'colourless' }
+};
+
+/* ---------- titration ---------- */
+const T = { Va: 25.0, Cb: 0.1, Ca: .1, strong: true, unknown: true, init: 0, added: 0, pts: [], runs: [], timer: 0 };
+const fmt = (n, d = 2) => n.toFixed(d);
+const snap = v => Math.round(v * 20) / 20;
+function newAcid() {
+  const v = $('acidSel').value;
+  T.strong = !v.startsWith('eth'); T.unknown = v.endsWith('unknown');
+  T.Ca = T.unknown ? Math.round((0.065 + Math.random() * 0.07) * 1000) / 1000 : 0.1;
+  T.runs = []; newRun(); renderRuns();
+  $('flaskLabel').textContent = `25.0 cm³ ${T.strong ? 'HCl' : 'CH₃COOH'}`;
+}
+function newRun() {
+  T.init = snap(Math.random() * 1.5); T.added = 0; T.pts = [[0, solvePH(T.strong, T.Va, T.Ca, 0, T.Cb)]];
+  setMsg('Open the tap to add sodium hydroxide. Stop at the <b>end point</b>, when the indicator first changes colour permanently, then record your titre.');
+  update();
+}
+function addVol(v) {
+  if (T.init + T.added + v > 50.001) { setMsg('The burette is empty. Press <b>New run</b> to refill it.', 'warn'); stopHold(); return; }
+  T.added = Math.round((T.added + v) * 100) / 100;
+  T.pts.push([T.added, solvePH(T.strong, T.Va, T.Ca, T.added, T.Cb)]);
+  const d = $('drop'); d.style.transition = 'none'; d.setAttribute('cy', 450); d.setAttribute('opacity', 1);
+  requestAnimationFrame(() => { d.style.transition = 'cy .35s ease-in, opacity .35s'; d.setAttribute('cy', 535); d.setAttribute('opacity', 0); });
+  update();
+}
+function phNow() { return T.pts[T.pts.length - 1][1]; }
+function update() {
+  const reading = T.init + T.added, p = phNow(), ind = IND[$('indSel').value];
+  $('burLiquid').setAttribute('y', 40 + reading * 7.3); $('burLiquid').setAttribute('height', Math.max(0, 368 - reading * 7.3));
+  const h = 22 + (T.Va + T.added) * .55; $('flaskLiquid').setAttribute('y', 578 - h); $('flaskLiquid').setAttribute('height', h + 2);
+  const c = ind.col(p); $('flaskLiquid').setAttribute('fill', c || '#e6f1f8');
+  $('sVol').textContent = fmt(T.added); $('sPH').textContent = $('probe').checked ? p.toFixed(2) : '–'; $('sCol').textContent = ind.word(p);
+  $('readTxt').textContent = $('showRead').checked ? fmt(reading) + ' cm³' : '';
+  drawMag(reading); drawCurve();
+}
+function drawTicks() {
+  const g = $('burTicks');
+  for (let v = 0; v <= 50; v++) {
+    const y = 40 + v * 7.3, big = v % 5 === 0;
+    el('line', { x1: 138, x2: 138 + (big ? 10 : 5), y1: y, y2: y }, g);
+    if (v % 10 === 0) el('text', { x: 166, y: y + 4, 'font-size': 10, fill: '#41505a', stroke: 'none' }, g).textContent = v;
+  }
+}
+function drawMag(r) {
+  const m = $('mag'); m.innerHTML = '';
+  const px = 50, cx = 110, cy = 60;
+  for (let v = Math.floor((r - 1.2) * 10) / 10; v <= r + 1.2; v = Math.round((v + .1) * 10) / 10) {
+    if (v < 0 || v > 50) continue;
+    const y = cy + (v - r) * px, whole = Math.abs(v - Math.round(v)) < .001, half = Math.abs(v * 2 - Math.round(v * 2)) < .001;
+    el('line', { x1: 60, x2: 60 + (whole ? 40 : half ? 28 : 16), y1: y, y2: y, stroke: '#2a3640', 'stroke-width': whole ? 1.6 : 1 }, m);
+    if (whole) el('text', { x: 108, y: y + 5, 'font-size': 14, fill: '#2a3640', 'font-weight': 600 }, m).textContent = Math.round(v);
+  }
+  el('path', { d: `M40 ${cy - 6} Q100 ${cy + 4} 160 ${cy - 6} L160 125 L40 125 Z`, fill: '#bfe0f5', opacity: .7 }, m);
+  el('path', { d: `M40 ${cy - 6} Q100 ${cy + 4} 160 ${cy - 6}`, fill: 'none', stroke: '#1f5fbf', 'stroke-width': 2 }, m);
+  el('line', { x1: 30, x2: 170, y1: cy - 1, y2: cy - 1, stroke: '#d6337a', 'stroke-dasharray': '4 3' }, m);
+  el('text', { x: 172, y: cy + 4, 'font-size': 11, fill: '#d6337a' }, m).textContent = 'eye level';
+}
+function axes(svg, w, h, pad, xmax, ymax, xl, yl, xt, yt) {
+  const X = v => pad.l + v / xmax * (w - pad.l - pad.r), Y = v => h - pad.b - v / ymax * (h - pad.t - pad.b);
+  for (let v = 0; v <= ymax + 1e-9; v += yt) { el('line', { x1: pad.l, x2: w - pad.r, y1: Y(v), y2: Y(v), stroke: '#e6ecef' }, svg); el('text', { x: pad.l - 6, y: Y(v) + 4, 'font-size': 11, fill: '#5b6b75', 'text-anchor': 'end' }, svg).textContent = +v.toFixed(2); }
+  for (let v = 0; v <= xmax + 1e-9; v += xt) el('text', { x: X(v), y: h - pad.b + 16, 'font-size': 11, fill: '#5b6b75', 'text-anchor': 'middle' }, svg).textContent = v;
+  el('line', { x1: pad.l, x2: w - pad.r, y1: Y(0), y2: Y(0), stroke: '#5b6b75' }, svg); el('line', { x1: pad.l, x2: pad.l, y1: pad.t, y2: Y(0), stroke: '#5b6b75' }, svg);
+  el('text', { x: (pad.l + w - pad.r) / 2, y: h - 4, 'font-size': 12, fill: '#14212b', 'text-anchor': 'middle' }, svg).textContent = xl;
+  el('text', { x: 12, y: (pad.t + h - pad.b) / 2, 'font-size': 12, fill: '#14212b', 'text-anchor': 'middle', transform: `rotate(-90 12 ${(pad.t + h - pad.b) / 2})` }, svg).textContent = yl;
+  return { X, Y };
+}
+function drawCurve() {
+  const svg = $('curve'), w = svg.clientWidth || 600, h = svg.clientHeight || 280;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = '';
+  const xmax = Math.max(40, Math.ceil((T.added + 2) / 10) * 10), pad = { l: 48, r: 14, t: 12, b: 40 };
+  const ind = IND[$('indSel').value];
+  const { X, Y } = axes(svg, w, h, pad, Math.min(50, xmax), 14, 'Volume of NaOH added / cm³', 'pH', 10, 2);
+  if (ind.lo != null && ind.hi - ind.lo < 10) el('rect', { x: pad.l, width: w - pad.l - pad.r, y: Y(ind.hi), height: Y(ind.lo) - Y(ind.hi), fill: ind.col(ind.hi) || '#ddd', opacity: .18 }, svg);
+  if (!$('probe').checked) { el('text', { x: w / 2, y: h / 2, 'font-size': 14, fill: '#5b6b75', 'text-anchor': 'middle' }, svg).textContent = 'Tick “pH probe” to plot the curve as you titrate'; return; }
+  const d = T.pts.map(([v, p], i) => `${i ? 'L' : 'M'}${X(v).toFixed(1)} ${Y(p).toFixed(1)}`).join(' ');
+  el('path', { d, fill: 'none', stroke: '#1f5fbf', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, svg);
+  const [lv, lp] = T.pts[T.pts.length - 1]; el('circle', { cx: X(lv), cy: Y(lp), r: 4.5, fill: '#d6337a' }, svg);
+}
+function setMsg(html, kind) { const m = $('tMsg'); m.className = 'msg' + (kind ? ' ' + kind : ''); m.innerHTML = html; }
+function record() {
+  if (T.added <= 0) { setMsg('Add some sodium hydroxide first.', 'warn'); return; }
+  const eq = T.Ca * T.Va / T.Cb, ind = $('indSel').value, p = phNow(), titre = Math.round(T.added * 100) / 100;
+  T.runs.push({ init: T.init, fin: T.init + titre, titre, rough: T.runs.length === 0 });
+  renderRuns();
+  let note = '';
+  if (ind === 'none') note = 'Without an indicator there is no colour change to show the end point.';
+  else if (ind === 'universal') note = 'Universal indicator changes colour gradually, so it gives no sharp end point. Titrations use a single indicator such as phenolphthalein or methyl orange.';
+  else if (!T.strong && ind === 'methylorange') note = 'Methyl orange changes at pH 3.1–4.4, well before the equivalence point of a weak acid with a strong base (about pH 8.7). Phenolphthalein is the right choice here.';
+  else if (titre < eq - .15) note = 'Not quite: the indicator had not changed colour permanently yet. Swirl and add drop by drop near the end.';
+  else if (titre > eq + .3) note = `You overshot the end point by about ${fmt(titre - eq)} cm³. Near the end, add one drop at a time.`;
+  else note = T.runs.length === 1 ? 'Good rough titre. Now do accurate runs, adding drop by drop near this volume.' : 'Good end point.';
+  setMsg(`Titre recorded: <b>${fmt(titre)} cm³</b>. ${note} Press <b>New run</b> to repeat.`, note.startsWith('Good') ? 'good' : 'warn');
+}
+function concordant() {
+  const acc = T.runs.filter(r => !r.rough);
+  let best = [];
+  for (const a of acc) { const g = acc.filter(b => Math.abs(b.titre - a.titre) <= .1001); if (g.length > best.length) best = g; }
+  return best.length >= 2 ? best : [];
+}
+function renderRuns() {
+  const tb = $('tBody'), con = concordant();
+  if (!T.runs.length) { tb.innerHTML = '<tr><td colspan="5" style="color:var(--mute)">No titres yet. Your first run is a rough titration.</td></tr>'; $('calc').innerHTML = ''; return; }
+  tb.innerHTML = T.runs.map((r, i) => `<tr><td>${r.rough ? 'Rough' : 'Run ' + i}</td><td class="num">${fmt(r.init)}</td><td class="num">${fmt(r.fin)}</td><td class="num">${fmt(r.titre)}</td><td>${con.includes(r) ? '✓' : ''}</td></tr>`).join('');
+  if (!con.length) { $('calc').innerHTML = '<div class="msg">Concordant titres are within 0.10 cm³ of each other. Get at least two (not counting the rough run) to calculate the concentration.</div>'; return; }
+  const mean = con.reduce((s, r) => s + r.titre, 0) / con.length, nB = T.Cb * mean / 1000, c = nB / (T.Va / 1000), acid = T.strong ? 'HCl' : 'CH₃COOH';
+  const working = `<ol style="margin:8px 0 0;padding-left:20px">
+    <li>Mean titre = ${con.map(r => fmt(r.titre)).join(' + ')} ÷ ${con.length} = <b>${fmt(mean)} cm³</b></li>
+    <li>Moles of NaOH = ${T.Cb.toFixed(3)} × ${fmt(mean)} ÷ 1000 = <b>${nB.toExponential(3)} mol</b></li>
+    <li>${T.strong ? 'HCl + NaOH → NaCl + H₂O' : 'CH₃COOH + NaOH → CH₃COONa + H₂O'}, so the ratio is 1 : 1 and moles of ${acid} = <b>${nB.toExponential(3)} mol</b></li>
+    <li>Concentration of ${acid} = ${nB.toExponential(3)} ÷ 0.0250 = <b>${c.toFixed(3)} mol/dm³</b></li></ol>`;
+  if (T.unknown) {
+    $('calc').innerHTML = `<div class="msg"><b>Mean titre: ${fmt(mean)} cm³.</b> Now calculate the concentration of the acid.
+      <div class="row" style="margin-top:8px"><input id="ans" type="number" step="0.001" placeholder="mol/dm³" aria-label="Your answer in mol per dm cubed" style="width:140px"><button id="chk" class="primary">Check</button><button id="showW">Show working</button></div><div id="fb"></div></div>`;
+    $('chk').onclick = () => { const a = parseFloat($('ans').value), ok = Math.abs(a - c) / c < .02; $('fb').innerHTML = isNaN(a) ? '' : ok ? `<p style="margin:8px 0 0"><b>Correct.</b> The true concentration was ${T.Ca.toFixed(3)} mol/dm³.</p>` : '<p style="margin:8px 0 0">Not quite. Check your moles of NaOH and the 1 : 1 ratio.</p>'; };
+    $('showW').onclick = () => { $('fb').innerHTML = working; };
+  } else $('calc').innerHTML = `<div class="msg good">${working}</div>`;
+}
+let hold = 0;
+function stopHold() { clearInterval(hold); hold = 0; $('tap').setAttribute('transform', ''); }
+$('hold').addEventListener('pointerdown', e => { e.preventDefault(); if (hold) return; $('tap').setAttribute('transform', 'rotate(90 150 416)'); hold = setInterval(() => addVol(.1), 90); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('hold').addEventListener(ev, stopHold);
+$('hold').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); addVol(.1); } });
+$('add1').onclick = () => addVol(1); $('add01').onclick = () => addVol(.1); $('addDrop').onclick = () => addVol(.05);
+$('record').onclick = record; $('newRun').onclick = newRun; $('resetAll').onclick = () => { T.runs = []; renderRuns(); newRun(); };
+$('acidSel').onchange = newAcid; $('indSel').onchange = update; $('probe').onchange = update; $('showRead').onchange = update;
+new ResizeObserver(drawCurve).observe($('curve'));
+
+/* ---------- pH explorer ---------- */
+const SUBS = [
+  ['Hydrochloric acid (0.1 mol/dm³)', 1.0, 'Lab acid'], ['Stomach acid', 1.5, 'Body'], ['Lemon juice', 2.4, 'Food'], ['Cola', 2.5, 'Drink'],
+  ['Vinegar', 2.9, 'Food'], ['Orange juice', 3.5, 'Drink'], ['Tomato juice', 4.2, 'Drink'], ['Black coffee', 5.0, 'Drink'], ['Rain water', 5.6, 'Environment'],
+  ['Milk', 6.7, 'Food'], ['Pure water', 7.0, 'Neutral'], ['Blood', 7.4, 'Body'], ['Sea water', 8.1, 'Environment'], ['Baking soda solution', 8.3, 'Kitchen'],
+  ['Toothpaste', 9.0, 'Bathroom'], ['Indigestion remedy (milk of magnesia)', 10.5, 'Medicine'], ['Household ammonia', 11.5, 'Cleaning'], ['Bleach', 12.5, 'Cleaning'],
+  ['Oven cleaner', 13.5, 'Cleaning'], ['Sodium hydroxide (1 mol/dm³)', 14.0, 'Lab alkali']
+];
+let phSel = null;
+function renderSubs() {
+  const q = $('subSearch').value.trim().toLowerCase();
+  $('subs').innerHTML = SUBS.filter(s => (s[0] + ' ' + s[2]).toLowerCase().includes(q)).map(s => `<button data-s="${SUBS.indexOf(s)}" aria-pressed="${phSel === SUBS.indexOf(s)}">${s[0]}<small>${s[2]}</small></button>`).join('') || '<p style="color:var(--mute)">No matches.</p>';
+}
+$('subSearch').oninput = renderSubs;
+$('subs').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; phSel = +b.dataset.s; renderSubs(); showPH(); };
+$('phInd').onchange = showPH;
+$('scale').innerHTML = UI.map((c, i) => `<div style="background:${c}">${i}</div>`).join('');
+function showPH() {
+  if (phSel == null) return;
+  const [name, p] = SUBS[phSel], ind = IND[$('phInd').value], c = ind.col(p);
+  $('phName').textContent = name; $('phVal').textContent = p.toFixed(1);
+  $('phType').textContent = p < 6.95 ? (p < 3 ? 'Strongly acidic' : 'Acidic') : p > 7.05 ? (p > 11 ? 'Strongly alkaline' : 'Alkaline') : 'Neutral';
+  const hc = 10 ** -p; $('phH').textContent = hc >= .01 ? hc.toFixed(2) : hc.toExponential(1).replace('e', ' × 10^').replace('^-', '⁻').replace(/\d+$/, d => d.split('').map(x => '⁰¹²³⁴⁵⁶⁷⁸⁹'[x]).join(''));
+  $('tubeLiquid').setAttribute('fill', c || '#eef3f6');
+  $('phColour').innerHTML = `${ind.name} turns <b>${ind.word(p)}</b>.`;
+  $('mark').style.left = (p + .5) / 15 * 100 + '%';
+  const diff = 7 - p, f = 10 ** Math.abs(diff), fs = f < 10 ? f.toFixed(1) : (+f.toPrecision(2)).toLocaleString('en-GB');
+  $('phMsg').innerHTML = Math.abs(diff) < .05 ? 'Neutral: equal concentrations of H⁺ and OH⁻ ions.'
+    : diff > 0 ? `${name} has about <b>${fs} times</b> more H⁺ ions than pure water. Each step of 1 on the pH scale is a factor of 10.`
+    : `${name} has about <b>${fs} times</b> fewer H⁺ ions than pure water, and more OH⁻ ions. Each step of 1 on the pH scale is a factor of 10.`;
+}
+
+/* ---------- rates of reaction ---------- */
+const R = { t: 0, v: 0, running: false, done: false, cur: [], kept: [], last: 0 };
+const VMAX = 48, EA = 50000, RGAS = 8.314;
+const COLS = ['#1f5fbf', '#d6337a', '#0f8a7e', '#b45309', '#6b3fa0'];
+function rateConst() {
+  const Tk = +$('rT').value + 273.15, c = +$('rC').value, sa = $('rS').value === 'powder' ? 3.5 : 1;
+  return .025 * c * sa * Math.exp(EA / RGAS * (1 / 293.15 - 1 / Tk));
+}
+function label() { return `${$('rT').value} °C, ${(+$('rC').value).toFixed(2)} mol/dm³, ${$('rS').value}`; }
+function rReset() { R.t = 0; R.v = 0; R.running = false; R.done = false; R.cur = [[0, 0]]; $('rGo').textContent = 'Start'; drawMg(); rUpdate(); }
+function drawMg() {
+  const g = $('mg'); g.innerHTML = ''; const left = 1 - R.v / VMAX;
+  if ($('rS').value === 'ribbon') { if (left > .01) el('rect', { x: 50, y: 219, width: Math.max(2, 60 * left), height: 7, rx: 2, fill: '#7d878d' }, g); }
+  else for (let i = 0; i < Math.round(40 * left); i++) el('circle', { cx: 32 + ((i * 37) % 96), cy: 222 + (i * 13) % 8, r: 1.8, fill: '#9aa3a8' }, g);
+}
+function rUpdate() {
+  $('rTime').textContent = Math.round(R.t) + ' s'; $('rVol').textContent = R.v.toFixed(1);
+  $('rRate').textContent = (VMAX * rateConst()).toFixed(2);
+  const px = R.v * 1.7; $('gas').setAttribute('width', px); $('plunger').setAttribute('transform', `translate(${162 + px},0)`);
+  const T = +$('rT').value; $('bath').setAttribute('opacity', (T - 20) / 60); $('tLab').textContent = T + ' °C';
+  $('mercury').setAttribute('y', 218 - (T - 10) * 1.6); $('mercury').setAttribute('height', (T - 10) * 1.6);
+  $('vT').textContent = T + ' °C'; $('vC').textContent = (+$('rC').value).toFixed(2) + ' mol/dm³';
+  drawRChart();
+}
+function drawSyrTicks() { const g = $('syrTicks'); for (let v = 0; v <= 100; v += 10) { el('line', { x1: 162 + v * 1.7, x2: 162 + v * 1.7, y1: 82, y2: 88 }, g); if (v % 20) continue; el('text', { x: 162 + v * 1.7, y: 98, 'font-size': 11, fill: '#5b6b75', stroke: 'none', 'text-anchor': 'middle' }, g).textContent = v; } }
+function drawRChart() {
+  const svg = $('rChart'), w = svg.clientWidth || 600, h = svg.clientHeight || 280; if (!w) return;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = '';
+  const { X, Y } = axes(svg, w, h, { l: 48, r: 14, t: 12, b: 40 }, 240, 50, 'Time / s', 'Volume of H₂ / cm³', 30, 10);
+  const line = (pts, col, dash) => el('path', { d: pts.filter(p => p[0] <= 240).map(([t, v], i) => `${i ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(' '), fill: 'none', stroke: col, 'stroke-width': 2.5, 'stroke-dasharray': dash || '' }, svg);
+  R.kept.forEach((k, i) => line(k.pts, COLS[(i + 1) % COLS.length]));
+  if (R.cur.length > 1) line(R.cur, COLS[0]);
+  $('rLegend').innerHTML = [`<span><b style="color:${COLS[0]}">■</b> Current: ${label()}</span>`].concat(R.kept.map((k, i) => `<span><b style="color:${COLS[(i + 1) % COLS.length]}">■</b> ${k.label}</span>`)).join(' ');
+}
+function drawMB() {
+  const svg = $('mb'); if (!svg || !document.body.classList.contains('alevel')) return;
+  const w = svg.clientWidth || 500, h = svg.clientHeight || 230; if (!w) return;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = '';
+  const pad = { l: 40, r: 14, t: 12, b: 34 }, Emax = 9, ea = 4;
+  const X = e => pad.l + e / Emax * (w - pad.l - pad.r), Yb = h - pad.b;
+  const f = (e, kT) => Math.sqrt(e) * Math.exp(-e / kT) / kT ** 1.5;
+  const peak = f(.5, 1) * 1.15, Y = v => Yb - v / peak * (Yb - pad.t);
+  el('line', { x1: pad.l, x2: w - pad.r, y1: Yb, y2: Yb, stroke: '#5b6b75' }, svg); el('line', { x1: pad.l, x2: pad.l, y1: pad.t, y2: Yb, stroke: '#5b6b75' }, svg);
+  el('text', { x: (w + pad.l) / 2, y: h - 8, 'font-size': 12, 'text-anchor': 'middle', fill: '#14212b' }, svg).textContent = 'Energy';
+  el('text', { x: 14, y: h / 2, 'font-size': 12, 'text-anchor': 'middle', fill: '#14212b', transform: `rotate(-90 14 ${h / 2})` }, svg).textContent = 'Number of molecules';
+  const kT = 1 + (+$('rT').value - 20) / 40 * .8, path = (k, from = 0) => { let d = ''; for (let e = from; e <= Emax; e += .05) d += `${d ? 'L' : 'M'}${X(e).toFixed(1)} ${Y(f(e, k)).toFixed(1)}`; return d; };
+  el('path', { d: path(kT, ea) + `L${X(Emax)} ${Yb} L${X(ea)} ${Yb} Z`, fill: '#d6337a', opacity: .25 }, svg);
+  el('path', { d: path(1), fill: 'none', stroke: '#5b6b75', 'stroke-width': 2, 'stroke-dasharray': '6 4' }, svg);
+  el('path', { d: path(kT), fill: 'none', stroke: '#d6337a', 'stroke-width': 2.5 }, svg);
+  el('line', { x1: X(ea), x2: X(ea), y1: pad.t, y2: Yb, stroke: '#14212b', 'stroke-dasharray': '3 3' }, svg);
+  el('text', { x: X(ea) + 6, y: pad.t + 14, 'font-size': 13, fill: '#14212b' }, svg).textContent = 'Eₐ';
+}
+// particles
+const pc = $('parts'), px = pc.getContext('2d'); let parts = [], flashes = [], succ = [];
+function gauss() { return Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random()); }
+function spawn() {
+  const n = Math.round(22 * +$('rC').value), s = Math.sqrt((+$('rT').value + 273.15) / 293.15);
+  while (parts.length < n) parts.push({ x: Math.random() * pc.width, y: Math.random() * (pc.height - 40), vx: gauss(), vy: gauss() });
+  parts.length = n; parts.forEach(p => p.s = s);
+}
+function mgPieces() {
+  const left = 1 - R.v / VMAX, W = pc.width, H = pc.height;
+  if ($('rS').value === 'ribbon') return [{ x: W * .2, y: H - 26, w: W * .6 * left, h: 14 }];
+  const n = Math.round(16 * left); return Array.from({ length: n }, (_, i) => ({ x: 20 + (i * 97) % (W - 50), y: H - 30 - (i * 31) % 70, w: 14, h: 10 }));
+}
+function partsStep(dt) {
+  spawn(); const W = pc.width, H = pc.height, pieces = mgPieces(), kT = (+$('rT').value + 273.15) / 293.15, now = performance.now();
+  px.fillStyle = '#0f1c24'; px.fillRect(0, 0, W, H);
+  px.fillStyle = '#9aa3a8'; pieces.forEach(m => px.fillRect(m.x, m.y, m.w, m.h));
+  for (const p of parts) {
+    const sp = 60 * p.s;
+    p.x += p.vx * sp * dt; p.y += p.vy * sp * dt;
+    if (p.x < 4 || p.x > W - 4) { p.vx *= -1; p.x = Math.max(4, Math.min(W - 4, p.x)); }
+    if (p.y < 4 || p.y > H - 4) { p.vy *= -1; p.y = Math.max(4, Math.min(H - 4, p.y)); }
+    for (const m of pieces) if (p.x > m.x - 3 && p.x < m.x + m.w + 3 && p.y > m.y - 3 && p.y < m.y + m.h + 3) {
+      const e = (p.vx * p.vx + p.vy * p.vy + gauss() ** 2) / 2 * kT * kT;
+      if (e > 3.2 && R.running) { flashes.push({ x: p.x, y: p.y, t: now }); succ.push(now); }
+      p.vy = -Math.abs(p.vy); p.y = m.y - 4; break;
+    }
+    px.fillStyle = '#7fb6ff'; px.beginPath(); px.arc(p.x, p.y, 4.5, 0, 7); px.fill();
+  }
+  flashes = flashes.filter(f => now - f.t < 300);
+  for (const f of flashes) { px.strokeStyle = `rgba(255,200,0,${1 - (now - f.t) / 300})`; px.lineWidth = 3; px.beginPath(); px.arc(f.x, f.y, 6 + (now - f.t) / 25, 0, 7); px.stroke(); }
+  succ = succ.filter(t => now - t < 1000); $('succ').textContent = succ.length;
+  px.fillStyle = '#c9d6de'; px.font = '12px Inter, sans-serif'; px.fillText('H⁺ ions (blue) and magnesium (grey)', 10, 16);
+}
+let lastF = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - lastF) / 1000); lastF = now;
+  if (!$('rates').classList.contains('hide')) {
+    partsStep(dt);
+    if (R.running) {
+      R.t += dt * +$('rSpeed').value; R.v = VMAX * (1 - Math.exp(-rateConst() * R.t));
+      R.cur.push([R.t, R.v]); if (R.cur.length > 1500) R.cur = R.cur.filter((_, i) => i % 2 === 0);
+      if (R.v > VMAX * .995 || R.t > 240) { R.running = false; R.done = true; $('rGo').textContent = 'Start'; $('rMsg').innerHTML = `Finished: <b>${R.v.toFixed(1)} cm³</b> of hydrogen in about <b>${Math.round(Math.log(200) / rateConst())} s</b>. Keep this run, change one variable and go again.`; }
+      const g = $('bubbles'); g.innerHTML = ''; const nB = Math.min(30, Math.round(rateConst() * 120 * (1 - R.v / VMAX)));
+      for (let i = 0; i < nB; i++) el('circle', { cx: 35 + Math.random() * 90, cy: 175 + Math.random() * 50, r: 1.2 + Math.random() * 2, fill: '#fff', opacity: .8 }, g);
+      drawMg(); rUpdate();
+    }
+  }
+}
+$('rGo').onclick = () => { if (R.done) rReset(); R.running = !R.running; $('rGo').textContent = R.running ? 'Pause' : 'Start'; };
+$('rReset').onclick = rReset;
+$('rKeep').onclick = () => { if (R.cur.length > 1) { R.kept.push({ pts: R.cur.slice(), label: label() }); if (R.kept.length > 4) R.kept.shift(); drawRChart(); } };
+$('rClear').onclick = () => { R.kept = []; drawRChart(); };
+for (const id of ['rT', 'rC', 'rS']) $(id).addEventListener('input', () => { if (R.t > 0) rReset(); else { drawMg(); rUpdate(); } drawMB(); });
+new ResizeObserver(() => { drawRChart(); drawMB(); }).observe($('rChart'));
+
+/* ---------- start ---------- */
+drawTicks(); drawSyrTicks(); newAcid(); renderSubs(); rReset();
+showTab(location.hash.slice(1));
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
