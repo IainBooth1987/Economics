@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Natural disaster simulator</title>
+<meta name="claude:search" content="A 3D natural hazard simulator for GCSE Geography: a realistic landscape with a volcano, river, coast and towns where you trigger eruptions, earthquakes and river floods, change their size, and see the effects on settlements in higher- and lower-income countries, with a flood hydrograph.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#eef2f0;--mute:#a7b5b0;--panel:rgba(14,20,22,.82);--line:rgba(255,255,255,.12);--acc:#f0a24a;--red:#e0533b;--ok:#6fbf8e;--blue:#6aa8d8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0d1214;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
+button,select{font:600 14px Inter,system-ui,sans-serif;color:var(--ink)}
+button{min-height:40px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.go{background:var(--acc);border-color:var(--acc);color:#2a1606}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select{min-height:40px;border-radius:9px;border:1px solid var(--line);background:#1b2427;padding:0 8px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+<style>
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;font-size:12px;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.7)}
+.lab b{display:block;font:700 14px Archivo,sans-serif}
+.lab i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:var(--ok);vertical-align:middle}
+.lab.geo b{font:600 13px Inter,sans-serif;font-style:italic;color:#e7ecd9}
+header{position:fixed;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;pointer-events:none}
+header>*{pointer-events:auto}
+.brand{background:var(--panel);border-radius:12px;padding:8px 14px}
+.brand h1{font-size:22px}
+.brand a{color:var(--acc);font-size:13px}
+.seg{display:flex;gap:4px;background:var(--panel);padding:4px;border-radius:12px}
+.seg button{border:0;background:transparent}
+.seg button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--ink);color:#111}
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;backdrop-filter:blur(6px)}
+#ctrl{left:12px;top:86px;width:300px;max-height:calc(100% - 100px);overflow:auto}
+#impact{right:12px;top:86px;width:330px;max-height:calc(100% - 100px);overflow:auto}
+.panel h2{font-size:19px;margin-bottom:6px}
+.panel h3{font-size:14px;margin:14px 0 6px;color:var(--acc);font-family:Inter,sans-serif;font-weight:600}
+.panel p{margin:0 0 8px;color:#d4ddd9}
+.f{display:grid;gap:4px;margin:10px 0;font-size:13px;color:var(--mute);font-weight:600}
+.f b{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.hint{font-size:13px;color:var(--mute)}
+.set{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.set b{font-size:14px}
+.set .tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#2c3a3e;text-transform:uppercase;letter-spacing:.03em}
+.set .tag.safe{background:#24412f;color:#9fe0b6}.set .tag.warn{background:#4a3a17;color:#ffd27a}.set .tag.bad{background:#4d1f18;color:#ff9b86}.set .tag.evac{background:#1d3550;color:#a6cdf2}
+.set small{grid-column:2/4;color:var(--mute)}
+.dot{width:10px;height:10px;border-radius:50%}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.kpis div{background:rgba(255,255,255,.06);border-radius:9px;padding:7px 9px}
+.kpis b{display:block;font:800 20px Archivo,sans-serif}
+.kpis span{font-size:12px;color:var(--mute)}
+ul.fx{margin:0;padding-left:18px;color:#d4ddd9;font-size:13.5px}
+ul.fx li{margin:3px 0}
+#hydro{left:324px;right:354px;bottom:12px;height:190px;padding:10px 14px}
+#hydro svg{width:100%;height:150px;display:block}
+#timebar{left:324px;right:354px;bottom:12px;padding:10px 14px;display:flex;gap:12px;align-items:center}
+#timebar span{white-space:nowrap;font-weight:600}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0d1214;z-index:20;font-weight:600;color:var(--mute)}
+@media(max-width:1100px){#hydro,#timebar{left:12px;right:12px}#impact{top:auto;bottom:220px;max-height:30vh}}
+@media(max-width:760px){#ctrl{width:auto;right:12px;max-height:40vh;top:auto;bottom:12px}#impact{display:none}#hydro,#timebar{display:none!important}.brand h1{font-size:18px}}
+</style>
+<canvas id="view" aria-label="3D landscape with a volcano, river, coast and towns"></canvas>
+<div id="labels"></div>
+<div id="loading">Building the landscape…</div>
+
+<header>
+  <div class="brand"><h1>Natural disaster simulator</h1><a href="index.html">All AI demos</a></div>
+  <div class="seg" role="tablist" aria-label="Hazard">
+    <button role="tab" data-sc="volcano" aria-selected="true">Volcano</button>
+    <button role="tab" data-sc="quake" aria-selected="false">Earthquake</button>
+    <button role="tab" data-sc="flood" aria-selected="false">River flood</button>
+  </div>
+  <div class="seg" role="group" aria-label="Country">
+    <button id="hic" aria-pressed="true">Higher-income country</button>
+    <button id="lic" aria-pressed="false">Lower-income country</button>
+  </div>
+</header>
+
+<div id="ctrl" class="panel">
+  <!-- volcano -->
+  <div data-for="volcano">
+    <h2>Volcanic eruption</h2>
+    <p>Mount Corran is an active stratovolcano above the villages of Ashby Vale and Kelso.</p>
+    <label class="f">Eruption size (VEI): <b id="vVEI"></b><input id="vei" type="range" min="1" max="6" value="3"></label>
+    <label class="f">Wind blowing towards
+      <select id="wind"><option value="0">North</option><option value="45">North-east</option><option value="90" selected>East</option><option value="135">South-east</option><option value="180">South</option><option value="225">South-west</option><option value="270">West</option><option value="315">North-west</option></select></label>
+    <label class="f">Evacuation zone: <b id="vEvac"></b><input id="evac" type="range" min="0" max="16" step="1" value="5"></label>
+    <div class="row"><button class="go" id="erupt">Erupt</button><button data-reset>Reset</button><button data-map aria-pressed="false">Hazard map</button></div>
+  </div>
+  <!-- earthquake -->
+  <div data-for="quake" class="hide">
+    <h2>Earthquake</h2>
+    <p>The coast sits close to a destructive plate margin. Choose where the earthquake strikes, or click the map.</p>
+    <label class="f">Magnitude: <b id="vMag"></b><input id="mag" type="range" min="4" max="9" step="0.1" value="6.8"></label>
+    <label class="f">Focus depth
+      <select id="depth"><option value="10">Shallow (10 km)</option><option value="70">Intermediate (70 km)</option><option value="300">Deep (300 km)</option></select></label>
+    <div class="f">Epicentre
+      <div class="row" style="margin-top:2px"><button data-epi="offshore" aria-pressed="true">Offshore</button><button data-epi="town" aria-pressed="false">Under Merrow</button><button data-epi="hills" aria-pressed="false">Mountains</button></div>
+      <span class="hint">Or click anywhere on the landscape.</span></div>
+    <div class="row"><button class="go" id="shake">Start earthquake</button><button data-reset>Reset</button><button data-map aria-pressed="false">Shaking map</button></div>
+  </div>
+  <!-- flood -->
+  <div data-for="flood" class="hide">
+    <h2>River flood</h2>
+    <p>A storm crosses the River Aske's drainage basin. The town of Merrow sits on the floodplain.</p>
+    <label class="f">Total rainfall: <b id="vRain"></b><input id="rain" type="range" min="20" max="250" step="5" value="120"></label>
+    <label class="f">Falling over
+      <select id="dur"><option value="6">6 hours (intense storm)</option><option value="12">12 hours</option><option value="24" selected>24 hours</option><option value="48">48 hours (prolonged rain)</option></select></label>
+    <label class="f">Land use upstream
+      <select id="land"><option value="forest">Mostly forest</option><option value="farm" selected>Mostly farmland</option><option value="urban">Urbanised (concrete, tarmac)</option></select></label>
+    <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sat"> Ground already saturated</label>
+    <label class="f">Flood defences at Merrow
+      <select id="def"><option value="0">None</option><option value="0.5">Embankments (1 m)</option><option value="1">Flood walls (2 m)</option></select></label>
+    <div class="row"><button class="go" id="storm">Start storm</button><button data-reset>Reset</button></div>
+  </div>
+  <p class="hint" style="margin-top:14px">Drag to rotate · right-drag to move · scroll to zoom. A fictional landscape: figures are modelled for teaching.</p>
+</div>
+
+<div id="impact" class="panel">
+  <h2 id="iTitle">Impacts</h2>
+  <div class="kpis"><div><b id="k1">–</b><span id="k1l">people affected</span></div><div><b id="k2">–</b><span id="k2l">buildings damaged</span></div></div>
+  <div id="sets"></div>
+  <h3>Primary effects</h3><ul class="fx" id="prim"></ul>
+  <h3>Secondary effects</h3><ul class="fx" id="sec"></ul>
+  <h3>Responses</h3><ul class="fx" id="resp"></ul>
+  <p class="hint" style="margin-top:12px" id="spec"></p>
+</div>
+
+<div id="hydro" class="panel hide">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b>Storm hydrograph: River Aske at Merrow</b><span class="hint" id="hydroInfo"></span></div>
+  <svg id="hg" aria-label="Rainfall and river discharge over time"></svg>
+</div>
+<div id="timebar" class="panel hide"><span id="clock">0 s</span><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Timeline"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+if (!window.THREE) { $('loading').textContent = 'This needs an internet connection to load the 3D engine.'; throw new Error('no three'); }
+const T = THREE;
+
+/* ================= noise and landscape ================= */
+function hash(x, y) { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967295; }
+function vn(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function fbm(x, y, o = 5) { let s = 0, a = .5, f = 1; for (let i = 0; i < o; i++) { s += a * (vn(x * f, y * f) * 2 - 1); f *= 2.03; a *= .5; } return s; }
+function ridged(x, y) { let s = 0, a = .55, f = 1; for (let i = 0; i < 5; i++) { const n = 1 - Math.abs(vn(x * f, y * f) * 2 - 1); s += a * n * n; f *= 2.1; a *= .5; } return s; }
+const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lerp = (a, b, k) => a + (b - a) * k;
+
+const SIZE = 200, SEG = 220, KM = .2;       // 1 world unit = 0.2 km; 1 vertical unit ≈ 2 m near the river
+const VX = -48, VZ = -42;                    // Mount Corran
+const RIVER = new T.CatmullRomCurve3([[64, -80], [56, -62], [64, -40], [50, -12], [38, 14], [30, 40], [22, 64], [17, 88]].map(([x, z]) => new T.Vector3(x, 0, z))).getSpacedPoints(420);
+const bedAt = s => 13 * Math.pow(1 - s, 1.3) - .7;
+const halfW = s => 3 + 13 * s, chanW = s => .8 + 1.4 * s;
+function nearRiver(x, z) {
+  let best = 1e9, bs = 0;
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const a = RIVER[i], b = RIVER[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz;
+    let t = ((x - a.x) * dx + (z - a.z) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = a.x + dx * t - x, pz = a.z + dz * t - z, d = px * px + pz * pz;
+    if (d < best) { best = d; bs = (i + t) / (RIVER.length - 1); }
+  }
+  return { d: Math.sqrt(best), s: bs };
+}
+function baseH(x, z) {
+  let h = 5 + fbm(x * .018 + 3, z * .018 + 7) * 5;
+  h += sm(-30, -95, z) * (5 + ridged(x * .022 + 11, z * .022) * 26);
+  const vr = Math.hypot(x - VX, z - VZ);
+  h += 28 * Math.exp(-Math.pow(vr / 19, 1.45)) + fbm(x * .2, z * .2, 3) * 1.2 * Math.exp(-vr / 20);
+  h -= 8 * Math.exp(-Math.pow(vr / 3.4, 2));
+  const c = z - 56 + x * .2 + fbm(x * .03 + 5, z * .03) * 11;
+  if (c > 0) h -= c * .55;
+  const e = Math.cbrt(Math.abs(x) ** 3 + Math.abs(z) ** 3) + fbm(x * .05, z * .05, 3) * 9;
+  h = lerp(h, -6, sm(74, 97, e));
+  if (Math.max(Math.abs(x), Math.abs(z)) > 98) h = Math.min(h, -4);
+  return Math.max(h, -9);
+}
+function landH(x, z, r) {
+  const h = baseH(x, z), { d, s } = r, w = halfW(s), cw = chanW(s), bed = bedAt(s);
+  const fp = d < cw ? bed + 1.05 * Math.pow(d / cw, 2) : bed + 1.05 + .05 * (d - cw);
+  if (d < cw) return fp;
+  const hv = lerp(Math.max(h, fp + .35), h, sm(w * 1.6, w * 2.6, d));
+  return lerp(fp, hv, sm(w * .45, w * 1.9, d));
+}
+
+/* ================= renderer, scene, sky ================= */
+const canvas = $('view');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(42, 1, .5, 2000);
+camera.position.set(95, 95, 175);
+const controls = new T.OrbitControls(camera, canvas);
+controls.target.set(0, 4, 5); controls.enableDamping = true; controls.dampingFactor = .08;
+controls.maxPolarAngle = Math.PI * .46; controls.minDistance = 25; controls.maxDistance = 360;
+const C = hex => new T.Color(hex).convertSRGBToLinear();
+
+const SKY = { top: C('#4f86c0'), hor: C('#cfdbe2'), ashTop: C('#2e2a27'), ashHor: C('#8a8178') };
+const skyMat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { top: { value: SKY.top.clone() }, hor: { value: SKY.hor.clone() }, sun: { value: new T.Vector3(.55, .62, .55).normalize() } },
+  vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform vec3 top,hor,sun;varying vec3 vP;void main(){float h=clamp(vP.y,0.,1.);vec3 c=mix(hor,top,pow(h,.55));float s=max(dot(vP,sun),0.);c+=vec3(1.,.92,.78)*(pow(s,900.)*4.+pow(s,12.)*.12);gl_FragColor=vec4(c,1.);}' });
+scene.add(new T.Mesh(new T.SphereGeometry(1200, 32, 16), skyMat));
+scene.fog = new T.FogExp2(SKY.hor.clone(), .0028);
+
+const hemi = new T.HemisphereLight(0xc4d8ea, 0x4a4030, .62); scene.add(hemi);
+const sun = new T.DirectionalLight(0xfff0dc, 1.9); sun.position.set(130, 150, 120); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 500 });
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .4;
+scene.add(sun);
+
+/* ================= terrain ================= */
+const N = SEG + 1, HMAP = new Float32Array(N * N), RD = new Float32Array(N * N), RS = new Float32Array(N * N);
+const geo = new T.PlaneGeometry(SIZE, SIZE, SEG, SEG); geo.rotateX(-Math.PI / 2);
+const pos = geo.attributes.position;
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i), r = nearRiver(x, z), h = landH(x, z, r);
+  HMAP[i] = h; RD[i] = r.d; RS[i] = r.s; pos.setY(i, h);
+}
+geo.computeVertexNormals();
+const gi = (x, z) => [(x + SIZE / 2) / SIZE * SEG, (z + SIZE / 2) / SIZE * SEG];
+function hAt(x, z) {
+  let [fx, fz] = gi(x, z); fx = Math.max(0, Math.min(SEG - 1e-3, fx)); fz = Math.max(0, Math.min(SEG - 1e-3, fz));
+  const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, i = iz * N + ix;
+  return lerp(lerp(HMAP[i], HMAP[i + 1], tx), lerp(HMAP[i + N], HMAP[i + N + 1], tx), tz);
+}
+const nrm = geo.attributes.normal;
+const PAL = { sand: C('#b9a77f'), grass1: C('#55703a'), grass2: C('#6f7d45'), forest: C('#2f4426'), rock: C('#6b625a'), ashRock: C('#3d3835'), snow: C('#e8edf0'), seabed: C('#4a5650'), lush: C('#58803a'),
+  fieldA: C('#7c8a48'), fieldB: C('#958a55'), fieldC: C('#61743c'), fieldD: C('#736650'), ash: C('#6e6a66'), slide: C('#7a5a3c') };
+const baseCol = new Float32Array(pos.count * 3), colors = new Float32Array(pos.count * 3);
+const forestN = (x, z) => fbm(x * .045 + 40, z * .045 - 13, 4);
+const tmp = new T.Color();
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i), h = HMAP[i], slope = 1 - nrm.getY(i), vr = Math.hypot(x - VX, z - VZ), n = fbm(x * .09, z * .09, 3);
+  if (h < -.3) tmp.copy(PAL.seabed);
+  else if (h < .9 && RD[i] > chanW(RS[i]) * 1.2) tmp.copy(PAL.sand);
+  else {
+    tmp.copy(PAL.grass1).lerp(PAL.grass2, .5 + n * .6);
+    if (h > 1 && h < 9 && slope < .12 && forestN(x, z) < .05) { const k = hash(Math.floor((x * .8 + z * .35) / 7), Math.floor((z * .8 - x * .35) / 5)); tmp.lerp([PAL.fieldA, PAL.fieldB, PAL.fieldC, PAL.fieldD][Math.floor(k * 4)], .38 * sm(.12, .04, slope)); }
+    if (RD[i] < halfW(RS[i]) * 1.1) tmp.lerp(PAL.lush, .5);
+    if (forestN(x, z) > .12 && h > 1.4 && h < 19) tmp.lerp(PAL.forest, sm(.12, .3, forestN(x, z)));
+    if (slope > .3) tmp.lerp(PAL.rock, sm(.3, .55, slope));
+    if (vr < 24) tmp.lerp(PAL.ashRock, sm(24, 10, vr));
+    if (h > 21 && vr > 22) tmp.lerp(PAL.snow, sm(21, 26, h) * (slope < .5 ? 1 : .3));
+  }
+  tmp.toArray(baseCol, i * 3);
+}
+colors.set(baseCol);
+geo.setAttribute('color', new T.BufferAttribute(colors, 3));
+const terrainU = { uMode: { value: 0 }, uEpi: { value: new T.Vector2() }, uRing: { value: -10 }, uAmp: { value: 0 }, uM: { value: 6 }, uDep: { value: 10 }, uEvac: { value: 0 }, uPyro: { value: 0 }, uVent: { value: new T.Vector2(VX, VZ) } };
+function detailTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), im = g.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const n = .55 * vn(x / 6, y / 6) + .3 * vn(x / 2.2 + 50, y / 2.2) + .15 * Math.random(), v = 200 + n * 55; const i = (y * 256 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(36, 36); t.anisotropy = 4; return t;
+}
+const terrainMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0, map: detailTex() });
+terrainMat.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, terrainU);
+  sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader = 'varying vec3 vWP;uniform float uMode,uRing,uAmp,uM,uDep,uEvac,uPyro;uniform vec2 uEpi,uVent;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `
+    float dd=distance(vWP.xz,uEpi);
+    float ring=exp(-pow((dd-uRing)/2.5,2.))*uAmp; gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.82,.55),ring*.5);
+    if(uMode>.5&&uMode<1.5){float R=sqrt(pow(dd*${KM},2.)+uDep*uDep);float I=1.5*uM-3.*log(max(R,1.))/log(10.)+1.;
+      vec3 c=I<5.?vec3(.95,.9,.4):I<7.?mix(vec3(.95,.9,.4),vec3(.95,.5,.15),(I-5.)/2.):mix(vec3(.95,.5,.15),vec3(.6,.05,.05),clamp((I-7.)/3.,0.,1.));
+      float a=clamp((I-3.5)/3.,0.,.55);float line=1.-smoothstep(0.,.06,abs(fract(I)-.5)-.44);gl_FragColor.rgb=mix(gl_FragColor.rgb,c,a)*(1.-line*.35*a*2.);}
+    if(uMode>1.5){float dv=distance(vWP.xz,uVent);
+      if(dv<uPyro)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.75,.15,.08),.4);
+      float e=1.-smoothstep(0.,.6,abs(dv-uEvac));gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.3,.65,1.),e*.9);
+      float e2=1.-smoothstep(0.,.5,abs(dv-uPyro));gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.3,.2),e2*.9);}
+    #include <dithering_fragment>`);
+};
+const terrain = new T.Mesh(geo, terrainMat); terrain.receiveShadow = true; terrain.castShadow = true;
+const world = new T.Group(); world.add(terrain); scene.add(world);
+
+/* ================= sea ================= */
+const SEA_N = 140, seaGeo = new T.PlaneGeometry(700, 700, SEA_N, SEA_N); seaGeo.rotateX(-Math.PI / 2);
+const seaBase = Float32Array.from(seaGeo.attributes.position.array);
+const seaMat = new T.MeshPhysicalMaterial({ color: C('#1c4655'), roughness: .12, metalness: 0, transparent: true, opacity: .9, clearcoat: .6, clearcoatRoughness: .2 });
+const sea = new T.Mesh(seaGeo, seaMat); sea.receiveShadow = true; world.add(sea);
+const TSU = { on: false, t0: 0, x: 0, z: 0, amp: 0, surge: 0 };
+let seaTick = 0;
+function updateSea(t) {
+  if (++seaTick % 2) return;
+  const p = seaGeo.attributes.position, a = p.array;
+  for (let i = 0; i < p.count; i++) {
+    const x = seaBase[i * 3], z = seaBase[i * 3 + 2];
+    let y = Math.sin(x * .09 + t * 1.1) * .07 + Math.sin(z * .13 - t * .9) * .06 + Math.sin((x + z) * .31 + t * 2.1) * .025;
+    if (TSU.on) { const r = Math.hypot(x - TSU.x, z - TSU.z), R = (t - TSU.t0) * 14; y += TSU.amp * Math.exp(-Math.pow((r - R) / 5, 2)) * Math.min(1, 40 / (r + 10)); }
+    a[i * 3 + 1] = y + TSU.surge;
+  }
+  p.needsUpdate = true; seaGeo.computeVertexNormals();
+}
+
+/* ================= river / flood water ================= */
+const wGeo = new T.PlaneGeometry(SIZE, SIZE, SEG, SEG); wGeo.rotateX(-Math.PI / 2);
+const wMat = new T.MeshPhysicalMaterial({ color: C('#3a5f66'), roughness: .2, transparent: true, opacity: .86, clearcoat: .4 });
+const water = new T.Mesh(wGeo, wMat); water.receiveShadow = true; world.add(water);
+const FLOOD = { level: .8, defence: 0 };
+const nearMerrow = (x, z) => Math.hypot(x - 38, z - 14) < 18;
+function updateWater() {
+  const p = wGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const s = RS[i], d = RD[i], cw = chanW(s), w = halfW(s), bed = bedAt(s), h = HMAP[i];
+    const lvl = FLOOD.level, levee = nearMerrow(p.getX(i), p.getZ(i)) ? FLOOD.defence : 0, over = lvl >= 1.05 + levee;
+    let y = bed + lvl;
+    if ((!over && d > cw * 1.15) || d > w * 2.6 || y < h + .02 || h < -.2) y = h - 1.5;
+    p.setY(i, y);
+  }
+  p.needsUpdate = true; wGeo.computeVertexNormals();
+}
+const muddy = C('#6b5a3e'), clear = C('#3a5f66');
+
+/* ================= trees ================= */
+const tier1 = new T.ConeGeometry(.85, 1.7, 8); tier1.translate(0, 1.35, 0);
+const tier2 = new T.ConeGeometry(.6, 1.5, 8); tier2.translate(0, 2.3, 0);
+const crownGeo = new T.IcosahedronGeometry(1, 2);
+{ const p = crownGeo.attributes.position, v = new T.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(.82 + .3 * vn(v.x * 2.3 + 5, v.y * 2.3 + v.z * 1.7)); p.setXYZ(i, v.x, v.y, v.z); } crownGeo.computeVertexNormals(); }
+crownGeo.scale(.85, .8, .85); crownGeo.translate(0, 1.6, 0);
+const trunkGeo = new T.CylinderGeometry(.09, .13, 1.1, 5); trunkGeo.translate(0, .55, 0);
+const leafMat = new T.MeshStandardMaterial({ roughness: .92 });
+const trees = new T.InstancedMesh(tier1, leafMat, 5200), trees2 = new T.InstancedMesh(tier2, leafMat, 5200), broad = new T.InstancedMesh(crownGeo, new T.MeshStandardMaterial({ roughness: .95 }), 2600), trunks = new T.InstancedMesh(trunkGeo, new T.MeshStandardMaterial({ color: C('#4a3a2a'), roughness: 1 }), 7800);
+for (const m of [trees, trees2, broad, trunks]) { m.castShadow = true; m.receiveShadow = true; }
+const SETS = [
+  { name: 'Port Ardel', x: 22, z: 70, pop: 85000, kind: 'city' },
+  { name: 'Merrow', x: 40, z: 14, pop: 18000, kind: 'town' },
+  { name: 'Tarn Cross', x: -14, z: 28, pop: 9500, kind: 'town' },
+  { name: 'Ashby Vale', x: -30, z: -22, pop: 2400, kind: 'village' },
+  { name: 'Kelso', x: -70, z: -12, pop: 1800, kind: 'village' },
+  { name: 'Halden', x: 52, z: -48, pop: 1200, kind: 'village' }
+];
+SETS.forEach(s => { s.r = 2.4 * Math.sqrt(s.pop / 1000); s.y = hAt(s.x, s.z); });
+{
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), p = new T.Vector3(); let n = 0, nb = 0, nt = 0, tries = 0;
+  while (n + nb < 7000 && n < 5200 && nt < 7800 && tries++ < 120000) {
+    const x = (Math.random() - .5) * SIZE * .98, z = (Math.random() - .5) * SIZE * .98, h = hAt(x, z), f = forestN(x, z);
+    if (f < .12 + Math.random() * .1 || h < 1.5 || h > 18) continue;
+    if (Math.hypot(x - VX, z - VZ) < 15) continue;
+    if (SETS.some(s => Math.hypot(x - s.x, z - s.z) < s.r + 2)) continue;
+    const r = nearRiver(x, z); if (r.d < chanW(r.s) + 1) continue;
+    const k = .7 + Math.random() * .8; sc.set(k, k * (.8 + Math.random() * .5), k); p.set(x, h - .2, z);
+    q.setFromAxisAngle(new T.Vector3(0, 1, 0), Math.random() * 6);
+    m4.compose(p, q, sc); trunks.setMatrixAt(nt++, m4);
+    if (h < 8 && Math.random() < .45 && nb < broad.count) { broad.setMatrixAt(nb, m4); broad.setColorAt(nb++, C(['#3f5a28', '#4a6230', '#344f24', '#56632f'][nb % 4]).multiplyScalar(.75 + Math.random() * .3)); continue; }
+    const col = C(['#2a4320', '#324d25', '#25391c', '#3a5428'][n % 4]).multiplyScalar(.8 + Math.random() * .35);
+    trees.setMatrixAt(n, m4); trees2.setMatrixAt(n, m4); trees.setColorAt(n, col); trees2.setColorAt(n, col); n++;
+  }
+  trees.count = trees2.count = n; broad.count = nb; trunks.count = nt;
+}
+world.add(trees, trees2, broad, trunks);
+
+/* ================= buildings ================= */
+const B = [];
+{
+  for (const [si, s] of SETS.entries()) {
+    const count = Math.round(Math.max(36, Math.min(620, s.pop / 150))); let tries = 0, made = 0;
+    while (made < count && tries++ < count * 30) {
+      const a = Math.random() * Math.PI * 2, rr = s.r * Math.pow(Math.random(), .75), x = s.x + Math.cos(a) * rr, z = s.z + Math.sin(a) * rr, h = hAt(x, z);
+      if (h < .5) continue;
+      const r = nearRiver(x, z); if (r.d < chanW(r.s) + .7) continue;
+      const slope = Math.abs(hAt(x + 1, z) - hAt(x - 1, z)) + Math.abs(hAt(x, z + 1) - hAt(x, z - 1)); if (slope > 1.6) continue;
+      if (B.some(b => Math.abs(b.x - x) < 1.25 && Math.abs(b.z - z) < 1.25)) continue;
+      const centre = rr < s.r * .28 && s.kind !== 'village', tall = centre && Math.random() < (s.kind === 'city' ? .7 : .35);
+      B.push({ x, z, y: h, set: si, w: .7 + Math.random() * .5, d: .7 + Math.random() * .5, h: tall ? 1.8 + Math.random() * (s.kind === 'city' ? 4.5 : 1.4) : .7 + Math.random() * .35, rot: Math.random() * Math.PI,
+        tall, wall: ['#d9d2c4', '#e8e2d6', '#bdb3a2', '#c9bba3', '#a99c8a'][Math.floor(Math.random() * 5)], roof: ['#8e4a34', '#7b3e2c', '#4b4f55', '#5a5048', '#9a5a3c'][Math.floor(Math.random() * 5)],
+        dmg: 0, burnt: false, axis: new T.Vector3(Math.random() - .5, 0, Math.random() - .5).normalize() });
+      made++;
+    }
+  }
+}
+const boxGeo = new T.BoxGeometry(1, 1, 1); boxGeo.translate(0, .5, 0);
+const roofGeo = new T.ConeGeometry(.78, .55, 4); roofGeo.rotateY(Math.PI / 4); roofGeo.translate(0, .275, 0);
+const walls = new T.InstancedMesh(boxGeo, new T.MeshStandardMaterial({ roughness: .85 }), B.length);
+const roofs = new T.InstancedMesh(roofGeo, new T.MeshStandardMaterial({ roughness: .8 }), B.length);
+for (const m of [walls, roofs]) { m.castShadow = true; m.receiveShadow = true; world.add(m); }
+const rubble = C('#5d5750'), soot = C('#1e1b19'), ashRoof = C('#8b8780');
+function drawBuilding(i) {
+  const b = B[i], m4 = new T.Matrix4(), q = new T.Quaternion(), qt = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3();
+  const collapsed = b.dmg > .72;
+  const hh = collapsed ? b.h * .22 : b.h;
+  q.setFromAxisAngle(new T.Vector3(0, 1, 0), b.rot); qt.setFromAxisAngle(b.axis, Math.min(b.dmg, .72) * .45); q.premultiply(qt);
+  p.set(b.x, b.y - .25 - (collapsed ? .1 : 0), b.z); s.set(b.w * (collapsed ? 1.25 : 1), hh + .25, b.d * (collapsed ? 1.25 : 1));
+  walls.setMatrixAt(i, m4.compose(p, q, s));
+  const wc = C(b.wall); if (b.burnt) wc.lerp(soot, .85); else if (collapsed) wc.lerp(rubble, .8); else wc.lerp(rubble, b.dmg * .6);
+  walls.setColorAt(i, wc);
+  if (b.tall || collapsed) s.set(0, 0, 0); else { p.y = b.y + hh; s.set(b.w * 1.05, 1, b.d * 1.05); }
+  roofs.setMatrixAt(i, m4.compose(p, q, s));
+  const rc = C(b.roof); if (b.ash) rc.lerp(ashRoof, Math.min(1, b.ash)); if (b.burnt) rc.lerp(soot, .9);
+  roofs.setColorAt(i, rc);
+}
+function drawAll() { B.forEach((_, i) => drawBuilding(i)); walls.instanceMatrix.needsUpdate = roofs.instanceMatrix.needsUpdate = true; walls.instanceColor.needsUpdate = roofs.instanceColor.needsUpdate = true; }
+drawAll();
+
+/* levees at Merrow (shown when defences are chosen) */
+const levees = new T.Group(); world.add(levees);
+{
+  const mat = new T.MeshStandardMaterial({ color: C('#8d8a82'), roughness: .9 });
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const a = RIVER[i], b = RIVER[i + 1]; if (!nearMerrow(a.x, a.z)) continue;
+    const s = i / (RIVER.length - 1), dir = new T.Vector3(b.x - a.x, 0, b.z - a.z), len = dir.length(); dir.normalize();
+    const nrm = new T.Vector3(-dir.z, 0, dir.x), off = chanW(s) + .5;
+    for (const sgn of [-1, 1]) {
+      const m = new T.Mesh(new T.BoxGeometry(len + .05, 1, .35), mat); m.castShadow = true;
+      m.position.set((a.x + b.x) / 2 + nrm.x * off * sgn, 0, (a.z + b.z) / 2 + nrm.z * off * sgn); m.rotation.y = -Math.atan2(dir.z, dir.x);
+      m.userData.base = bedAt(s) + 1.05; levees.add(m);
+    }
+  }
+}
+function setLevees(h) { levees.visible = h > 0; levees.children.forEach(m => { m.scale.y = Math.max(.01, h + .2); m.position.y = m.userData.base + (h + .2) / 2 - .2; }); }
+
+/* ================= particles (smoke, ash, dust) ================= */
+function puffTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x = 64 + (Math.random() - .5) * 50, y = 64 + (Math.random() - .5) * 50, r = 18 + Math.random() * 26;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
+}
+const PUFF = puffTexture();
+class Smoke {
+  constructor(n, size, color) {
+    this.n = n; this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.c = new Float32Array(n * 3); this.age = new Float32Array(n).fill(1e9); this.life = new Float32Array(n);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(this.p, 3)); g.setAttribute('color', new T.BufferAttribute(this.c, 3));
+    this.mat = new T.PointsMaterial({ size, map: PUFF, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true, fog: true });
+    this.pts = new T.Points(g, this.mat); this.pts.frustumCulled = false; this.base = new T.Color(color); this.next = 0; world.add(this.pts);
+    for (let i = 0; i < n; i++) this.p[i * 3 + 1] = -999;
+  }
+  emit(x, y, z, vx, vy, vz, life, shade = 1) {
+    const i = this.next; this.next = (this.next + 1) % this.n;
+    this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.age[i] = 0; this.life[i] = life;
+    const c = this.base.clone().multiplyScalar(shade); this.c.set([c.r, c.g, c.b], i * 3);
+  }
+  step(dt, fn) {
+    for (let i = 0; i < this.n; i++) {
+      if (this.age[i] > this.life[i]) { this.p[i * 3 + 1] = -999; continue; }
+      this.age[i] += dt; fn && fn(i, this);
+      this.p[i * 3] += this.v[i * 3] * dt; this.p[i * 3 + 1] += this.v[i * 3 + 1] * dt; this.p[i * 3 + 2] += this.v[i * 3 + 2] * dt;
+    }
+    this.pts.geometry.attributes.position.needsUpdate = true; this.pts.geometry.attributes.color.needsUpdate = true;
+  }
+  clear() { this.age.fill(1e9); for (let i = 0; i < this.n; i++) this.p[i * 3 + 1] = -999; this.pts.geometry.attributes.position.needsUpdate = true; }
+}
+const plume = new Smoke(2600, 22, '#6f6964'), pyro = new Smoke(1600, 13, '#857a6e'), dust = new Smoke(900, 5, '#a89a86'), steam = new Smoke(500, 8, '#d9d6d0');
+
+/* ================= labels ================= */
+const LABELS = SETS.map(s => ({ s, p: new T.Vector3(s.x, s.y + 6, s.z) })).concat([
+  { geo: 'Mount Corran', p: new T.Vector3(VX, hAt(VX, VZ) + 6, VZ) }, { geo: 'River Aske', p: new T.Vector3(56, hAt(56, -20) + 3, -20) }, { geo: 'Ardel Bay', p: new T.Vector3(70, 2, 95) }, { geo: 'Fell Mountains', p: new T.Vector3(10, 26, -88) }]);
+$('labels').innerHTML = LABELS.map(l => l.s ? `<div class="lab"><b><i></i>${l.s.name}</b>${l.s.pop.toLocaleString('en-GB')} people</div>` : `<div class="lab geo"><b>${l.geo}</b></div>`).join('');
+const labEls = [...$('labels').children];
+function placeLabels() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, v = new T.Vector3();
+  LABELS.forEach((l, i) => {
+    v.copy(l.p).project(camera); const el = labEls[i];
+    if (v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) { el.style.display = 'none'; return; }
+    el.style.display = ''; el.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * w).toFixed(0)}px,${((1 - v.y) / 2 * h).toFixed(0)}px)`;
+    if (l.s) el.querySelector('i').style.background = { safe: 'var(--ok)', warn: '#f2c14e', bad: 'var(--red)', evac: 'var(--blue)' }[l.s.state || 'safe'];
+  });
+}
+
+/* ================= scenario state ================= */
+const S = { sc: 'volcano', hic: true, run: false, t: 0, dur: 40, map: false };
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const fmt = n => n >= 10000 ? Math.round(n / 1000).toLocaleString('en-GB') + ',000' : n >= 1000 ? (Math.round(n / 100) * 100).toLocaleString('en-GB') : Math.round(n).toLocaleString('en-GB');
+const shake = { amp: 0 };
+let lava = [], lavaLight = null;
+const craterLight = new T.PointLight(0xff6a20, 0, 60, 2); craterLight.position.set(VX, hAt(VX, VZ) + 4, VZ); world.add(craterLight);
+
+function resetAll() {
+  S.run = false; S.t = 0; shake.amp = 0;
+  B.forEach(b => { b.dmg = 0; b.burnt = false; b.ash = 0; b.hit = false; b.wet = false; b.fd = 0; }); drawAll();
+  colors.set(baseCol); geo.attributes.color.needsUpdate = true;
+  plume.clear(); pyro.clear(); dust.clear(); steam.clear();
+  lava.forEach(l => { world.remove(l.mesh); l.mesh.geometry.dispose(); }); lava = [];
+  if (lavaLight) { world.remove(lavaLight); lavaLight = null; }
+  craterLight.intensity = 0; TSU.on = false; TSU.surge = 0; terrainU.uAmp.value = 0;
+  FLOOD.level = .8; S.gloom = 0; wMat.color.copy(clear); updateWater();
+  skyMat.uniforms.top.value.copy(SKY.top); skyMat.uniforms.hor.value.copy(SKY.hor); scene.fog.color.copy(SKY.hor); scene.fog.density = .0028; sun.intensity = 1.9;
+  SETS.forEach(s => s.state = 'safe');
+  world.position.set(0, 0, 0);
+  $('scrub').value = 0;
+  impacts();
+}
+
+/* ---------- volcano ---------- */
+function lavaTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512; const g = c.getContext('2d'), im = g.createImageData(128, 512);
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 128; x++) {
+    const n = vn(x / 9, y / 9) * .6 + vn(x / 3.5 + 9, y / 3.5) * .4, crack = Math.pow(1 - Math.min(1, Math.abs(n - .5) * 9), 2), i = (y * 128 + x) * 4;
+    im.data[i] = 255 * Math.min(1, crack * 1.2 + .08); im.data[i + 1] = 255 * crack * .45; im.data[i + 2] = 255 * crack * .08; im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; return t;
+}
+const LAVA_TEX = lavaTex();
+const VEI_TXT = ['', '1 – gentle (Hawaiian)', '2 – explosive (Strombolian)', '3 – severe (Vulcanian)', '4 – cataclysmic (Peléan)', '5 – paroxysmal (Plinian)', '6 – colossal (Plinian)'];
+const vei = () => +$('vei').value, evacKm = () => +$('evac').value, pyroKm = () => [0, 0, 0, 0, 4.5, 8, 12][vei()];
+const windVec = () => { const a = +$('wind').value * Math.PI / 180; return new T.Vector2(Math.sin(a), -Math.cos(a)); };
+function ashCm(x, z) {
+  const w = windVec(), dx = x - VX, dz = z - VZ, along = dx * w.x + dz * w.y, cross = -dx * w.y + dz * w.x, v = vei();
+  const A = [0, .05, .6, 4, 18, 55, 140][v], L = [1, 8, 18, 35, 70, 120, 200][v], sig = 6 + along * .25;
+  const near = Math.exp(-Math.hypot(dx, dz) / 6) * A * .4;
+  return along > -4 ? A * Math.exp(-Math.max(0, along) / L) * Math.exp(-cross * cross / (2 * sig * sig)) + near : near;
+}
+function lavaPaths() {
+  const v = vei(), n = v <= 2 ? 3 : 2, out = [], len = [0, 70, 55, 38, 26, 18, 12][v];
+  for (let k = 0; k < n; k++) {
+    const a0 = (k / n + Math.random() * .2) * Math.PI * 2, pts = []; let x = VX + Math.cos(a0) * 5.5, z = VZ + Math.sin(a0) * 5.5, travel = 0;
+    pts.push(new T.Vector3(x, hAt(x, z) + .3, z));
+    while (travel < len) {
+      let best = null, bh = 1e9;
+      const ra = Math.atan2(z - VZ, x - VX);
+      for (let j = 0; j < 12; j++) { const a = j / 12 * Math.PI * 2; if (Math.cos(a - ra) < -.1) continue; const nx = x + Math.cos(a) * 1.2, nz = z + Math.sin(a) * 1.2, h = hAt(nx, nz) + (Math.random() - .5) * .25; if (h < bh) { bh = h; best = [nx, nz]; } }
+      if (!best || bh > hAt(x, z) + .05) { const a = Math.atan2(z - VZ, x - VX); best = [x + Math.cos(a) * 1.2, z + Math.sin(a) * 1.2]; }
+      [x, z] = best; travel += 1.2; if (hAt(x, z) < .2) break;
+      pts.push(new T.Vector3(x, hAt(x, z) + .25, z));
+    }
+    if (pts.length > 3) out.push(pts);
+  }
+  return out;
+}
+function startEruption() {
+  resetAll(); S.run = true; S.t = 0; S.dur = 42;
+  const ev = evacKm(), comply = S.hic ? .97 : .72;
+  SETS.forEach(s => { s.dist = Math.hypot(s.x - VX, s.z - VZ) * KM; s.evac = s.dist <= ev ? comply : 0; });
+  lava = lavaPaths().map(pts => {
+    const curve = new T.CatmullRomCurve3(pts), g = new T.TubeGeometry(curve, pts.length * 3, vei() <= 2 ? 1.5 : 1.15, 10, false);
+    const tex = LAVA_TEX.clone(); tex.needsUpdate = true; tex.repeat.set(pts.length / 6, 1);
+    const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: C('#2b2420'), emissive: new T.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 1.6, roughness: .85 }));
+    g.setDrawRange(0, 0); world.add(m); return { mesh: m, pts, total: g.index.count };
+  });
+  lavaLight = new T.PointLight(0xff5a14, 0, 40, 2); world.add(lavaLight);
+}
+function stepVolcano(dt) {
+  const t = S.t, v = vei(), top = hAt(VX, VZ) + 1, w = windVec();
+  shake.amp = t < 3 ? .25 * t / 3 : t < 6 ? .35 * (v / 6) : .05;
+  craterLight.intensity = Math.min(3 + v, t * 2);
+  if (t > 2) {
+    const rate = [0, 10, 30, 70, 130, 200, 260][v], H = [0, 12, 25, 45, 70, 95, 120][v];
+    for (let k = 0; k < rate * dt; k++) {
+      const r = Math.random(); plume.emit(VX + (Math.random() - .5) * 3, top, VZ + (Math.random() - .5) * 3, (Math.random() - .5) * 2, 10 + v * 4 + Math.random() * 6, (Math.random() - .5) * 2, 10 + Math.random() * 12, .65 + r * .5);
+    }
+    const ws = 6 + v * 2.5;
+    plume.step(dt, (i, P) => { const y = P.p[i * 3 + 1] - top, k = sm(H * .25, H, y);
+      P.v[i * 3 + 1] = lerp(P.v[i * 3 + 1], y > H ? 0 : P.v[i * 3 + 1], .05) * (y > H * .7 ? .97 : 1);
+      P.v[i * 3] = lerp(P.v[i * 3], w.x * ws * k, .02) + (Math.random() - .5) * 3 * dt; P.v[i * 3 + 2] = lerp(P.v[i * 3 + 2], w.y * ws * k, .02) + (Math.random() - .5) * 3 * dt;
+      if (y > H * .6 && Math.random() < .02) P.v[i * 3 + 1] -= .5; });
+    plume.mat.size = 16 + v * 6;
+    const dim = Math.min(1, (t - 2) / 15) * (v / 6) * .8;
+    skyMat.uniforms.top.value.copy(SKY.top).lerp(SKY.ashTop, dim); skyMat.uniforms.hor.value.copy(SKY.hor).lerp(SKY.ashHor, dim);
+    scene.fog.color.copy(skyMat.uniforms.hor.value); scene.fog.density = .0028 + dim * .004; sun.intensity = 1.9 * (1 - dim * .6);
+  }
+  const prog = Math.min(1, Math.max(0, (t - 3) / 30));
+  lava.forEach(l => {
+    l.mesh.geometry.setDrawRange(0, Math.floor(l.total * prog / 3) * 3);
+    const idx = Math.min(l.pts.length - 1, Math.floor(l.pts.length * prog)); if (lavaLight) { lavaLight.position.copy(l.pts[idx]).add(new T.Vector3(0, 3, 0)); lavaLight.intensity = 2.5; }
+    for (const b of B) if (!b.burnt && l.pts.slice(0, idx + 1).some(p => Math.abs(p.x - b.x) < 2 && Math.abs(p.z - b.z) < 2)) { b.burnt = true; b.dmg = 1; S.dirty = true; }
+  });
+  if (v >= 4 && t > 8 && t < 26) {
+    const R = pyroKm() / KM;
+    for (let k = 0; k < 90 * dt * v; k++) { const a = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 8; pyro.emit(VX + Math.cos(a) * 3, top - 2, VZ + Math.sin(a) * 3, Math.cos(a) * sp, 0, Math.sin(a) * sp, R / sp, .8 + Math.random() * .4); }
+  }
+  pyro.step(dt, (i, P) => { const x = P.p[i * 3], z = P.p[i * 3 + 2]; P.p[i * 3 + 1] = hAt(x, z) + 1.5 + Math.random() * 2;
+    if (Math.hypot(x - VX, z - VZ) * KM > pyroKm()) P.age[i] = 1e9; });
+  if (t > 6 && t < 40 && Math.floor(t * 4) !== Math.floor((t - dt) * 4)) {
+    const k = Math.min(1, (t - 6) / 30), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const cm = ashCm(p.getX(i), p.getZ(i)) * k; if (cm > .5) { const a = Math.min(.85, Math.log10(1 + cm) * .45); for (let j = 0; j < 3; j++) colors[i * 3 + j] = lerp(baseCol[i * 3 + j], [PAL.ash.r, PAL.ash.g, PAL.ash.b][j], a); } }
+    geo.attributes.color.needsUpdate = true;
+    for (const b of B) { const cm = ashCm(b.x, b.z) * k; b.ash = Math.min(1, cm / 15); if (cm > 25 && !b.tall && Math.random() < .01) b.dmg = Math.max(b.dmg, .8); }
+    S.dirty = true;
+  }
+  if (v >= 4 && t > 8) for (const b of B) { const d = Math.hypot(b.x - VX, b.z - VZ) * KM; if (d < pyroKm() && !b.burnt && t > 8 + d / pyroKm() * 10) { b.burnt = true; b.dmg = .9; S.dirty = true; } }
+}
+
+/* ---------- earthquake ---------- */
+const EPI = { offshore: [92, 96], town: [38, 14], hills: [-10, -78] };
+const Q = { x: 92, z: 96, rings: 0 };
+const mag = () => +$('mag').value, depthKm = () => +$('depth').value;
+const intensity = (x, z) => { const R = Math.hypot(Math.hypot(x - Q.x, z - Q.z) * KM, depthKm()); return 1.5 * mag() - 3 * Math.log10(Math.max(R, 1)) + 1; };
+function startQuake() {
+  resetAll(); S.run = true; S.t = 0; S.dur = 22;
+  terrainU.uEpi.value.set(Q.x, Q.z); terrainU.uM.value = mag(); terrainU.uDep.value = depthKm();
+  const seaHere = hAt(Q.x, Q.z) < -.5; TSU.pending = seaHere && mag() >= 7.5 && depthKm() < 100;
+}
+function stepQuake(dt) {
+  const t = S.t, speed = 22, R = t * speed;
+  terrainU.uRing.value = R; terrainU.uAmp.value = Math.max(0, 1 - t / 14);
+  const camI = intensity(controls.target.x, controls.target.z), dur = 4 + Math.max(0, mag() - 5) * 2.5;
+  const reach = Math.max(0, R - Math.hypot(controls.target.x - Q.x, controls.target.z - Q.z));
+  shake.amp = reach > 0 && t < dur + 3 ? Math.max(0, (camI - 3) * .12) * Math.max(0, 1 - (reach / speed) / dur) : 0;
+  for (const b of B) {
+    if (b.hit) continue; const dd = Math.hypot(b.x - Q.x, b.z - Q.z); if (dd > R) continue;
+    b.hit = true; const I = intensity(b.x, b.z) + (Math.random() - .5) * 1.2;
+    const strong = S.hic ? (b.tall ? 8.3 : 7.9) : (b.tall ? 6.2 : 5.8);
+    b.dmg = Math.max(0, Math.min(1, (I - strong) / (S.hic ? 3.6 : 2.4)));
+    if (b.dmg > .72) for (let k = 0; k < 6; k++) dust.emit(b.x + (Math.random() - .5), b.y + .5, b.z + (Math.random() - .5), (Math.random() - .5) * 1.5, 1 + Math.random() * 1.5, (Math.random() - .5) * 1.5, 3 + Math.random() * 3);
+    S.dirty = true;
+  }
+  dust.step(dt);
+  if (Math.floor(t * 2) !== Math.floor((t - dt) * 2) && t < 8) {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (Math.hypot(x - Q.x, z - Q.z) > R) continue; const sl = 1 - nrm.getY(i);
+      if (sl > .33 && intensity(x, z) > 7 && hash(i, 7) < .6) for (let j = 0; j < 3; j++) colors[i * 3 + j] = lerp(colors[i * 3 + j], [PAL.slide.r, PAL.slide.g, PAL.slide.b][j], .55); }
+    geo.attributes.color.needsUpdate = true;
+  }
+  if (TSU.pending && !TSU.on && t > 1) { TSU.on = true; TSU.t0 = clockT; TSU.x = Q.x; TSU.z = Q.z; TSU.amp = (mag() - 7) * 1.6; }
+  if (TSU.on) {
+    const age = clockT - TSU.t0, coastD = Math.hypot(Q.x - 22, Q.z - 70);
+    TSU.surge = age * 14 > coastD - 10 ? Math.max(0, Math.sin(Math.min(1, (age * 14 - coastD + 10) / 60) * Math.PI)) * (mag() - 7) * 1.4 : 0;
+    if (TSU.surge > .3) for (const b of B) if (!b.wet && b.y < TSU.surge + .5) { b.wet = true; b.dmg = Math.max(b.dmg, Math.min(1, (TSU.surge - b.y + 1) / 2.5)); S.dirty = true; }
+  }
+}
+
+/* ---------- flood ---------- */
+const FL = { hours: 72, Q: [], R: [], bank: 180 };
+function hydrograph() {
+  const total = +$('rain').value, D = +$('dur').value, land = $('land').value, sat = $('sat').checked;
+  let coef = { forest: .35, farm: .55, urban: .85 }[land] + (sat ? .2 : 0); coef = Math.min(.95, coef);
+  const tp = { forest: 11, farm: 7, urban: 3.5 }[land], k = 3, uh = []; let sum = 0;
+  for (let t = 0; t <= FL.hours; t++) { const v = Math.pow(t / tp, k) * Math.exp(k * (1 - t / tp)); uh.push(v); sum += v; }
+  for (let i = 0; i < uh.length; i++) uh[i] /= sum;
+  FL.R = Array.from({ length: FL.hours + 1 }, (_, t) => t < D ? total / D : 0);
+  FL.Q = FL.R.map((_, t) => { let s = 0; for (let tau = 0; tau <= t; tau++) s += FL.R[tau] * coef * uh[t - tau]; return 30 + s * 69.4; });
+  const pk = FL.Q.indexOf(Math.max(...FL.Q)), rpk = Math.floor((D - 1) / 2);
+  FL.peak = FL.Q[pk]; FL.peakT = pk; FL.lag = pk - rpk;
+}
+function startStorm() { resetAll(); hydrograph(); S.run = true; S.t = 0; S.dur = 36; FLOOD.defence = +$('def').value; setLevees(FLOOD.defence); drawHydro(); }
+function floodAt(hours) {
+  const i = Math.min(FL.hours, Math.max(0, hours)), a = Math.floor(i), q = lerp(FL.Q[a], FL.Q[Math.min(FL.hours, a + 1)], i - a);
+  return { q, level: .85 * Math.pow(q / FL.bank, .62) * 1.2 };
+}
+function stepFlood() {
+  const hrs = S.t / S.dur * FL.hours, { q, level } = floodAt(hrs);
+  FLOOD.level = level; wMat.color.copy(clear).lerp(muddy, Math.min(1, Math.max(0, (q - 60) / 200))); updateWater();
+  for (const b of B) {
+    const r = b.r || (b.r = nearRiver(b.x, b.z)), cw = chanW(r.s), w = halfW(r.s); if (r.d > w * 2.6) continue;
+    const levee = nearMerrow(b.x, b.z) ? FLOOD.defence : 0, over = level >= 1.05 + levee || r.d <= cw;
+    const depth = over ? bedAt(r.s) + level - b.y : 0;
+    const d = Math.max(0, Math.min(.6, depth * .4)); if (d > (b.fd || 0)) { b.fd = d; b.dmg = d; S.dirty = true; }
+  }
+  S.hrs = hrs; S.q = q;
+  if (Math.floor(S.t * 4) !== Math.floor((S.t - 1 / 60) * 4)) drawHydro();
+  const raining = hrs < +$('dur').value, gloom = Math.min(1, Math.max(0, raining ? (FL.R[0] / 8) : 0));
+  S.gloom = lerp(S.gloom || 0, gloom, .03);
+  skyMat.uniforms.top.value.copy(SKY.top).lerp(C('#5d666c'), S.gloom); skyMat.uniforms.hor.value.copy(SKY.hor).lerp(C('#9aa3a6'), S.gloom);
+  scene.fog.color.copy(skyMat.uniforms.hor.value); scene.fog.density = .0028 + S.gloom * .006; sun.intensity = 1.9 * (1 - S.gloom * .55);
+}
+function drawHydro() {
+  const svg = $('hg'), w = svg.clientWidth || 700, h = svg.clientHeight || 150; if (!FL.Q.length) return;
+  const pad = { l: 46, r: 46, t: 10, b: 24 }, X = t => pad.l + t / FL.hours * (w - pad.l - pad.r);
+  const qMax = Math.max(400, Math.ceil(Math.max(...FL.Q) / 100) * 100), rMax = Math.max(10, Math.ceil(Math.max(...FL.R) / 5) * 5);
+  const Yq = q => h - pad.b - q / qMax * (h - pad.t - pad.b), Yr = r => h - pad.b - r / rMax * (h - pad.t - pad.b) * .5;
+  let s = `<rect x="${pad.l}" y="${pad.t}" width="${w - pad.l - pad.r}" height="${h - pad.t - pad.b}" fill="rgba(255,255,255,.03)"/>`;
+  FL.R.forEach((r, t) => { if (r > 0 && t < FL.hours) s += `<rect x="${X(t) + .5}" y="${Yr(r)}" width="${Math.max(1, X(1) - X(0) - 1)}" height="${h - pad.b - Yr(r)}" fill="#6aa8d8" opacity=".75"/>`; });
+  s += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Yq(FL.bank)}" y2="${Yq(FL.bank)}" stroke="#f2c14e" stroke-dasharray="5 4"/><text x="${w - pad.r - 4}" y="${Yq(FL.bank) - 4}" fill="#f2c14e" font-size="11" text-anchor="end">Bankfull</text>`;
+  const upto = S.sc === 'flood' && S.run ? Math.floor(S.hrs || 0) : FL.hours;
+  s += `<path d="${FL.Q.slice(0, upto + 1).map((q, t) => `${t ? 'L' : 'M'}${X(t).toFixed(1)} ${Yq(q).toFixed(1)}`).join('')}" fill="none" stroke="#f0a24a" stroke-width="2.5"/>`;
+  if (upto >= FL.peakT) {
+    const rp = Math.floor((+$('dur').value - 1) / 2);
+    s += `<line x1="${X(rp)}" x2="${X(FL.peakT)}" y1="${h - pad.b - 8}" y2="${h - pad.b - 8}" stroke="#eef2f0" marker-end="url(#ar)" marker-start="url(#ar)"/><text x="${(X(rp) + X(FL.peakT)) / 2}" y="${h - pad.b - 12}" fill="#eef2f0" font-size="11" text-anchor="middle">Lag time ${FL.lag} h</text>`;
+    s += `<circle cx="${X(FL.peakT)}" cy="${Yq(FL.peak)}" r="4" fill="#f0a24a"/><text x="${X(FL.peakT) + 6}" y="${Yq(FL.peak) - 4}" fill="#f0a24a" font-size="11">Peak ${Math.round(FL.peak)} m³/s</text>`;
+  }
+  for (let t = 0; t <= FL.hours; t += 12) s += `<text x="${X(t)}" y="${h - 6}" fill="#a7b5b0" font-size="11" text-anchor="middle">${t} h</text>`;
+  for (let q = 0; q <= qMax; q += qMax / 4) s += `<text x="${pad.l - 6}" y="${Yq(q) + 4}" fill="#f0a24a" font-size="10" text-anchor="end">${q}</text>`;
+  for (let r = 0; r <= rMax; r += rMax / 2) s += `<text x="${w - pad.r + 6}" y="${Yr(r) + 4}" fill="#6aa8d8" font-size="10">${r}</text>`;
+  s += `<text x="10" y="${h / 2}" fill="#f0a24a" font-size="11" transform="rotate(-90 10 ${h / 2})" text-anchor="middle">Discharge m³/s</text><text x="${w - 8}" y="${h / 2}" fill="#6aa8d8" font-size="11" transform="rotate(90 ${w - 8} ${h / 2})" text-anchor="middle">Rain mm/h</text>`;
+  s += '<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#eef2f0"/></marker></defs>';
+  if (S.run && S.sc === 'flood') s += `<line x1="${X(S.hrs || 0)}" x2="${X(S.hrs || 0)}" y1="${pad.t}" y2="${h - pad.b}" stroke="#fff" opacity=".5"/>`;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = s;
+  $('hydroInfo').textContent = S.run ? `Hour ${Math.floor(S.hrs || 0)} · ${Math.round(S.q || 30)} m³/s` : '';
+}
+
+/* ================= impacts panel ================= */
+const li = a => a.map(x => `<li>${x}</li>`).join('');
+function impacts() {
+  const sc = S.sc, hic = S.hic, active = S.run || S.t > 0;
+  let people = 0, damaged = 0, rows = '';
+  SETS.forEach((s, si) => {
+    const bs = B.filter(b => b.set === si), dmg = bs.filter(b => sc === 'flood' ? (b.fd || 0) > .05 : b.dmg > .35).length, frac = bs.length ? dmg / bs.length : 0;
+    let tag = 'Safe', cls = 'safe', note = '';
+    if (sc === 'volcano' && active) {
+      const ash = ashCm(s.x, s.z) * Math.min(1, Math.max(0, (S.t - 6) / 30)), inPyro = s.dist < pyroKm() && S.t > 8 + s.dist / pyroKm() * 10, lavaHit = bs.some(b => b.burnt && !inPyro);
+      note = `${s.dist.toFixed(1)} km from the vent · ash ${ash < .1 ? 'none' : ash < 1 ? 'a dusting' : Math.round(ash) + ' cm'}`;
+      if (s.evac >= .9 && (inPyro || lavaHit || ash > 5)) { tag = 'Evacuated'; cls = 'evac'; }
+      else if (inPyro || lavaHit) { tag = 'Destroyed'; cls = 'bad'; } else if (ash > 10) { tag = 'Heavy ash'; cls = 'bad'; } else if (ash > 1) { tag = 'Ashfall'; cls = 'warn'; } else if (s.evac) { tag = 'Evacuated'; cls = 'evac'; }
+      const risk = inPyro || lavaHit ? 1 : ash > 10 ? .3 : ash > 1 ? .05 : 0; people += s.pop * Math.max(ash > 1 ? 1 : 0, risk) * (1 - (s.evac || 0) * .5);
+    } else if (sc === 'quake' && active) {
+      const I = Math.max(1, Math.min(12, Math.round(intensity(s.x, s.z)))); note = `Shaking intensity ${ROMAN[I - 1]} (Mercalli) · ${Math.round(frac * 100)}% of buildings badly damaged`;
+      if (bs.some(b => b.wet)) note += ' · hit by tsunami';
+      tag = frac > .25 ? 'Severe' : frac > .03 || I >= 6 ? 'Damaged' : 'Safe'; cls = frac > .25 ? 'bad' : tag === 'Damaged' ? 'warn' : 'safe';
+      if (S.t * 22 > Math.hypot(s.x - Q.x, s.z - Q.z)) people += I >= 5 ? s.pop * Math.min(1, (I - 4) / 4) : 0; else { tag = 'Waiting'; cls = 'safe'; }
+    } else if (sc === 'flood' && active) {
+      const fl = bs.filter(b => (b.fd || 0) > .05).length; note = fl ? `${fl} of ${bs.length} mapped buildings flooded` : 'No flooding';
+      tag = fl / bs.length > .2 ? 'Flooded' : fl ? 'Some flooding' : 'Safe'; cls = fl / bs.length > .2 ? 'bad' : fl ? 'warn' : 'safe';
+      people += s.pop * (fl / bs.length);
+    }
+    if (!active) note = `${s.pop.toLocaleString('en-GB')} people`;
+    s.state = cls; damaged += dmg * Math.round(s.pop / 2.4 / Math.max(1, bs.length));
+    rows += `<div class="set"><span class="dot" style="background:${{ safe: 'var(--ok)', warn: '#f2c14e', bad: 'var(--red)', evac: 'var(--blue)' }[cls]}"></span><b>${s.name}</b><span class="tag ${cls}">${tag}</span><small>${note}</small></div>`;
+  });
+  $('sets').innerHTML = rows;
+  $('k1').textContent = active ? fmt(people) : '–'; $('k2').textContent = active ? fmt(damaged) : '–';
+  $('k1l').textContent = sc === 'flood' ? 'people with flooded homes' : 'people affected'; $('k2l').textContent = sc === 'flood' ? 'homes flooded (est.)' : 'homes badly damaged (est.)';
+  const P = [], Sx = [], Rx = [];
+  if (sc === 'volcano') {
+    $('iTitle').textContent = 'Impacts of the eruption';
+    P.push('Lava flows destroy buildings, roads and farmland in their path.', 'Ash falls downwind: roofs can collapse under wet ash and crops are buried.');
+    if (vei() >= 4) P.push(`Pyroclastic flows sweep ${pyroKm()} km from the vent: nothing in their path survives.`);
+    Sx.push('Ash closes roads and airports and contaminates water supplies.', 'Lahars (volcanic mudflows) can follow heavy rain for months.', 'Lost crops and tourism hit the local economy.');
+    if (hic) Rx.push('Volcano observatory gave days of warning; an exclusion zone was enforced.', 'Evacuation by road with shelters and food ready; insurance helps rebuilding.', 'Long-term: hazard maps and land-use planning keep new homes out of danger zones.');
+    else Rx.push('Limited monitoring meant little warning; some people refused to leave their land and animals.', 'Aid agencies and NGOs provide tents, food and clean water.', 'Long-term: rebuilding depends on international aid; families may return to the slopes because the soil is fertile.');
+  } else if (sc === 'quake') {
+    $('iTitle').textContent = 'Impacts of the earthquake';
+    P.push(`Magnitude ${mag().toFixed(1)}: about ${Math.round(Math.pow(31.6, mag() - 6) * 10) / 10 >= 1 ? Math.round(Math.pow(31.6, mag() - 6)).toLocaleString('en-GB') + '×' : (Math.round(Math.pow(31.6, mag() - 6) * 100) / 100) + '×'} the energy of a magnitude 6.`, 'Buildings and bridges collapse; people are injured or trapped.', 'Gas, water and power lines break.');
+    Sx.push('Landslides on steep slopes block roads (shown in brown).', 'Fires break out from broken gas pipes.');
+    if (TSU.pending) Sx.unshift('A tsunami is generated offshore and floods the low-lying coast at Port Ardel.');
+    if (hic) Rx.push('Strict building codes, base isolators and cross-bracing reduce collapse.', 'Trained search-and-rescue teams arrive within hours; earthquake drills mean people know what to do.', 'Long-term: insurance and government funds pay for rebuilding.');
+    else Rx.push('Poorly built, unreinforced homes collapse at lower intensities.', 'Rescue relies on neighbours digging by hand until international teams arrive.', 'Long-term: rebuilding can take years and depends on foreign aid.');
+  } else {
+    $('iTitle').textContent = 'Impacts of the flood';
+    P.push('Homes and businesses on the floodplain fill with water.', 'Roads and bridges close; vehicles are swept away.');
+    Sx.push('Insurance costs rise and some homes become hard to insure.', 'Water supplies are contaminated; disease risk rises.', 'Farmland is waterlogged and crops are lost.');
+    if (hic) Rx.push('Environment Agency flood warnings give hours of notice; sandbags and flood barriers go up.', 'Hard engineering (walls, embankments) and soft engineering (planting trees upstream, floodplain zoning) reduce risk.');
+    else Rx.push('Little forecasting means little warning; temporary shelters are crowded.', 'Few defences: people rebuild on the floodplain because it is the only available land.');
+  }
+  $('prim').innerHTML = li(P); $('sec').innerHTML = li(Sx); $('resp').innerHTML = li(Rx);
+  $('spec').textContent = sc === 'flood' ? 'AQA GCSE Geography: River landscapes – flood hydrographs and flood management.' : 'AQA GCSE Geography: The challenge of natural hazards – tectonic hazards, effects and responses in places of different wealth.';
+}
+
+/* ================= controls ================= */
+function setScenario(sc) {
+  S.sc = sc; resetAll();
+  document.querySelectorAll('[data-sc]').forEach(b => b.setAttribute('aria-selected', b.dataset.sc === sc));
+  document.querySelectorAll('[data-for]').forEach(d => d.classList.toggle('hide', d.dataset.for !== sc));
+  $('hydro').classList.toggle('hide', sc !== 'flood'); $('timebar').classList.toggle('hide', sc === 'flood');
+  setLevees(sc === 'flood' ? +$('def').value : 0); if (sc === 'flood') { hydrograph(); drawHydro(); }
+  S.map = false; document.querySelectorAll('[data-map]').forEach(b => b.setAttribute('aria-pressed', false)); terrainU.uMode.value = 0;
+  fly(sc);
+}
+const VIEWS = { volcano: [[-10, 70, 55], [-40, 8, -30]], quake: [[110, 85, 150], [30, 4, 30]], flood: [[95, 55, 70], [38, 2, 15]] };
+let flyT = null;
+function fly(sc) { const [p, t] = VIEWS[sc]; flyT = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new T.Vector3(...p), t1: new T.Vector3(...t), k: 0 }; }
+document.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => setScenario(b.dataset.sc));
+$('hic').onclick = () => { S.hic = true; $('hic').setAttribute('aria-pressed', true); $('lic').setAttribute('aria-pressed', false); resetAll(); };
+$('lic').onclick = () => { S.hic = false; $('lic').setAttribute('aria-pressed', true); $('hic').setAttribute('aria-pressed', false); resetAll(); };
+document.querySelectorAll('[data-reset]').forEach(b => b.onclick = resetAll);
+document.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { S.map = !S.map; b.setAttribute('aria-pressed', S.map); mapUniforms(); });
+function mapUniforms() {
+  terrainU.uMode.value = !S.map ? 0 : S.sc === 'quake' ? 1 : 2;
+  terrainU.uEpi.value.set(Q.x, Q.z); terrainU.uM.value = mag(); terrainU.uDep.value = depthKm(); terrainU.uEvac.value = evacKm() / KM; terrainU.uPyro.value = pyroKm() / KM;
+}
+const lbl = () => { $('vVEI').textContent = VEI_TXT[vei()]; $('vEvac').textContent = evacKm() ? evacKm() + ' km around the vent' : 'none'; $('vMag').textContent = mag().toFixed(1); $('vRain').textContent = $('rain').value + ' mm'; mapUniforms(); };
+['vei', 'evac', 'mag', 'rain', 'wind', 'depth'].forEach(id => $(id).addEventListener('input', lbl)); lbl();
+['rain', 'dur', 'land', 'sat'].forEach(id => $(id).addEventListener('input', () => { if (!S.run) { hydrograph(); drawHydro(); } }));
+$('def').addEventListener('input', () => { FLOOD.defence = +$('def').value; setLevees(FLOOD.defence); });
+$('erupt').onclick = startEruption; $('shake').onclick = startQuake; $('storm').onclick = startStorm;
+document.querySelectorAll('[data-epi]').forEach(b => b.onclick = () => { [Q.x, Q.z] = EPI[b.dataset.epi]; document.querySelectorAll('[data-epi]').forEach(x => x.setAttribute('aria-pressed', x === b)); placeEpi(); });
+const epiMark = new T.Mesh(new T.RingGeometry(1.6, 2.4, 40), new T.MeshBasicMaterial({ color: 0xff5a3a, side: T.DoubleSide, transparent: true, opacity: .9, depthTest: false }));
+epiMark.rotation.x = -Math.PI / 2; epiMark.renderOrder = 5; world.add(epiMark);
+function placeEpi() { epiMark.position.set(Q.x, Math.max(0, hAt(Q.x, Q.z)) + .4, Q.z); mapUniforms(); }
+placeEpi();
+const ray = new T.Raycaster(), mouse = new T.Vector2(); let down = null;
+canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (S.sc !== 'quake' || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(mouse, camera); const hit = ray.intersectObjects([terrain, sea])[0];
+  if (hit) { Q.x = Math.max(-140, Math.min(140, hit.point.x)); Q.z = Math.max(-140, Math.min(140, hit.point.z)); document.querySelectorAll('[data-epi]').forEach(x => x.setAttribute('aria-pressed', false)); placeEpi(); }
+});
+$('scrub').addEventListener('input', () => { if (S.sc === 'flood') return; });
+
+/* ================= loop ================= */
+function stepSim(dt) { S.t += dt; if (S.sc === 'volcano') stepVolcano(dt); else if (S.sc === 'quake') stepQuake(dt); else stepFlood(); }
+let last = performance.now(), clockT = 0, impT = 0;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); drawHydro(); }
+addEventListener('resize', resize); resize();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clockT += dt;
+  if (flyT) { flyT.k = Math.min(1, flyT.k + dt / 1.6); const k = flyT.k * flyT.k * (3 - 2 * flyT.k); camera.position.lerpVectors(flyT.p0, flyT.p1, k); controls.target.lerpVectors(flyT.t0, flyT.t1, k); if (flyT.k >= 1) flyT = null; }
+  if (S.run) {
+    stepSim(dt);
+    if (S.t >= S.dur && S.sc !== 'quake') S.run = S.sc === 'volcano';
+    if (S.sc === 'flood' && S.t >= S.dur) S.run = false;
+    if (S.sc === 'quake' && S.t > S.dur) { S.run = false; terrainU.uAmp.value = 0; shake.amp = 0; }
+    $('clock').textContent = S.sc === 'volcano' ? `${Math.min(99, Math.round(S.t / S.dur * 48))} h after the eruption began` : `${Math.round(S.t)} s`;
+    $('scrub').value = Math.min(1, S.t / S.dur);
+  } else { plume.step(dt); pyro.step(dt); dust.step(dt); }
+  steam.step(dt);
+  if (S.dirty) { drawAll(); S.dirty = false; }
+  if ((impT += dt) > .5) { impT = 0; if (S.run) impacts(); }
+  world.position.set(shake.amp ? (Math.random() - .5) * shake.amp : 0, shake.amp ? (Math.random() - .5) * shake.amp * .5 : 0, shake.amp ? (Math.random() - .5) * shake.amp : 0);
+  epiMark.visible = S.sc === 'quake'; epiMark.material.opacity = .6 + .3 * Math.sin(clockT * 4);
+  updateSea(clockT);
+  controls.update(); renderer.render(scene, camera); placeLabels();
+}
+updateWater(); setScenario('volcano'); camera.position.set(-10, 70, 55); flyT = null; controls.target.set(-40, 8, -30);
+$('loading').classList.add('hide');
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
