@@ -42,6 +42,17 @@ body.clean .ui{opacity:0;pointer-events:none}
 .track{height:14px;background:rgba(255,255,255,.08);border-radius:7px;overflow:hidden}
 .fill{height:100%;border-radius:7px;width:0;transition:width .6s}
 #verdict{font-size:14px;color:#cfe2dd;margin:10px 0 12px}
+#menuBtn{position:fixed;right:12px;bottom:12px;display:none;background:var(--panel);min-height:48px;padding:0 18px;border-radius:999px}
+@media (max-width:760px),(max-height:520px){
+  #brand{display:none}
+  #menuBtn{display:block}
+  #bar{left:12px;right:12px;bottom:70px;transform:none;max-width:none;max-height:calc(100% - 140px);overflow:auto}
+  #bar.shut{display:none}
+  #bar .grp{border-right:0;padding-right:0}
+  #banner{top:10px;font-size:12px;padding:6px 12px;width:max-content;max-width:calc(100% - 24px)}
+  #chal{top:52px;font-size:13px}
+  #results{top:auto;bottom:70px;right:12px;left:12px;width:auto}
+}
 </style>
 <canvas id="cv" width="1280" height="720" aria-label="Live webcam view with an anatomy overlay"></canvas>
 <video id="vid" playsinline muted></video>
@@ -59,7 +70,8 @@ body.clean .ui{opacity:0;pointer-events:none}
   <button id="closeRes">Close</button>
 </div>
 
-<div id="bar" class="ui hide" role="toolbar" aria-label="Controls">
+<button id="menuBtn" class="ui hide" aria-expanded="false" aria-controls="bar">Controls</button>
+<div id="bar" class="ui hide shut" role="toolbar" aria-label="Controls">
   <div class="grp">
     <button data-view="muscle" aria-pressed="true">Muscles</button>
     <button data-view="xray" aria-pressed="false">X-ray</button>
@@ -200,7 +212,8 @@ async function start() {
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
     status('Asking for the camera…');
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+    const tall = innerHeight > innerWidth;
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: tall ? 720 : 1280 }, height: { ideal: tall ? 1280 : 720 }, facingMode: 'user' }, audio: false });
     video.srcObject = stream;
     await video.play();
     sizeCanvas();
@@ -214,7 +227,7 @@ async function start() {
     try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
     catch (e) { status('Graphics card unavailable, using the processor…'); landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
     $('intro').classList.add('hide');
-    for (const id of ['brand', 'bar']) $(id).classList.remove('hide');
+    for (const id of ['brand', 'bar', 'menuBtn']) $(id).classList.remove('hide');
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e);
@@ -295,114 +308,242 @@ function head(P) {
 }
 function inHead(h, fn) { ctx.save(); ctx.translate(h.E.x, h.E.y); ctx.rotate(h.th); ctx.scale(h.hw, h.hw); fn(); ctx.restore(); }
 
-/* ---------- bone primitives ---------- */
-function bone(a, b, w) {
+/* ---------- anatomical bone drawing ---------- */
+let PAL = 'a', LW = 1;
+function boneGrad(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  if (PAL === 'x') { g.addColorStop(0, 'rgba(242,251,255,.95)'); g.addColorStop(.22, 'rgba(185,212,222,.72)'); g.addColorStop(.5, 'rgba(135,168,182,.5)'); g.addColorStop(.78, 'rgba(185,212,222,.72)'); g.addColorStop(1, 'rgba(242,251,255,.95)'); }
+  else { g.addColorStop(0, '#8f8266'); g.addColorStop(.2, '#ddd2b6'); g.addColorStop(.42, '#fbf7ec'); g.addColorStop(.72, '#e2d7bd'); g.addColorStop(1, '#8a7d61'); }
+  return g;
+}
+function boneRad(cx, cy, r) {
+  const g = ctx.createRadialGradient(cx - r * .3, cy - r * .3, r * .05, cx, cy, r);
+  if (PAL === 'x') { g.addColorStop(0, 'rgba(140,172,186,.5)'); g.addColorStop(.75, 'rgba(195,220,230,.78)'); g.addColorStop(1, 'rgba(244,252,255,.95)'); }
+  else { g.addColorStop(0, '#fdf9ef'); g.addColorStop(.55, '#e5dac0'); g.addColorStop(1, '#a29476'); }
+  return g;
+}
+const OUTLINE = () => PAL === 'x' ? 'rgba(236,250,255,.9)' : '#4b4234';
+const HOLE = () => PAL === 'x' ? 'rgba(10,30,38,.85)' : '#1d1813';
+function paint(build, fill, lw = LW) {
+  ctx.beginPath(); build(); ctx.fillStyle = fill; ctx.fill();
+  ctx.lineWidth = lw; ctx.strokeStyle = OUTLINE(); ctx.lineJoin = 'round'; ctx.stroke();
+}
+// a long bone between a and b; prof = [[t, half-width × w], ...]
+function longBone(a, b, w, prof) {
   const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
-  if (L < 2) return;
-  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, r = w * .6;
-  ctx.lineWidth = w; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(a.x + ux * w * .5, a.y + uy * w * .5); ctx.lineTo(b.x - ux * w * .5, b.y - uy * w * .5); ctx.stroke();
-  ctx.beginPath();
-  for (const [p, d] of [[a, 1], [b, -1]]) {
-    const cx = p.x + ux * w * .5 * d, cy = p.y + uy * w * .5 * d;
-    for (const s of [1, -1]) { const x = cx + nx * r * .7 * s, y = cy + ny * r * .7 * s; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7); }
-  }
-  ctx.fill();
+  if (L < 3) return;
+  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, l = [], r = [];
+  let mx = 0;
+  for (const [t, h] of prof) { const c = { x: a.x + dx * t, y: a.y + dy * t }, hw = h * w; mx = Math.max(mx, hw); l.push({ x: c.x + nx * hw, y: c.y + ny * hw }); r.push({ x: c.x - nx * hw, y: c.y - ny * hw }); }
+  const m = { x: a.x + dx * .5, y: a.y + dy * .5 };
+  paint(() => {
+    const e0 = { x: a.x + dx * prof[0][0] - ux * prof[0][1] * w * .9, y: a.y + dy * prof[0][0] - uy * prof[0][1] * w * .9 };
+    const last = prof[prof.length - 1], e1 = { x: a.x + dx * last[0] + ux * last[1] * w * .9, y: a.y + dy * last[0] + uy * last[1] * w * .9 };
+    ctx.moveTo(r[0].x, r[0].y); ctx.quadraticCurveTo(e0.x, e0.y, l[0].x, l[0].y);
+    for (let i = 1; i < l.length; i++) { const p = l[i - 1], q = l[i]; ctx.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2); }
+    ctx.lineTo(l[l.length - 1].x, l[l.length - 1].y);
+    ctx.quadraticCurveTo(e1.x, e1.y, r[r.length - 1].x, r[r.length - 1].y);
+    for (let i = r.length - 2; i >= 0; i--) { const p = r[i + 1], q = r[i]; ctx.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2); }
+    ctx.lineTo(r[0].x, r[0].y); ctx.closePath();
+  }, boneGrad(m.x + nx * mx, m.y + ny * mx, m.x - nx * mx, m.y - ny * mx));
 }
-function pairBone(a, b, w, gap, thin) {
-  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L * gap, ny = dx / L * gap;
-  bone({ x: a.x + nx, y: a.y + ny }, { x: b.x + nx * .7, y: b.y + ny * .7 }, w);
-  bone({ x: a.x - nx, y: a.y - ny }, { x: b.x - nx * .7, y: b.y - ny * .7 }, w * thin);
-}
-function dot(p, r) { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill(); }
+function blob(p, rx, ry, rot = 0) { paint(() => ctx.ellipse(p.x, p.y, rx, ry, rot, 0, 7), boneRad(p.x, p.y, Math.max(rx, ry))); }
+const SMALL = [[0, .5], [.12, .36], [.5, .3], [.88, .36], [1, .48]];
+const add = (p, v, k) => ({ x: p.x + v.x * k, y: p.y + v.y * k });
 
 /* ---------- skeleton ---------- */
 function skeleton(P, t, labels) {
   const fr = torso(P), hd = head(P), L = [];
-  ctx.fillStyle = boneCol; ctx.strokeStyle = boneCol;
   const Sw = fr ? fr.S : (hd ? hd.hw * 2.4 : W * .2);
+  LW = Math.max(.8, Sw * .006);
+  const flw = fr ? LW / fr.S : .006;
 
-  if (fr) {
-    inFrame(fr, () => {
-      ctx.fillStyle = boneCol; ctx.strokeStyle = boneCol;
-      for (let i = 0; i < 18; i++) { ctx.beginPath(); ctx.ellipse(0, -.02 + i * .058, .042, .019, 0, 0, 7); ctx.fill(); }
-      ctx.lineWidth = .02; ctx.lineCap = 'round';
-      for (let i = 0; i < 10; i++) {
-        const y = .07 + i * .05, w = .2 + .17 * Math.sin(Math.PI * (i + 2.2) / 13);
-        for (const s of [-1, 1]) {
-          ctx.beginPath(); ctx.moveTo(s * .03, y);
-          ctx.bezierCurveTo(s * w * .85, y - .035, s * w * 1.12, y + .05, s * w * .95, y + .11);
-          if (i < 7) ctx.bezierCurveTo(s * w * .75, y + .16, s * .1, y + .12, s * .035, y + .06 + i * .004);
-          ctx.stroke();
-        }
+  if (fr) inFrame(fr, () => {
+    // scapulae peeking behind the ribs
+    for (const s of [-1, 1]) paint(() => { ctx.moveTo(s * .47, .0); ctx.quadraticCurveTo(s * .36, -.03, s * .3, .03); ctx.lineTo(s * .25, .36); ctx.quadraticCurveTo(s * .33, .34, s * .4, .22); ctx.quadraticCurveTo(s * .45, .08, s * .47, .0); }, boneRad(s * .35, .1, .3), flw);
+    // vertebral column: thoracic bodies behind the ribs, lumbar below
+    for (let i = 0; i < 12; i++) { const y = .015 + i * .052; paint(() => ctx.roundRect(-.032, y, .064, .04, .01), boneRad(0, y + .02, .05), flw); }
+    for (let i = 0; i < 5; i++) {
+      const y = .64 + i * .056, w = .05 + i * .004;
+      paint(() => { ctx.moveTo(-w - .07, y + .018); ctx.lineTo(-w, y + .008); ctx.lineTo(-w, y); ctx.lineTo(w, y); ctx.lineTo(w, y + .008); ctx.lineTo(w + .07, y + .018);
+        ctx.lineTo(w + .07, y + .026); ctx.lineTo(w, y + .03); ctx.lineTo(w, y + .045); ctx.lineTo(-w, y + .045); ctx.lineTo(-w, y + .03); ctx.lineTo(-w - .07, y + .026); ctx.closePath(); }, boneRad(0, y + .022, .1), flw);
+    }
+    // pelvis: sacrum, ilia, pubis, ischium
+    for (const s of [-1, 1]) {
+      paint(() => { ctx.moveTo(s * .07, .9); ctx.bezierCurveTo(s * .1, .77, s * .3, .73, s * .37, .84); ctx.bezierCurveTo(s * .37, .9, s * .31, .94, s * .29, .98);
+        ctx.bezierCurveTo(s * .31, 1.04, s * .27, 1.13, s * .18, 1.13); ctx.bezierCurveTo(s * .1, 1.13, s * .045, 1.1, s * .02, 1.065); ctx.lineTo(s * .02, 1.03);
+        ctx.bezierCurveTo(s * .06, 1.0, s * .07, .95, s * .07, .9); ctx.closePath(); }, boneRad(s * .2, .88, .26), flw);
+      ctx.fillStyle = HOLE(); ctx.beginPath(); ctx.ellipse(s * .15, 1.065, .052, .034, -s * .3, 0, 7); ctx.fill();
+      ctx.strokeStyle = OUTLINE(); ctx.lineWidth = flw; ctx.beginPath(); ctx.moveTo(s * .08, .93); ctx.quadraticCurveTo(s * .2, .9, s * .25, .99); ctx.stroke();
+    }
+    paint(() => { ctx.moveTo(-.075, .89); ctx.lineTo(.075, .89); ctx.quadraticCurveTo(.06, 1.0, .012, 1.07); ctx.lineTo(-.012, 1.07); ctx.quadraticCurveTo(-.06, 1.0, -.075, .89); ctx.closePath(); }, boneRad(0, .95, .12), flw);
+    ctx.fillStyle = HOLE(); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * (.033 - i * .004), .915 + i * .035, .009, .006, 0, 0, 7); ctx.fill(); }
+    // ribs 1–12: bony part, then costal cartilage to the sternum
+    const HW = [.15, .22, .27, .31, .34, .36, .37, .37, .36, .34, .3, .26];
+    const band = (draw, outer, inner, ow, iw) => { ctx.lineCap = 'round'; ctx.strokeStyle = outer; ctx.lineWidth = ow; ctx.beginPath(); draw(); ctx.stroke(); ctx.strokeStyle = inner; ctx.lineWidth = iw; ctx.beginPath(); draw(); ctx.stroke(); };
+    const RIB_O = PAL === 'x' ? 'rgba(240,250,255,.95)' : '#4b4234', RIB_I = PAL === 'x' ? 'rgba(140,172,186,.55)' : '#ece3cc';
+    const CART_O = PAL === 'x' ? 'rgba(170,200,210,.22)' : '#5d6c70', CART_I = PAL === 'x' ? 'rgba(170,200,210,.12)' : '#b7c6c8';
+    const SY = i => .06 + Math.min(i, 6) * .047;
+    for (let i = 0; i < 12; i++) {
+      const yP = .02 + i * .05, hw = HW[i], yA = yP + .1 + i * .012, ae = Math.max(.1, .13 + i * .02 - (i > 6 ? (i - 6) * .03 : 0));
+      for (const s of [-1, 1]) {
+        const end = i >= 10 ? { x: s * hw * .85, y: yP + .14 } : { x: s * ae, y: yA };
+        band(() => { ctx.moveTo(s * .035, yP); ctx.bezierCurveTo(s * hw * .8, yP - .04, s * hw * 1.12, yP + .05, s * hw * .98, yP + .1); if (i < 10) ctx.quadraticCurveTo(s * hw * .8, yA, end.x, end.y); else ctx.quadraticCurveTo(s * hw, yP + .13, end.x, end.y); },
+          RIB_O, RIB_I, .024 + flw * 1.6, .024);
+        if (i < 7) band(() => { ctx.moveTo(end.x, end.y); ctx.quadraticCurveTo(s * (ae * .5), yA + .01, s * .04, SY(i)); }, CART_O, CART_I, .018 + flw * 1.6, .018);
+        else if (i < 10) band(() => { ctx.moveTo(end.x, end.y); ctx.quadraticCurveTo(s * (ae - .02), yA - .04, s * (.2 - (9 - i) * .03), yA - .07); }, CART_O, CART_I, .016 + flw * 1.6, .016);
       }
-      ctx.beginPath(); ctx.moveTo(-.036, .05); ctx.lineTo(.036, .05); ctx.lineTo(.03, .36); ctx.lineTo(0, .43); ctx.lineTo(-.03, .36); ctx.closePath(); ctx.fill();
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * .19, .88, .16, .1, s * .5, 0, 7); ctx.fill(); }
-      ctx.lineWidth = .04; ctx.beginPath(); ctx.moveTo(-.24, .98); ctx.quadraticCurveTo(0, 1.16, .24, .98); ctx.stroke();
-      ctx.fillStyle = DARK;
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * .1, 1.02, .045, .03, 0, 0, 7); ctx.fill(); }
-      ctx.beginPath(); ctx.moveTo(-.05, .9); ctx.lineTo(.05, .9); ctx.lineTo(0, 1); ctx.closePath(); ctx.fill();
-    });
-    ctx.fillStyle = boneCol;
-    for (const s of [1, -1]) bone(fr.F(s * .47, 0), fr.F(s * .05, .045), Sw * .045);
-    dot(P[11], Sw * .055); dot(P[12], Sw * .055);
-    if (labels) {
-      L.push(['Ribs', fr.F(-.3, .28)], ['Sternum', fr.F(0, .2)], ['Clavicle', fr.F(.27, .0)], ['Vertebrae', fr.F(0, .72)]);
-      if (vis(P[23]) && vis(P[24])) L.push(['Pelvis', fr.F(.22, .86)]);
+    }
+    // sternum: manubrium, body, xiphoid process
+    paint(() => { ctx.moveTo(-.055, .035); ctx.lineTo(.055, .035); ctx.lineTo(.035, .12); ctx.lineTo(-.035, .12); ctx.closePath(); }, boneRad(0, .07, .08), flw);
+    paint(() => { ctx.moveTo(-.033, .127); ctx.lineTo(.033, .127); ctx.lineTo(.038, .38); ctx.lineTo(-.038, .38); ctx.closePath(); }, boneRad(0, .25, .14), flw);
+    paint(() => { ctx.moveTo(-.016, .386); ctx.lineTo(.016, .386); ctx.lineTo(0, .44); ctx.closePath(); }, boneRad(0, .41, .04), flw);
+    // clavicles (S-shaped)
+    for (const s of [-1, 1]) {
+      const cl = () => { ctx.moveTo(s * .05, .035); ctx.bezierCurveTo(s * .2, -.04, s * .3, .05, s * .47, -.01); };
+      ctx.lineCap = 'round'; ctx.strokeStyle = OUTLINE(); ctx.lineWidth = .042 + flw * 1.6; ctx.beginPath(); cl(); ctx.stroke();
+      ctx.strokeStyle = PAL === 'x' ? 'rgba(150,180,195,.6)' : '#efe7d2'; ctx.lineWidth = .042; ctx.beginPath(); cl(); ctx.stroke();
+    }
+  });
+  if (fr && labels) {
+    L.push(['Clavicle', fr.F(.28, .0)], ['Sternum', fr.F(.0, .22)], ['Ribs', fr.F(-.34, .3)], ['Costal cartilage', fr.F(.17, .5)], ['Lumbar vertebrae', fr.F(0, .74)]);
+    if (vis(P[23]) && vis(P[24])) L.push(['Pelvis', fr.F(-.3, .84)], ['Sacrum', fr.F(0, .95)]);
+  }
+
+  // neck: cervical vertebrae
+  if (hd && fr) {
+    const base = hd.toS(0, .42), dn = unit(fr.O.x - base.x, fr.O.y - base.y), n = { x: -dn.y, y: dn.x }, len = dist(base, fr.O);
+    for (let i = 0; i < 7; i++) {
+      const c = add(base, dn, len * (i + .5) / 7), w = hd.hw * (.09 + i * .006), h = len / 7 * .36;
+      paint(() => { const p = [[-w * 1.9, -h * .2], [-w, -h], [w, -h], [w * 1.9, -h * .2], [w * 1.9, h * .3], [w, h], [-w, h], [-w * 1.9, h * .3]].map(([x, y]) => add(add(c, n, x), dn, y));
+        ctx.moveTo(p[0].x, p[0].y); p.forEach(q => ctx.lineTo(q.x, q.y)); ctx.closePath(); }, boneRad(c.x, c.y, w * 2));
     }
   }
 
+  // skull
   if (hd) {
-    if (fr) {
-      const base = hd.toS(0, .45), n = 6;
-      for (let i = 0; i <= n; i++) { const p = lerp(base, fr.O, i / n); ctx.beginPath(); ctx.ellipse(p.x, p.y, hd.hw * .1, hd.hw * .05, hd.th, 0, 7); ctx.fill(); }
-    }
-    const nose = hd.toL(P[0]), eL = hd.toL(P[2]), eR = hd.toL(P[5]), my = hd.mouthY, mx = nose.x;
+    const nose = hd.toL(P[0]), eL = hd.toL(P[2]), eR = hd.toL(P[5]), my = hd.mouthY, slw = LW / hd.hw;
     inHead(hd, () => {
-      ctx.fillStyle = boneCol;
-      ctx.beginPath(); ctx.ellipse(0, -.3, .56, .64, 0, 0, 7); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-.48, -.1); ctx.quadraticCurveTo(-.5, .12, -.42, .2); ctx.quadraticCurveTo(-.36, my + .1, -.18, my + .3);
-      ctx.quadraticCurveTo(0, my + .38, .18, my + .3); ctx.quadraticCurveTo(.36, my + .1, .42, .2); ctx.quadraticCurveTo(.5, .12, .48, -.1); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = DARK;
-      for (const e of [eL, eR]) { ctx.beginPath(); ctx.ellipse(e.x, e.y, .15, .13, 0, 0, 7); ctx.fill(); }
-      ctx.beginPath(); ctx.moveTo(nose.x, nose.y - .14); ctx.lineTo(nose.x + .07, nose.y + .03); ctx.lineTo(nose.x - .07, nose.y + .03); ctx.closePath(); ctx.fill();
-      ctx.fillRect(mx - .23, my - .012, .46, .024);
-      ctx.fillStyle = boneCol;
-      for (let i = 0; i < 8; i++) { const x = mx - .21 + i * .053; ctx.fillRect(x, my - .08, .04, .066); ctx.fillRect(x, my + .014, .04, .06); }
+      const outline = () => {
+        ctx.moveTo(0, -.8);
+        ctx.bezierCurveTo(.36, -.8, .53, -.55, .5, -.18); ctx.bezierCurveTo(.5, -.06, .54, .06, .5, .15);
+        ctx.bezierCurveTo(.46, .2, .42, .24, .42, .3); ctx.bezierCurveTo(.42, my + .1, .38, my + .2, .3, my + .26);
+        ctx.bezierCurveTo(.2, my + .34, .1, my + .38, 0, my + .39); ctx.bezierCurveTo(-.1, my + .38, -.2, my + .34, -.3, my + .26);
+        ctx.bezierCurveTo(-.38, my + .2, -.42, my + .1, -.42, .3); ctx.bezierCurveTo(-.42, .24, -.46, .2, -.5, .15);
+        ctx.bezierCurveTo(-.54, .06, -.5, -.06, -.5, -.18); ctx.bezierCurveTo(-.53, -.55, -.36, -.8, 0, -.8); ctx.closePath();
+      };
+      paint(outline, boneRad(-.08, -.35, .95), slw);
+      // mandible separation and ramus
+      ctx.strokeStyle = OUTLINE(); ctx.lineWidth = slw;
+      ctx.beginPath(); ctx.moveTo(-.42, .3); ctx.quadraticCurveTo(-.3, my + .02, -.2, my + .02); ctx.moveTo(.42, .3); ctx.quadraticCurveTo(.3, my + .02, .2, my + .02); ctx.stroke();
+      // coronal suture and temporal lines
+      ctx.lineWidth = slw * .8; ctx.beginPath(); ctx.moveTo(-.46, -.42);
+      for (let k = 1; k <= 24; k++) { const x = -.46 + k * .92 / 24, y = -.6 + .18 * Math.abs(x / .46) ** 2 + (k % 2 ? .012 : -.012); ctx.lineTo(x, y); }
+      ctx.stroke();
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * .3, -.12); ctx.quadraticCurveTo(s * .46, -.4, s * .3, -.62); ctx.stroke(); }
+      // orbits
+      for (const e of [eL, eR]) {
+        const s = Math.sign(e.x) || 1;
+        ctx.save(); ctx.translate(e.x, e.y + .01); ctx.rotate(s * .12);
+        const og = ctx.createRadialGradient(0, .02, .01, 0, 0, .16); og.addColorStop(0, HOLE()); og.addColorStop(.8, HOLE()); og.addColorStop(1, PAL === 'x' ? 'rgba(80,110,120,.6)' : '#5a4f3e');
+        ctx.fillStyle = og; ctx.beginPath(); ctx.roundRect(-.13, -.11, .26, .22, .09); ctx.fill();
+        ctx.strokeStyle = OUTLINE(); ctx.lineWidth = slw * 1.4; ctx.stroke();
+        ctx.restore();
+        ctx.strokeStyle = OUTLINE(); ctx.lineWidth = slw; ctx.beginPath(); ctx.moveTo(e.x - .14, e.y - .14); ctx.quadraticCurveTo(e.x, e.y - .2, e.x + .14, e.y - .14); ctx.stroke();
+        ctx.fillStyle = HOLE(); ctx.beginPath(); ctx.arc(e.x + s * .02, e.y + .17, .012, 0, 7); ctx.fill();
+      }
+      // zygomatic bones
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * .2, nose.y + .02); ctx.quadraticCurveTo(s * .36, nose.y - .02, s * .5, .05); ctx.stroke(); }
+      // nasal aperture
+      ctx.fillStyle = HOLE(); ctx.beginPath(); ctx.moveTo(nose.x, nose.y - .13);
+      ctx.bezierCurveTo(nose.x + .05, nose.y - .08, nose.x + .085, nose.y + .02, nose.x + .05, nose.y + .06); ctx.lineTo(nose.x, nose.y + .045); ctx.lineTo(nose.x - .05, nose.y + .06);
+      ctx.bezierCurveTo(nose.x - .085, nose.y + .02, nose.x - .05, nose.y - .08, nose.x, nose.y - .13); ctx.fill();
+      ctx.strokeStyle = OUTLINE(); ctx.beginPath(); ctx.moveTo(nose.x, nose.y - .1); ctx.lineTo(nose.x, nose.y + .04); ctx.stroke();
+      // teeth
+      for (const [y0, dir] of [[my - .005, -1], [my + .005, 1]]) for (let i = -4; i < 4; i++) {
+        const x = nose.x + i * .048 + .004, h = (.07 - Math.abs(i + .5) * .006) * dir;
+        paint(() => ctx.roundRect(x, Math.min(y0, y0 + h), .04, Math.abs(h), .012), PAL === 'x' ? 'rgba(235,248,255,.85)' : '#f7f2e4', slw * .7);
+      }
+      ctx.fillStyle = HOLE(); for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * .17, my + .2, .012, 0, 7); ctx.fill(); }
     });
-    if (labels) L.push(['Skull', hd.toS(0, -.65)], ['Mandible', hd.toS(.32, my + .2)]);
+    if (labels) L.push(['Cranium', hd.toS(-.25, -.55)], ['Orbit', hd.toS(eR.x, eR.y)], ['Mandible', hd.toS(.3, my + .2)]);
   }
 
-  ctx.fillStyle = boneCol;
-  const limb = (a, b, w) => { if (vis(P[a]) && vis(P[b])) bone(P[a], P[b], w); };
-  const limbPair = (a, b, w, g, th) => { if (vis(P[a]) && vis(P[b])) pairBone(P[a], P[b], w, g, th); };
-  limb(11, 13, Sw * .1); limb(12, 14, Sw * .1);
-  limbPair(13, 15, Sw * .065, Sw * .026, .75); limbPair(14, 16, Sw * .065, Sw * .026, .75);
-  for (const [w, pk, ix, th] of [[15, 17, 19, 21], [16, 18, 20, 22]]) hand(P, w, pk, ix, th, Sw);
-  if (vis(P[23]) && vis(P[24])) { dot(P[23], Sw * .065); dot(P[24], Sw * .065); }
-  limb(23, 25, Sw * .13); limb(24, 26, Sw * .13);
-  for (const k of [25, 26]) if (vis(P[k])) dot(P[k], Sw * .05);
-  limbPair(25, 27, Sw * .09, Sw * .03, .55); limbPair(26, 28, Sw * .09, Sw * .03, .55);
-  for (const [a, h, f] of [[27, 29, 31], [28, 30, 32]]) { limb(a, h, Sw * .05); limb(h, f, Sw * .04); limb(a, f, Sw * .035); }
+  // arms
+  const sideOut = (i, c) => fr ? unit(P[i].x - c.x, P[i].y - c.y) : { x: 1, y: 0 };
+  for (const [sh, el, wr, pk, ix, th] of [[11, 13, 15, 17, 19, 21], [12, 14, 16, 18, 20, 22]]) {
+    if (!vis(P[sh]) || !vis(P[el])) continue;
+    const w = Sw * .075, S0 = P[sh], E = P[el], d = unit(E.x - S0.x, E.y - S0.y);
+    longBone(add(S0, d, w * .3), E, w, [[0, .62], [.08, .6], [.2, .38], [.5, .32], [.8, .36], [.93, .62], [1, .55]]);
+    blob(add(S0, d, w * .25), w * .62, w * .58);
+    if (vis(P[wr])) {
+      const Wr = P[wr], fd = unit(Wr.x - E.x, Wr.y - E.y), n = { x: -fd.y, y: fd.x };
+      let ts = 1; if (vis(P[th], .3)) ts = Math.sign((P[th].x - Wr.x) * n.x + (P[th].y - Wr.y) * n.y) || 1;
+      const rn = { x: n.x * ts, y: n.y * ts }, fw = Sw * .045;
+      longBone(add(E, rn, -fw * .45), add(Wr, rn, -fw * .55), fw, [[0, .78], [.06, .7], [.2, .42], [.8, .3], [.95, .36], [1, .42]]);
+      longBone(add(E, rn, fw * .5), add(Wr, rn, fw * .55), fw, [[0, .36], [.1, .3], [.5, .34], [.85, .5], [1, .68]]);
+      hand(P, wr, pk, ix, th, Sw);
+      if (labels && sh === 11) L.push(['Radius', add(lerp(E, Wr, .6), rn, fw * .5)], ['Ulna', add(lerp(E, Wr, .45), rn, -fw * .45)], ['Carpals', lerp(Wr, lerp(P[pk], P[ix], .5), .2)], ['Phalanges', vis(P[ix]) ? add(lerp(P[pk], P[ix], .5), unit(P[ix].x - Wr.x, P[ix].y - Wr.y), Sw * .1) : null]);
+    }
+    if (labels && sh === 12) L.push(['Humerus', lerp(S0, E, .5)]);
+  }
 
-  if (labels) {
-    const mid = (a, b) => vis(P[a]) && vis(P[b]) ? lerp(P[a], P[b], .5) : null;
-    L.push(['Humerus', mid(12, 14)], ['Radius & ulna', mid(14, 16)], ['Carpals', vis(P[16]) ? P[16] : null],
-      ['Femur', mid(23, 25)], ['Patella', vis(P[25]) ? P[25] : null], ['Tibia & fibula', mid(25, 27)]);
+  // legs
+  for (const [hp, kn, an, he, ft] of [[23, 25, 27, 29, 31], [24, 26, 28, 30, 32]]) {
+    if (!vis(P[hp]) || !vis(P[kn])) continue;
+    const hm = fr ? fr.F(0, 1) : P[hp], out = sideOut(hp, hm), up = fr ? fr.up : { x: 0, y: -1 }, w = Sw * .095, Hh = P[hp], K = P[kn];
+    const head0 = add(add(Hh, out, -w * .55), up, w * .45), top = add(Hh, out, w * .3);
+    longBone(head0, top, w * .9, [[0, .3], [.5, .26], [1, .36]]);
+    blob(head0, w * .5, w * .5);
+    blob(add(add(Hh, out, w * .7), up, w * .15), w * .38, w * .45);
+    longBone(top, K, w, [[0, .48], [.1, .4], [.3, .32], [.7, .33], [.88, .5], [.97, .72], [1, .68]]);
+    blob(add(lerp(K, Hh, .06), out, 0), w * .34, w * .4);
+    if (vis(P[an])) {
+      const A = P[an], tw = Sw * .085;
+      longBone(add(lerp(K, A, .05), out, tw * .85), add(A, out, tw * .55), tw * .45, [[0, .55], [.1, .42], [.5, .34], [.9, .4], [1, .62]]);
+      longBone(add(K, out, -tw * .1), add(A, out, -tw * .25), tw, [[0, .86], [.06, .82], [.16, .48], [.6, .36], [.88, .42], [1, .52]]);
+      foot(P, an, he, ft, Sw, out);
+      if (labels && hp === 24) L.push(['Tibia', lerp(K, A, .5)], ['Fibula', add(lerp(K, A, .4), out, tw * .85)]);
+    }
+    if (labels && hp === 23) L.push(['Femur', lerp(Hh, K, .5)], ['Patella', lerp(K, Hh, .06)]);
   }
   return L;
 }
-function hand(P, w, pk, ix, th, Sw) {
-  if (!vis(P[w])) return;
-  const W0 = P[w];
-  dot(W0, Sw * .035);
-  if (vis(P[pk]) && vis(P[ix])) {
-    for (const k of [0, .33, .66, 1]) {
-      const base = lerp(P[pk], P[ix], k), tip = { x: base.x + (base.x - W0.x) * .75, y: base.y + (base.y - W0.y) * .75 };
-      bone(W0, base, Sw * .022); bone(base, lerp(base, tip, .5), Sw * .02); bone(lerp(base, tip, .5), tip, Sw * .017);
-    }
+function hand(P, wr, pk, ix, th, Sw) {
+  if (!vis(P[wr])) return;
+  const W0 = P[wr];
+  if (!vis(P[pk], .3) || !vis(P[ix], .3)) { blob(W0, Sw * .04, Sw * .035); return; }
+  const mid = lerp(P[pk], P[ix], .5), L0 = dist(W0, mid), d = unit(mid.x - W0.x, mid.y - W0.y), n = { x: -d.y, y: d.x }, cw = Sw * .018;
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+    const p = add(add(W0, d, L0 * (.08 + r * .13)), n, (i - 1.5) * cw * 1.6 * (1 + r * .15));
+    blob(p, cw * .85, cw * .7, Math.atan2(d.y, d.x));
   }
-  if (vis(P[th])) { const t = P[th], tip = { x: t.x + (t.x - W0.x) * .5, y: t.y + (t.y - W0.y) * .5 }; bone(W0, t, Sw * .024); bone(t, tip, Sw * .02); }
+  const base0 = add(W0, d, L0 * .33);
+  for (let k = 0; k < 4; k++) {
+    const head = lerp(P[pk], P[ix], k / 3), bb = add(base0, { x: head.x - mid.x, y: head.y - mid.y }, .35);
+    longBone(bb, head, Sw * .022, SMALL);
+    const fd = unit(head.x - bb.x, head.y - bb.y), lens = [.42, .27, .2].map(f => f * L0 * (k === 0 ? .8 : 1));
+    let p = head;
+    lens.forEach((len, j) => { const q = add(p, fd, len); longBone(p, q, Sw * (.019 - j * .003), SMALL); p = q; });
+  }
+  if (vis(P[th], .3)) {
+    const T = P[th], tb = add(W0, d, L0 * .2);
+    const a = lerp(tb, T, .42), b = lerp(tb, T, .74);
+    longBone(tb, a, Sw * .024, SMALL); longBone(a, b, Sw * .02, SMALL); longBone(b, T, Sw * .017, SMALL);
+  }
+}
+function foot(P, an, he, ft, Sw, out) {
+  if (!vis(P[an]) || !vis(P[ft], .3)) return;
+  const A = P[an], T = P[ft], Hl = vis(P[he], .3) ? P[he] : A, d = unit(T.x - A.x, T.y - A.y), n = { x: -d.y, y: d.x }, len = dist(A, T), sp = Sw * .035;
+  blob(lerp(A, Hl, .5), Sw * .05, Sw * .04);
+  blob(add(A, d, len * .12), Sw * .045, Sw * .035);
+  for (let i = 0; i < 3; i++) blob(add(add(A, d, len * .3), n, (i - 1) * sp), sp * .45, sp * .4);
+  for (let k = 0; k < 5; k++) {
+    const off = (k - 2) * sp * .75, base = add(add(A, d, len * .38), n, off * .9), head = add(add(A, d, len * .8), n, off * 1.15);
+    longBone(base, head, Sw * (k === 2 || k === 0 ? .024 : .019), SMALL);
+    const tip = add(head, unit(head.x - base.x, head.y - base.y), len * .26);
+    longBone(head, lerp(head, tip, .55), Sw * .017, SMALL); longBone(lerp(head, tip, .55), tip, Sw * .014, SMALL);
+  }
 }
 
 /* ---------- muscles ---------- */
@@ -504,7 +645,7 @@ function muscles(P, t, labels) {
       const b = { x: P[kn].x - out.x * Sw * .08, y: P[kn].y - out.y * Sw * .08 };
       spindle(a, b, { w: Sw * .055, peak: .5, t0: .04, t1: .1, tw: Sw * .02 });
     }
-    ctx.fillStyle = TEND; dot(P[kn], Sw * .045);
+    ctx.fillStyle = TEND; ctx.beginPath(); ctx.arc(P[kn].x, P[kn].y, Sw * .045, 0, 7); ctx.fill();
     if (vis(P[an])) {
       spindle(P[kn], P[an], { w: Sw * .16, peak: .28, t0: .04, t1: .38, tw: Sw * .035, off: Sw * .06, out });
       spindle(P[kn], P[an], { w: Sw * .17, peak: .25, t0: .04, t1: .4, tw: Sw * .035, off: -Sw * .065, out });
@@ -607,14 +748,22 @@ function organs(P, t, labels, collect) {
 }
 
 /* ---------- labels ---------- */
-function drawLabels(L) {
-  const fs = Math.max(13, Math.round(W / 70));
-  ctx.save(); ctx.shadowBlur = 0; ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`; ctx.textBaseline = 'middle';
+function drawLabels(L, cx) {
+  const fs = Math.max(12, Math.round(W / 75));
+  ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`; ctx.textBaseline = 'middle';
+  const lead = fs * 3, used = [];
   for (const [txt, p] of L) {
     if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
-    const w = ctx.measureText(txt).width + fs * 1.1, h = fs * 1.7, x = Math.min(Math.max(p.x - w / 2, 4), W - w - 4), y = p.y - h / 2;
-    ctx.fillStyle = 'rgba(8,16,18,.8)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
-    ctx.fillStyle = BONE; ctx.fillText(txt, x + fs * .55, p.y + 1);
+    const left = p.x < cx, w = ctx.measureText(txt).width + fs * 1.1, h = fs * 1.6;
+    let x = left ? p.x - lead - w : p.x + lead; x = Math.min(Math.max(x, 4), W - w - 4);
+    let y = p.y - h / 2;
+    for (let k = 0; k < 4; k++) for (const u of used) if (Math.abs(u.x - x) < Math.max(u.w, w) && Math.abs(u.y - y) < h + 2) y = u.y + h + 3;
+    used.push({ x, y, w });
+    const lx = left ? x + w : x;
+    ctx.strokeStyle = 'rgba(238,246,242,.85)'; ctx.lineWidth = Math.max(1, fs / 11); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(lx, y + h / 2); ctx.stroke();
+    ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2.5, fs / 5), 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(8,16,18,.85)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+    ctx.fillStyle = BONE; ctx.fillText(txt, x + fs * .55, y + h / 2 + 1);
   }
   ctx.restore();
 }
@@ -623,16 +772,12 @@ function drawLabels(L) {
 function figure(P, t, labels, view, collect) {
   ctx.save();
   let L;
-  if (view === 'muscle') {
-    boneCol = BONE_W; skeleton(P, t, false); L = muscles(P, t, labels);
-  } else if (view === 'organs') {
-    boneCol = BONE; ctx.globalAlpha = .3; skeleton(P, t, false); ctx.globalAlpha = 1; L = organs(P, t, labels, collect);
-  } else {
-    boneCol = BONE; ctx.shadowColor = S.night ? 'rgba(255,111,89,.8)' : GLOW; ctx.shadowBlur = Math.max(6, W / 110);
-    L = skeleton(P, t, labels);
-  }
+  if (view === 'muscle') { PAL = 'a'; skeleton(P, t, false); L = muscles(P, t, labels); }
+  else if (view === 'organs') { PAL = 'x'; ctx.globalAlpha = .35; skeleton(P, t, false); ctx.globalAlpha = 1; L = organs(P, t, labels, collect); }
+  else if (view === 'xray') { PAL = 'x'; ctx.shadowColor = S.night ? 'rgba(255,111,89,.7)' : 'rgba(127,227,212,.55)'; ctx.shadowBlur = Math.max(4, W / 180); L = skeleton(P, t, labels); }
+  else { PAL = 'a'; L = skeleton(P, t, labels); }
   ctx.restore();
-  if (labels && L.length) drawLabels(L);
+  if (labels && L.length) { const fr = torso(P); drawLabels(L, fr ? fr.O.x : W / 2); }
 }
 
 /* ---------- background ---------- */
@@ -744,7 +889,7 @@ function loop() {
 }
 
 /* ---------- start-page demo figure ---------- */
-const DEMO_VIEWS = [['muscle', 'Muscles'], ['skel', 'Skeleton'], ['organs', 'Organs']];
+const DEMO_VIEWS = [['skel', 'Skeleton'], ['muscle', 'Muscles'], ['xray', 'X-ray'], ['organs', 'Organs']];
 function demoPose(t) {
   const P = Array.from({ length: 33 }, () => ({ x: 0, y: 0, v: 1 }));
   const set = (i, x, y) => { P[i].x = x; P[i].y = y; };
@@ -1153,6 +1298,10 @@ function setView(v) {
 function toggle(key, id) { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); if (key === 'night') $('banner').classList.toggle('hide', !S.night); }
 function full() { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); }
 $('go').addEventListener('click', start);
+const narrow = () => matchMedia('(max-width:760px),(max-height:520px)').matches;
+function setMenu(open) { $('bar').classList.toggle('shut', !open); $('menuBtn').setAttribute('aria-expanded', open); $('menuBtn').textContent = open ? 'Close' : 'Controls'; }
+$('menuBtn').addEventListener('click', () => setMenu($('bar').classList.contains('shut')));
+$('bar').addEventListener('click', e => { if (e.target.closest('button') && narrow()) setMenu(false); });
 $('explore2').addEventListener('click', () => openOrgan('heart'));
 $('explore').addEventListener('click', () => openOrgan('heart'));
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
