@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Great Fire of London, 1666</title>
+<meta name="claude:search" content="A 3D history simulation of the Great Fire of London in September 1666. Live through five days as a Londoner near Pudding Lane, read real primary sources from Samuel Pepys, John Evelyn and the London Gazette, make decisions, and watch the fire spread across a reconstructed City by day and night, ending with a debrief and references.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f1e9da;--mute:#bfb3a0;--panel:rgba(22,16,12,.88);--line:rgba(241,233,218,.14);--fire:#ff8a3d;--paper:#efe3c8;--sepia:#3b2a1a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#120d0a;color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:'IM Fell English',Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+button{font:600 14px Inter,system-ui,sans-serif;color:var(--ink);min-height:42px;padding:6px 14px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer;text-align:left}
+button:hover{border-color:var(--fire)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+button.go{background:var(--fire);border-color:var(--fire);color:#2a1205;text-align:center}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+<style>
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font:italic 15px 'IM Fell English',Georgia,serif;color:#fff3dc;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.8)}
+.lab.origin{color:#ffb070;font-size:16px}
+#top{position:fixed;left:12px;right:12px;top:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;pointer-events:none;flex-wrap:wrap}
+#top>*{pointer-events:auto}
+.brand{background:var(--panel);border-radius:12px;padding:8px 14px}
+.brand h1{font-size:24px}
+.brand a{color:var(--fire);font-size:13px}
+#clock{background:var(--panel);border-radius:12px;padding:8px 16px;text-align:center;min-width:240px}
+#clock b{display:block;font:400 22px 'IM Fell English',Georgia,serif}
+#clock span{font-size:13px;color:var(--mute)}
+#panel{position:fixed;left:12px;top:92px;bottom:12px;width:420px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;overflow:auto;backdrop-filter:blur(6px)}
+#panel h2{font-size:30px;margin-bottom:4px}
+.when{color:var(--fire);font-weight:600;font-size:13px;letter-spacing:.02em;margin-bottom:10px}
+#panel p{margin:0 0 10px;color:#e6dccb}
+.src{background:var(--paper);color:var(--sepia);border-radius:6px;padding:12px 14px;margin:10px 0;box-shadow:0 2px 0 rgba(0,0,0,.3);font:17px/1.45 'IM Fell English',Georgia,serif}
+.src q{quotes:"“" "”"}
+.src cite{display:block;font:600 12px Inter,sans-serif;color:#6b5236;font-style:normal;margin-top:6px}
+.art{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.05);border-radius:10px;padding:10px;margin:10px 0}
+.art svg{flex:none;width:84px;height:84px}
+.art small{display:block;color:var(--mute)}
+.choices{display:grid;gap:8px;margin-top:14px}
+.choices button{width:100%}
+.choices h3{font:600 15px Inter,sans-serif;margin:6px 0 2px}
+.out{border-left:3px solid var(--fire);padding:4px 0 4px 12px;margin:12px 0}
+.out b{color:#ffcf9e}
+.tl{display:flex;gap:8px;align-items:center;margin-top:12px}
+.tl input{flex:1;accent-color:var(--fire)}
+.deb li{margin:6px 0}
+.refs{font-size:13px;color:var(--mute)}
+.refs a{color:#ffbf8a}
+#hint{position:fixed;right:12px;bottom:12px;background:var(--panel);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--mute)}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#120d0a;z-index:20;color:var(--mute);font:italic 20px 'IM Fell English',Georgia,serif}
+#sheet{display:none}
+@media(max-width:760px){
+  .brand{display:none}#clock{min-width:0;flex:1}#clock b{font-size:18px}
+  #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:52vh;border-radius:16px 16px 0 0}
+  body.closed #panel{display:none}
+  #sheet{display:block;position:fixed;right:10px;bottom:10px;z-index:4;background:var(--panel);text-align:center}
+  body:not(.closed) #sheet{bottom:calc(52vh + 8px)}
+  #hint{display:none}
+}
+</style>
+<canvas id="view" aria-label="3D model of the City of London in 1666"></canvas>
+<div id="labels"></div>
+<div id="loading">Raising the City of London…</div>
+<div id="top">
+  <div class="brand"><h1>The Great Fire of London, 1666</h1><a href="index.html">All AI demos</a></div>
+  <div id="clock"><b id="cDay">Sunday 2 September</b><span id="cTime">1 o’clock in the morning</span></div>
+</div>
+<button id="sheet">Story</button>
+<div id="panel" aria-live="polite"></div>
+<div id="hint">Drag to look around · scroll to zoom</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+if (!window.THREE) { $('loading').textContent = 'This needs an internet connection to load the 3D engine.'; throw new Error('no three'); }
+const T = THREE;
+
+/* ================= noise ================= */
+function hash(x, y) { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967295; }
+function vn(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const C = hex => new T.Color(hex).convertSRGBToLinear();
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+/* ================= the City in 1666 =================
+   x runs west (−) to east (+); z runs north (−) to the Thames (+).
+   1 unit ≈ 12 m. Pudding Lane is near the north end of London Bridge. */
+const ORIGIN = { x: 30, z: 17 };
+const RIVER_Z = 30;
+function groundH(x, z) {
+  let h = 1.2 + Math.max(0, RIVER_Z - z) * .05;                       // rising ground away from the river
+  h += 2.2 * Math.exp(-((x + 40) ** 2 + (z + 4) ** 2) / 500);        // Ludgate Hill, under St Paul's
+  h -= 2.4 * Math.exp(-((x + 60) ** 2) / 30) * sm(-60, 20, z);        // the Fleet valley
+  h += (vn(x * .06, z * .06) - .5) * .8;
+  if (z > RIVER_Z) h = lerp(h, -1.5, sm(RIVER_Z, RIVER_Z + 3, z));    // riverbank
+  return h;
+}
+// where the fire burned: stopped at the Temple, Holborn Bridge, Pie Corner, Aldersgate, Cripplegate (London Gazette) and at Tower Street in the east
+function inBurnt(x, z) {
+  if (z > RIVER_Z - .5) return false;
+  const east = z > 2 ? 46 : 46 + z * .9;                // Leadenhall and Bishopsgate survived in the north-east
+  const west = z > 4 ? -74 : z > -14 ? -60 : -52;       // Temple, Holborn Bridge, Pie Corner
+  const north = x < -40 ? -35 : x < -20 ? -31 : -26;    // just beyond the wall at Aldersgate and Cripplegate
+  return x < east && x > west && z > north;
+}
+// hours after 1 am on Sunday 2 September when each spot caught fire
+function igniteAt(x, z) {
+  if (!inBurnt(x, z)) return Infinity;
+  const dxw = ORIGIN.x - x, dz = z - ORIGIN.z;
+  const vx = dxw > 0 ? 1.12 : .42, vz = dz < 0 ? .52 : 2.2;
+  let t = Math.hypot(dxw / vx, dz / vz) * (1 + (vn(x * .09, z * .09) - .5) * .4);
+  return Math.min(t, 84 + vn(x * .2, z * .2) * 8);
+}
+
+/* ================= renderer ================= */
+const canvas = $('view');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(40, 1, .5, 1500);
+const controls = new T.OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .46; controls.minDistance = 12; controls.maxDistance = 260;
+const skyMat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { top: { value: new T.Color() }, hor: { value: new T.Color() }, glow: { value: new T.Color() }, gx: { value: 0 } },
+  vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform vec3 top,hor,glow;uniform float gx;varying vec3 vP;void main(){float h=clamp(vP.y,0.,1.);vec3 c=mix(hor,top,pow(h,.5));float g=exp(-pow((vP.x-gx)*1.6,2.))*exp(-h*5.);c+=glow*g;gl_FragColor=vec4(c,1.);}' });
+scene.add(new T.Mesh(new T.SphereGeometry(900, 32, 16), skyMat));
+scene.fog = new T.FogExp2(0x000000, .004);
+const hemi = new T.HemisphereLight(0xc8d4e0, 0x4a3a2a, .5); scene.add(hemi);
+const sun = new T.DirectionalLight(0xfff0d8, 1.6); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 110, bottom: -110, near: 10, far: 600 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005;
+scene.add(sun, sun.target);
+const fireGlow = new T.HemisphereLight(0xff7a30, 0x000000, 0); scene.add(fireGlow);
+
+/* ================= ground and river ================= */
+const GW = 260, GD = 200, gGeo = new T.PlaneGeometry(GW, GD, 260, 200); gGeo.rotateX(-Math.PI / 2); gGeo.translate(-10, 0, 10);
+const gp = gGeo.attributes.position, gcol = new Float32Array(gp.count * 3), gBase = new Float32Array(gp.count * 3);
+const STREETS_X = [-58, -36, -18, 2, 20, 24, 38], STREETS_Z = [-24, -12, -5, 6, 16, 25];
+const isStreet = (x, z) => STREETS_Z.some(s => Math.abs(z - s - Math.sin(x * .05 + s) * 1.2) < .9) || STREETS_X.some(s => Math.abs(x - s - Math.sin(z * .07 + s) * 1) < .8);
+for (let i = 0; i < gp.count; i++) {
+  const x = gp.getX(i), z = gp.getZ(i), h = groundH(x, z); gp.setY(i, h);
+  const c = new T.Color(); const city = x > -62 && x < 60 && z > -28 && z < RIVER_Z, sub = !city && z < RIVER_Z && x > -95;
+  if (z > RIVER_Z + 1) c.copy(C('#4a4237'));
+  else if (city || (x < -58 && x > -100 && z > -4 && z < 16)) c.copy(C('#6a5c4a')).lerp(C('#57493a'), vn(x * .3, z * .3));
+  else c.copy(C('#5a6b3a')).lerp(C('#73804a'), vn(x * .12, z * .12));
+  if (sub && z < -30 && x > -10 && x < 30) c.lerp(C('#6d7a42'), .6);
+  if (isStreet(x, z) && city) c.lerp(C('#8a7a64'), .5);
+  c.toArray(gBase, i * 3);
+}
+gcol.set(gBase); gGeo.setAttribute('color', new T.BufferAttribute(gcol, 3)); gGeo.computeVertexNormals();
+const ground = new T.Mesh(gGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); ground.receiveShadow = true; scene.add(ground);
+const river = new T.Mesh(new T.PlaneGeometry(900, 300, 1, 1).rotateX(-Math.PI / 2).translate(0, -.2, RIVER_Z + 150), new T.MeshPhysicalMaterial({ color: C('#2a3a3a'), roughness: .15, clearcoat: .6, transparent: true, opacity: .92 }));
+river.receiveShadow = true; scene.add(river);
+
+/* ================= timber-framed houses ================= */
+function frameTex(shop) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#e6dcc6'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(120,100,70,${Math.random() * .06})`; g.fillRect(Math.random() * 128, Math.random() * 128, 4, 4); }
+  g.fillStyle = '#3a2a1c';
+  for (const x of [0, 30, 64, 98, 124]) g.fillRect(x, 0, 5, 128);
+  for (const y of [0, 62, 123]) g.fillRect(0, y, 128, 6);
+  g.lineWidth = 4; g.strokeStyle = '#3a2a1c'; g.beginPath(); g.moveTo(4, 62); g.lineTo(30, 6); g.moveTo(124, 62); g.lineTo(98, 6); g.stroke();
+  g.fillStyle = '#1e1a18';
+  for (const x of [38, 72]) for (const y of [14, 76]) { if (shop && y > 60) continue; g.fillRect(x, y, 20, 30); }
+  if (shop) { g.fillStyle = '#2a1c12'; g.fillRect(36, 70, 56, 52); g.fillStyle = '#5a3a20'; g.fillRect(40, 74, 48, 44); }
+  g.strokeStyle = 'rgba(200,200,180,.25)'; g.lineWidth = 1;
+  for (const x of [38, 72]) for (const y of [14, 76]) { if (shop && y > 60) continue; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(x + k * 5, y); g.lineTo(x + 20, y + 20 - k * 5); g.stroke(); } }
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
+}
+const roofGeo = (() => { // gable roof, ridge along x, unit size
+  const g = new T.BufferGeometry(), v = [-.5, 0, -.5, .5, 0, -.5, .5, .6, 0, -.5, 0, -.5, .5, .6, 0, -.5, .6, 0, -.5, 0, .5, -.5, .6, 0, .5, .6, 0, -.5, 0, .5, .5, .6, 0, .5, 0, .5, -.5, 0, -.5, -.5, .6, 0, -.5, 0, .5, .5, 0, -.5, .5, 0, .5, .5, .6, 0];
+  g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g;
+})();
+const H = [];
+{
+  seed = 11;
+  const take = (x, z, kind) => {
+    const g = groundH(x, z); if (g < -.3) return;
+    if (H.some(o => Math.abs(o.x - x) < 2.3 && Math.abs(o.z - z) < 2.1)) return;
+    const st = kind === 'bridge' ? 3 : 2 + Math.floor(rnd() * 3);
+    H.push({ x, z, g, w: 2.1 + rnd() * .5, d: 2 + rnd() * .5, lh: 1.25, uh: st * 1.05 - 1.1, rot: (rnd() - .5) * .08 + (kind === 'bridge' ? Math.PI / 2 : 0), t: igniteAt(x, z), kind,
+      wall: ['#ece2cc', '#e4d6b8', '#d9c9a8', '#efe6d3', '#d6c4a0'][Math.floor(rnd() * 5)], roof: ['#6b3a28', '#5a4636', '#4a3a30', '#7a4a32', '#3e3a38'][Math.floor(rnd() * 5)] });
+  };
+  for (let x = -88; x < 58; x += 2.6) for (let z = -40; z < RIVER_Z - 1; z += 2.5) {
+    const jx = x + (rnd() - .5) * .5, jz = z + (rnd() - .5) * .4;
+    if (isStreet(jx, jz)) continue;
+    if (jx > -50 && jx < -30 && jz > -13 && jz < 5) continue;                    // St Paul's churchyard
+    const inCity = jx > -60 && jx < 56 && jz > -27;
+    if (!inCity && !(jx < -58 && jz > -2 && jz < 16) && rnd() > .3) continue;     // suburbs, Fleet Street
+    if (jz < -27 && jz > -30) continue;                                           // the City wall
+    if (jx > 50 && jz > 6) continue;                                              // Tower Hill
+    take(jx, jz, inCity ? 'city' : 'sub');
+  }
+  for (let z = RIVER_Z + 1.5; z < RIVER_Z + 22; z += 2.4) if (z < RIVER_Z + 8 || z > RIVER_Z + 12) take(22.7, z, 'bridge');  // houses on London Bridge, with the gap
+  for (let x = -40; x < 60; x += 2.7) for (let z = RIVER_Z + 26; z < RIVER_Z + 36; z += 2.6) if (rnd() < .65) take(x + (rnd() - .5) * .5, z, 'sub');  // Southwark
+  H.forEach(h => { h.g = groundH(h.x, h.z); if (h.kind === 'bridge') { h.g = 1.6; h.t = h.z < RIVER_Z + 8 ? 4 + rnd() * 3 : Infinity; } });
+}
+const lowerMat = new T.MeshStandardMaterial({ map: frameTex(true), roughness: .9 }), upperMat = new T.MeshStandardMaterial({ map: frameTex(false), roughness: .9 });
+const box = new T.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+const lower = new T.InstancedMesh(box, lowerMat, H.length), upper = new T.InstancedMesh(box, upperMat, H.length), roofs = new T.InstancedMesh(roofGeo, new T.MeshStandardMaterial({ roughness: .85 }), H.length);
+for (const m of [lower, upper, roofs]) { m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+const CHAR = C('#1a1512'), EMBER = C('#3a1a0c'), _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(), _c = new T.Color();
+function drawHouse(i, now) {
+  const h = H[i], burning = now >= h.t && now < h.t + 10, burnt = now >= h.t + 10, k = burning ? (now - h.t) / 10 : burnt ? 1 : 0;
+  _q.setFromAxisAngle(new T.Vector3(0, 1, 0), h.rot);
+  _p.set(h.x, h.g - .1, h.z); _s.set(h.w, h.lh * (burnt ? .8 : 1), h.d); lower.setMatrixAt(i, _m.compose(_p, _q, _s));
+  lower.setColorAt(i, _c.copy(C(h.wall)).lerp(burning ? EMBER : CHAR, k * .95));
+  const up = burnt ? 0 : 1 - Math.max(0, k - .55) * 1.6;
+  _p.y = h.g - .1 + h.lh; _s.set(h.w + .25, Math.max(.001, h.uh * up), h.d + .25); upper.setMatrixAt(i, _m.compose(_p, _q, _s));
+  upper.setColorAt(i, _c.copy(C(h.wall)).lerp(burning ? EMBER : CHAR, Math.min(1, k * 1.3)));
+  _p.y = h.g - .1 + h.lh + h.uh * up; const rs = burnt || k > .45 ? 0 : 1; _s.set((h.w + .35) * rs, 1.6 * rs, (h.d + .35) * rs); roofs.setMatrixAt(i, _m.compose(_p, _q, _s));
+  roofs.setColorAt(i, _c.copy(C(h.roof)).lerp(CHAR, k));
+}
+
+/* ================= landmarks ================= */
+const stone = new T.MeshStandardMaterial({ color: C('#b9b1a2'), roughness: .9 }), lead = new T.MeshStandardMaterial({ color: C('#6d7378'), roughness: .5, metalness: .3 });
+const landmarks = new T.Group(); scene.add(landmarks);
+function boxAt(w, h, d, x, y, z, mat, rot = 0) { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat.clone()); m.position.set(x, y + h / 2, z); m.rotation.y = rot; m.castShadow = m.receiveShadow = true; landmarks.add(m); return m; }
+// Old St Paul's: a long Gothic nave and choir, transepts and a central tower (its spire had been lost in 1561)
+const PAUL = { x: -40, z: -4, t: 62 }, pg = groundH(PAUL.x, PAUL.z);
+const paulParts = [boxAt(36, 7, 7, PAUL.x, pg, PAUL.z, stone), boxAt(7, 7, 18, PAUL.x + 4, pg, PAUL.z, stone), boxAt(6.5, 16, 6.5, PAUL.x + 4, pg, PAUL.z, stone)];
+const paulRoof = new T.Mesh(roofGeo, lead.clone()); paulRoof.scale.set(36.4, 5, 7.6); paulRoof.position.set(PAUL.x, pg + 7, PAUL.z); paulRoof.castShadow = true; landmarks.add(paulRoof);
+const paulRoof2 = new T.Mesh(roofGeo, lead.clone()); paulRoof2.scale.set(7.6, 5, 18.4); paulRoof2.rotation.y = Math.PI / 2; paulRoof2.position.set(PAUL.x + 4, pg + 7, PAUL.z); landmarks.add(paulRoof2);
+for (let i = 0; i < 8; i++) for (const s of [-1, 1]) boxAt(.8, 8, .8, PAUL.x - 16 + i * 4.4, pg, PAUL.z + s * 3.8, stone);
+// parish churches: stone towers among the houses (87 of the City's 109 burned)
+const CHURCHES = [];
+seed = 23;
+for (let k = 0; k < 34; k++) {
+  const x = -56 + rnd() * 108, z = -25 + rnd() * 50; if (z > RIVER_Z - 2 || (Math.abs(x - PAUL.x) < 20 && Math.abs(z - PAUL.z) < 10)) continue;
+  const g = groundH(x, z), tw = boxAt(2.2, 6 + rnd() * 4, 2.2, x, g, z, stone), nave = boxAt(6, 4, 3.2, x + 4, g, z, stone);
+  CHURCHES.push({ x, z, parts: [tw, nave], t: igniteAt(x, z) + 2 });
+}
+// the Tower of London (not burned) and the City wall
+const tg = groundH(64, 18); boxAt(10, 9, 9, 64, tg, 18, stone); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) boxAt(1.6, 11, 1.6, 64 + a * 5, tg, 18 + b * 4.5, stone);
+for (let x = -52; x < 52; x += 4) boxAt(4.1, 2.4, 1, x, groundH(x, -28.5), -28.5, stone);
+// London Bridge: 19 stone arches carrying houses
+for (let z = RIVER_Z + 1; z < RIVER_Z + 24; z += 1.2) boxAt(4, .8, 1.25, 22.7, .9, z, stone);
+for (let z = RIVER_Z + 1.5; z < RIVER_Z + 24; z += 2.4) boxAt(1.2, 1.2, 1, 22.7, -.6, z, stone);
+// boats on the Thames
+seed = 5; const boats = [];
+for (let i = 0; i < 26; i++) { const b = boxAt(1.2, .5, 3, -70 + rnd() * 130, -.35, RIVER_Z + 4 + rnd() * 18, new T.MeshStandardMaterial({ color: C('#4a3424'), roughness: .9 }), rnd() * .6 - .3); boats.push({ m: b, ph: rnd() * 6, x0: b.position.x }); }
+
+/* ================= flames and smoke ================= */
+const flameMat = new T.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+const flames = new T.InstancedMesh(new T.ConeGeometry(.8, 2.6, 7).translate(0, 1.3, 0), flameMat, 900); flames.count = 0; scene.add(flames);
+const flamesCore = new T.InstancedMesh(new T.ConeGeometry(.45, 1.6, 7).translate(0, .8, 0), new T.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false, fog: false }), 900); flamesCore.count = 0; scene.add(flamesCore);
+const fireLights = [0, 1, 2, 3].map(() => { const l = new T.PointLight(0xff7a2a, 0, 60, 1.6); scene.add(l); return l; });
+function puffTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) { const x = 64 + (Math.random() - .5) * 50, y = 64 + (Math.random() - .5) * 50, r = 18 + Math.random() * 26, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
+}
+const SN = 3200, sp = new Float32Array(SN * 3), sv = new Float32Array(SN * 3), sc = new Float32Array(SN * 3), sage = new Float32Array(SN).fill(1e9), slife = new Float32Array(SN);
+const sGeo = new T.BufferGeometry(); sGeo.setAttribute('position', new T.BufferAttribute(sp, 3)); sGeo.setAttribute('color', new T.BufferAttribute(sc, 3));
+const smoke = new T.Points(sGeo, new T.PointsMaterial({ size: 14, map: puffTexture(), vertexColors: true, transparent: true, depthWrite: false })); smoke.frustumCulled = false; scene.add(smoke);
+let sNext = 0; for (let i = 0; i < SN; i++) sp[i * 3 + 1] = -999;
+function emitSmoke(x, y, z, glow) { const i = sNext; sNext = (sNext + 1) % SN; sp.set([x, y, z], i * 3); sv.set([-2 - Math.random() * 3, 4 + Math.random() * 3, (Math.random() - .5) * 1.5], i * 3); sage[i] = 0; slife[i] = 9 + Math.random() * 8; const s = .25 + Math.random() * .2; sc.set([s + glow * .5, s + glow * .2, s], i * 3); }
+function stepSmoke(dt) {
+  for (let i = 0; i < SN; i++) { if (sage[i] > slife[i]) { sp[i * 3 + 1] = -999; continue; } sage[i] += dt; sp[i * 3] += sv[i * 3] * dt; sp[i * 3 + 1] += sv[i * 3 + 1] * dt; sp[i * 3 + 2] += sv[i * 3 + 2] * dt; sv[i * 3] -= 1.2 * dt; sv[i * 3 + 1] *= .995; }
+  sGeo.attributes.position.needsUpdate = true; sGeo.attributes.color.needsUpdate = true;
+}
+
+/* ================= labels ================= */
+const LABELS = [['Pudding Lane: the fire starts here', ORIGIN.x, ORIGIN.z, 'origin'], ['St Paul’s Cathedral', PAUL.x, PAUL.z - 2, ''], ['London Bridge', 22.7, RIVER_Z + 14, ''], ['Tower of London', 64, 18, ''], ['River Thames', -20, RIVER_Z + 12, ''],
+  ['Cheapside', -14, -5, ''], ['Fleet Street', -78, 6, ''], ['Moorfields', 5, -40, ''], ['Southwark', 10, RIVER_Z + 32, '']].map(([t, x, z, cls]) => ({ t, p: new T.Vector3(x, groundH(x, z) + (t.startsWith('St Paul') ? 26 : t.startsWith('Pudding') ? 9 : 6), z), cls }));
+$('labels').innerHTML = LABELS.map(l => `<div class="lab ${l.cls}">${l.t}</div>`).join('');
+const labEls = [...$('labels').children];
+function placeLabels() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, v = new T.Vector3();
+  LABELS.forEach((l, i) => { v.copy(l.p).project(camera); const e = labEls[i]; if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.display = 'none'; return; } e.style.display = ''; e.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * w) | 0}px,${((1 - v.y) / 2 * h) | 0}px)`; });
+}
+
+/* ================= time of day and the fire ================= */
+const DAYS = ['Sunday 2 September', 'Monday 3 September', 'Tuesday 4 September', 'Wednesday 5 September', 'Thursday 6 September', 'Friday 7 September'];
+const NIGHT_T = C('#0b0e1c'), NIGHT_H = C('#1d1a22'), DAY_T = C('#6f8fb0'), DAY_H = C('#c9c3b2'), SMOKE_H = C('#8a6a4a'), SMOKE_T = C('#4a3a30');
+function hourText(t) {
+  const hr = (1 + t) % 24, h = Math.floor(hr), m = Math.floor((hr - h) * 60), day = DAYS[Math.min(5, Math.floor((1 + t) / 24))];
+  const h12 = h % 12 || 12, part = h < 5 ? 'at night' : h < 12 ? 'in the morning' : h < 18 ? 'in the afternoon' : 'in the evening';
+  return [day, `${h12}${m >= 30 ? '.30' : ''} o’clock ${part}`];
+}
+let drawnT = -1;
+function setTime(t) {
+  const hr = (1 + t) % 24, el = Math.sin((hr - 6) / 12 * Math.PI), day = sm(-.15, .25, el);
+  let burning = 0; const fl = [];
+  if (Math.abs(t - drawnT) > .05) {
+    for (let i = 0; i < H.length; i++) { drawHouse(i, t); if (t >= H[i].t && t < H[i].t + 10) { burning++; if (fl.length < 300) fl.push(H[i]); } }
+    for (const m of [lower, upper, roofs]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    const pb = sm(PAUL.t, PAUL.t + 6, t);
+    paulParts.concat([paulRoof2]).forEach(m => m.material.color.copy(C('#b9b1a2')).lerp(CHAR, pb * .85));
+    paulRoof.visible = paulRoof2.visible = t < PAUL.t + 3;
+    CHURCHES.forEach(c => c.parts.forEach(m => m.material.color.copy(C('#b9b1a2')).lerp(CHAR, sm(c.t, c.t + 8, t) * .85)));
+    for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i), ti = igniteAt(x, z), k = sm(ti + 4, ti + 14, t) * .75; for (let j = 0; j < 3; j++) gcol[i * 3 + j] = lerp(gBase[i * 3 + j], [CHAR.r, CHAR.g, CHAR.b][j], k); }
+    gGeo.attributes.color.needsUpdate = true;
+    S.burning = burning; S.fl = fl; drawnT = t;
+  }
+  burning = S.burning;
+  const smokeK = Math.min(1, burning / 120) * sm(0, 6, t) * (1 - sm(88, 100, t));
+  skyMat.uniforms.top.value.copy(NIGHT_T).lerp(DAY_T, day).lerp(SMOKE_T, smokeK * .55);
+  skyMat.uniforms.hor.value.copy(NIGHT_H).lerp(DAY_H, day).lerp(SMOKE_H, smokeK * .6);
+  skyMat.uniforms.glow.value.setRGB(1, .35, .08).multiplyScalar(smokeK * (1.4 - day));
+  scene.fog.color.copy(skyMat.uniforms.hor.value); scene.fog.density = .0035 + smokeK * .004;
+  const sa = (hr - 6) / 12 * Math.PI; sun.position.set(Math.cos(sa) * -160 + 0, Math.max(10, Math.sin(sa) * 200), 90); sun.intensity = 1.7 * day * (1 - smokeK * .45);
+  sun.color.setRGB(1, .9 - smokeK * .25, .8 - smokeK * .4);
+  hemi.intensity = .12 + day * .45; fireGlow.intensity = smokeK * (1.2 - day * .8);
+  renderer.toneMappingExposure = .8 + day * .25;
+  const [d, h] = hourText(t); $('cDay').textContent = d; $('cTime').textContent = h;
+}
+
+/* ================= the story ================= */
+const ART = {
+  bucket: '<svg viewBox="0 0 80 80"><path d="M22 22 Q40 14 58 22 L54 70 Q40 75 26 70 Z" fill="#5a3418" stroke="#2a160a" stroke-width="2"/><path d="M24 30 Q40 24 56 30" stroke="#3a1e0c" stroke-width="2" fill="none"/><path d="M22 22 Q40 2 58 22" stroke="#3a1e0c" stroke-width="3" fill="none"/><text x="40" y="55" font-size="9" fill="#d9b070" text-anchor="middle" font-family="serif">1666</text></svg>',
+  hook: '<svg viewBox="0 0 80 80"><line x1="10" y1="72" x2="60" y2="16" stroke="#6a4a2a" stroke-width="5"/><path d="M58 18 L70 8 M60 16 Q76 20 68 32" stroke="#3a3a3a" stroke-width="4" fill="none"/></svg>',
+  squirt: '<svg viewBox="0 0 80 80"><rect x="12" y="34" width="46" height="12" rx="4" fill="#b8892e" stroke="#6b4a10" stroke-width="2"/><path d="M58 38 L74 36 L74 44 L58 42 Z" fill="#b8892e"/><line x1="2" y1="40" x2="12" y2="40" stroke="#6b4a10" stroke-width="4"/><circle cx="4" cy="40" r="4" fill="#6b4a10"/></svg>',
+  cheese: '<svg viewBox="0 0 80 80"><path d="M14 46 L66 34 L66 52 L14 62 Z" fill="#e8c25a" stroke="#8a6a20" stroke-width="2"/><path d="M14 46 L40 28 L66 34" fill="#f2d47a" stroke="#8a6a20" stroke-width="2"/><circle cx="30" cy="52" r="3" fill="#c49a30"/><circle cx="50" cy="47" r="2.5" fill="#c49a30"/></svg>',
+  powder: '<svg viewBox="0 0 80 80"><ellipse cx="40" cy="20" rx="20" ry="6" fill="#4a2e18"/><path d="M20 20 Q16 40 20 60 L60 60 Q64 40 60 20" fill="#6a4426" stroke="#2a160a" stroke-width="2"/><ellipse cx="40" cy="60" rx="20" ry="6" fill="#4a2e18"/><line x1="18" y1="32" x2="62" y2="32" stroke="#2a2a2a" stroke-width="3"/><line x1="18" y1="50" x2="62" y2="50" stroke="#2a2a2a" stroke-width="3"/></svg>',
+  monument: '<svg viewBox="0 0 80 80"><rect x="30" y="64" width="20" height="10" fill="#cfc6b4"/><rect x="34" y="18" width="12" height="46" fill="#ddd4c2" stroke="#9a9080"/><rect x="31" y="14" width="18" height="5" fill="#cfc6b4"/><path d="M36 14 Q40 2 44 14" fill="#e0a030"/><path d="M38 6 Q40 0 42 6" fill="#ffcf40"/></svg>',
+  diary: '<svg viewBox="0 0 80 80"><rect x="16" y="12" width="48" height="58" rx="3" fill="#4a2a1a" stroke="#2a160a" stroke-width="2"/><rect x="20" y="16" width="40" height="50" fill="#efe3c8"/><path d="M24 26 q4-4 8 0 t8 0 M24 34 q3 3 7 0 t9 2 M24 42 q4-4 8 0 t10 0 M24 50 q3 3 7 0" stroke="#3a2a1a" fill="none"/></svg>'
+};
+const STAGES = [
+  { t: 2, title: 'Fire in the night', art: ['diary', 'The diary of Samuel Pepys', 'A naval official who wrote his diary in shorthand. It is one of our best eyewitness accounts.'],
+    text: 'You keep a chandler’s shop on Thames Street, a few minutes’ walk from Pudding Lane. A summer of drought has left the City tinder-dry. Your servant wakes you: there is a fire to the east.',
+    src: [['Jane called us up about three in the morning, to tell us of a great fire they saw in the City.', 'Samuel Pepys, diary, 2 September 1666']],
+    q: 'What do you do?',
+    opts: [['Go back to bed. Fires are common, and it looks some way off.', 'This is exactly what Pepys did: he looked out, judged the fire to be some way off, and went back to sleep. Fires broke out often in London, and nobody yet knew this one was different.', 1],
+      ['Grab a leather bucket and go to help put it out.', 'London had no fire brigade. Neighbours fought fires with leather buckets, hand squirts and long fire hooks kept in the parish churches. It was brave, but buckets were no match for a fire in streets of wooden houses after a long, dry summer.', 2],
+      ['Wake the household and start packing your goods.', 'A wise choice in hindsight. By morning Pepys heard that over 300 houses had burned in the night. Many Londoners only began packing once the fire was at their door.', 3]] },
+  { t: 9, title: 'The Lord Mayor hesitates', art: ['hook', 'A fire hook', 'Long iron hooks were used to pull down burning thatch, timber and whole houses to create a gap the fire could not cross.'],
+    text: 'Morning. The fire has jumped from house to house down Fish Street Hill towards the river. The Lord Mayor, Sir Thomas Bludworth, has arrived. The only proven way to stop a big fire is to pull houses down in its path, but whose houses, and who will pay for them?',
+    src: [['in a quarter of the Town so close built with wooden pitched houses … care was not taken for the timely preventing the further diffusion of it by pulling down houses', 'The London Gazette, published 10 September 1666'],
+      ['Lord! what can I do? I am spent: people will not obey me. I have been pulling down houses; but the fire overtakes us faster than we can do it.', 'The Lord Mayor, as recorded by Samuel Pepys, 2 September 1666']],
+    q: 'You are asked for your view as a respected local shopkeeper. What should be done?',
+    opts: [['Pull down the houses in the fire’s path now, whatever the owners say.', 'With hindsight this was the right call. Pepys told the King that unless his Majesty did command houses to be pulled down nothing could stop the fire. But the Lord Mayor feared the owners and the cost, and the order came too late.', 3],
+      ['Wait for the Lord Mayor and the property owners to agree.', 'This is what happened. Precious hours were lost while the fire spread, and by the time houses were pulled down it was moving faster than the demolition gangs could work.', 1],
+      ['Organise a bucket chain from the Thames.', 'People did try. But the houses and warehouses around Pudding Lane and the riverside held tar, rope, oil and brandy, and a strong wind drove the flames on. Water from the river and the conduits could not keep up.', 2]] },
+  { t: 19, title: 'An arch of fire', art: ['squirt', 'A brass fire squirt', 'A large brass syringe used to squirt water at the flames. It held only a little water at a time.'],
+    text: 'Sunday evening. A violent east wind is driving the fire west along the river and into the heart of the City. The streets are jammed with carts, and the river is crowded with boats piled high with people’s belongings.',
+    src: [['Everybody endeavouring to remove their goods, and flinging into the river or bringing them into lighters that layoff', 'Samuel Pepys, 2 September 1666'],
+      ['a violent Easterly wind fomented it, and kept it burning all that day, and the night following', 'The London Gazette, 10 September 1666'],
+      ['one entire arch of fire from this to the other side the bridge … it made me weep to see it.', 'Samuel Pepys, watching from Bankside, 2 September 1666']],
+    q: 'The fire is getting closer. How do you save your goods?',
+    opts: [['Hire a boat and get your goods across the river.', 'Many did this, and the Thames was soon crowded with boats. Prices shot up: one letter-writer complained that carters were charging four pounds a load. Your goods stand a good chance of surviving.', 3],
+      ['Carry them west to St Paul’s Cathedral: surely stone will not burn.', 'This felt safe. The booksellers and the Stationers’ Company carried their stock into St Faith’s, the parish church in the crypt of St Paul’s. But the wind kept driving the fire west, and on Tuesday the cathedral itself caught fire. Everything inside was lost.', 1],
+      ['Dig a pit in the yard and bury your valuables.', 'Exactly what Pepys did on Tuesday, when he buried his wine and his “Parmazan cheese” in a pit with Sir William Penn. Buried goods often survived the heat.', 2]] },
+  { t: 67, title: 'St Paul’s burns', art: ['powder', 'A barrel of gunpowder', 'On Tuesday the authorities began blowing up houses with gunpowder to make firebreaks the flames could not jump.'],
+    text: 'Tuesday night. The fire has crossed Cheapside and reached St Paul’s. Its lead roof is melting. Men sent by the King and his brother, the Duke of York, have arrived with gunpowder to blow up houses and make firebreaks. Yours, near Tower Street, is in their path.',
+    src: [['the stones of Paul’s flew like grenados, the melting lead running down the streets in a stream … the very pavements glowing with fiery redness, so as no horse, nor man, was able to tread on them', 'John Evelyn, diary, 4 September 1666'],
+      ['Now begins the practice of blowing up of houses in Tower-streete, those next the Tower', 'Samuel Pepys, 4 September 1666']],
+    q: 'The men with the gunpowder want to blow up your house. What do you say?',
+    opts: [['Let them. A gap now could save the street and the Tower.', 'The firebreaks worked. Together with the wind dropping on Wednesday, they stopped the fire in the east before it reached the Tower of London, which held huge stores of gunpowder.', 3],
+      ['Refuse: it is your home and your living.', 'Very understandable, and many owners felt the same, which is one reason firebreaks came late. But the fire would have taken your house anyway, along with the houses beyond it.', 1],
+      ['Agree, but only if someone promises compensation.', 'Nobody could promise that on the night. Afterwards a special Fire Court was set up in 1667 to settle arguments between landlords and tenants about who should pay to rebuild.', 2]] },
+  { t: 107, title: 'London was, but is no more', art: ['monument', 'The Monument', 'Built 1671–1677 to designs by Sir Christopher Wren and Robert Hooke, close to where the fire began.'],
+    text: 'Thursday. The fire is out. From the steeple of Barking church you see ruins stretching to the Temple. Tens of thousands of homeless Londoners are camped in the fields north of the City.',
+    src: [['up to the top of Barking steeple, and there saw the saddest sight of desolation that I ever saw', 'Samuel Pepys, 5 September 1666'],
+      ['walked into Moorefields … full of people, and poor wretches carrying their good there', 'Samuel Pepys, 5 September 1666'],
+      ['London was, but is no more!', 'John Evelyn, diary, 3 September 1666']],
+    q: 'Your shop is ash. What now?',
+    opts: [['Rebuild in timber as fast as you can, before trade goes elsewhere.', 'Not allowed. The Rebuilding Act of 1667 said new houses in the City must be built of brick or stone, with some streets made wider, so another fire could not spread so easily.', 1],
+      ['Wait for the new building rules, then rebuild in brick.', 'This is what most people had to do. Grand plans by Christopher Wren and John Evelyn for a new street layout were never used, because rebuilding on the old plots was quicker than sorting out who owned what. About 9,000 houses were rebuilt.', 3],
+      ['Leave London and start again somewhere else.', 'Some did. With about 100,000 people homeless and 13,200 houses gone, many families moved to the suburbs or left the city altogether.', 2]] }
+];
+
+/* ================= story engine ================= */
+const S = { stage: -1, t: 0, target: 0, picks: [], explore: false, playing: false, burning: 0, fl: [] };
+const panel = $('panel');
+function esc(s) { return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]); }
+function intro() {
+  panel.innerHTML = `<h2>Five days in September</h2><p class="when">The City of London · 1666</p>
+    <p>In the early hours of Sunday 2 September 1666, a fire broke out at Thomas Farriner’s bakery near Pudding Lane. By Thursday it had destroyed about 13,200 houses, 87 parish churches and St Paul’s Cathedral, and left around 100,000 people homeless.</p>
+    <p>Live through those five days as a Londoner. At each stage, read what people wrote at the time, make a decision, then find out what really happened.</p>
+    <div class="art">${ART.diary}<div><b>Every quotation is real</b><small>Taken from the diaries of Samuel Pepys and John Evelyn and from the London Gazette, all written in 1666. Spelling is as in the published editions.</small></div></div>
+    <div class="choices"><button class="go" id="begin">Begin on Sunday morning</button><button id="freeBtn">Just watch the fire spread</button></div>`;
+  $('begin').onclick = () => goStage(0); $('freeBtn').onclick = () => explore(true);
+}
+function goStage(i) {
+  S.stage = i; S.explore = false; S.target = STAGES[i].t; S.playing = true;
+  const st = STAGES[i], [d, h] = hourText(st.t), [art, an, ad] = st.art;
+  panel.innerHTML = `<p class="when">${d} · ${h} · Stage ${i + 1} of ${STAGES.length}</p><h2>${st.title}</h2><p>${st.text}</p>
+    ${st.src.map(([q, c]) => `<div class="src"><q>${esc(q)}</q><cite>${c}</cite></div>`).join('')}
+    <div class="art">${ART[art]}<div><b>${an}</b><small>${ad}</small></div></div>
+    <div class="choices"><h3>${st.q}</h3>${st.opts.map((o, k) => `<button data-o="${k}">${o[0]}</button>`).join('')}</div><div id="outcome"></div>`;
+  panel.scrollTop = 0;
+  panel.querySelectorAll('[data-o]').forEach(b => b.onclick = () => choose(i, +b.dataset.o));
+  flyTo(i);
+}
+function choose(i, k) {
+  S.picks[i] = k; const o = STAGES[i].opts[k];
+  panel.querySelectorAll('[data-o]').forEach(b => { b.disabled = true; b.style.opacity = +b.dataset.o === k ? 1 : .45; if (+b.dataset.o === k) b.style.borderColor = 'var(--fire)'; });
+  $('outcome').innerHTML = `<div class="out"><b>What really happened</b><p>${o[1]}</p></div><div class="choices"><button class="go" id="next">${i < STAGES.length - 1 ? 'Move on in time' : 'See the debrief'}</button></div>`;
+  $('next').onclick = () => i < STAGES.length - 1 ? goStage(i + 1) : debrief();
+  $('outcome').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function debrief() {
+  const score = S.picks.reduce((s, k, i) => s + STAGES[i].opts[k][2], 0), max = STAGES.length * 3;
+  panel.innerHTML = `<p class="when">After the fire</p><h2>Debrief</h2>
+    <p>Your choices scored <b>${score} out of ${max}</b> for how well they would have protected you and the City, judged against what we now know.</p>
+    <ul class="deb">${S.picks.map((k, i) => `<li><b>${STAGES[i].title}:</b> ${STAGES[i].opts[k][0]}</li>`).join('')}</ul>
+    <h3 style="font-size:22px;margin-top:14px">Why did it spread so far?</h3>
+    <ul class="deb"><li>A long, dry summer and a strong east wind.</li><li>Narrow streets of timber houses whose upper storeys almost touched across the lane.</li><li>Warehouses by the river full of tar, oil, rope and brandy.</li><li>Delay in pulling down houses to make firebreaks.</li></ul>
+    <h3 style="font-size:22px;margin-top:14px">Who was to blame?</h3>
+    <p>Many Londoners blamed foreigners and Catholics. A French watchmaker, Robert Hubert, confessed to starting the fire and was hanged in October 1666, yet he did not arrive in England until two days after it began. A parliamentary inquiry concluded the fire was an accident. Thomas Farriner insisted his oven had been put out, but the fire almost certainly began in his bakehouse.</p>
+    <div class="src"><q>Was the fire caused by treachery or chance?</q><cite>Use the sources in this simulation to reach your own judgement.</cite></div>
+    <h3 style="font-size:22px;margin-top:14px">Sources</h3>
+    <ul class="refs">
+      <li>Samuel Pepys, diary, <a href="https://www.pepysdiary.com/diary/1666/09/02/">2</a>, <a href="https://www.pepysdiary.com/diary/1666/09/04/">4</a> and <a href="https://www.pepysdiary.com/diary/1666/09/05/">5 September 1666</a> (pepysdiary.com)</li>
+      <li>John Evelyn, diary, 3–4 September 1666: <a href="https://www.nationalarchives.gov.uk/education/resources/great-fire-of-london-examine-the-evidence/extracts-from-john-evelyns-diary/">The National Archives</a></li>
+      <li>The London Gazette, 10 September 1666: <a href="https://www.nationalarchives.gov.uk/education/resources/great-fire-of-london-examine-the-evidence/a-true-relation-of-the-sad-and-deplorable-fire/">The National Archives</a></li>
+      <li>Letter on carters’ prices, September 1666: <a href="https://www.nationalarchives.gov.uk/education/resources/great-fire-of-london-examine-the-evidence/destruction-by-a-consuming-fire/">The National Archives</a></li>
+      <li>Robert Hubert: <a href="https://www.bl.uk/stories/blogs/posts/robert-hubert-and-the-great-fire-of-london">British Library</a>; the inquiry: <a href="https://www.londonmuseum.org.uk/collections/london-stories/great-fire-of-london/">London Museum</a></li>
+      <li>Figures for houses, churches and homeless: <a href="https://collections.museumoflondon.org.uk/online/event/28.html">Museum of London</a>; <a href="https://www.londonmuseum.org.uk/collections/london-stories/great-fire-of-london/">London Museum</a></li>
+    </ul>
+    <p class="refs">The 3D City is a reconstruction for teaching: the layout and the spread of the fire are simplified.</p>
+    <div class="choices"><button class="go" id="again">Play again</button><button id="freeBtn">Explore the fire hour by hour</button></div>`;
+  panel.scrollTop = 0; $('again').onclick = () => { S.picks = []; S.target = 0; S.t = 0; drawnT = -1; intro(); flyTo(-1); }; $('freeBtn').onclick = () => explore(false);
+}
+function explore(fromStart) {
+  S.explore = true; if (fromStart) { S.t = 0; drawnT = -1; }
+  panel.innerHTML = `<h2>The fire, hour by hour</h2><p class="when">Drag the timeline or press Play</p>
+    <p>Watch the fire spread west on the east wind, burn St Paul’s on Tuesday night and finally stop at the Temple, Holborn Bridge, Pie Corner, Aldersgate, Cripplegate and Tower Street.</p>
+    <div class="tl"><button id="play" class="go" style="min-width:80px">Play</button><input id="scrub" type="range" min="0" max="110" step="0.25" value="${S.t}" aria-label="Hours since the fire began"></div>
+    <div class="choices"><button id="back">Back to the story</button></div>`;
+  S.playing = false; S.target = S.t;
+  $('scrub').oninput = e => { S.t = S.target = +e.target.value; S.playing = false; $('play').textContent = 'Play'; };
+  $('play').onclick = () => { S.playing = !S.playing; if (S.playing && S.t >= 109) S.t = 0; $('play').textContent = S.playing ? 'Pause' : 'Play'; };
+  $('back').onclick = () => { S.explore = false; intro(); };
+  flyTo(-1);
+}
+let fly = null;
+const VIEWS = [[[64, 34, 62], [28, 2, 14]], [[56, 26, 44], [26, 2, 16]], [[40, 60, 95], [0, 2, 12]], [[-6, 55, 50], [-30, 4, -2]], [[30, 120, 120], [-10, 0, 0]]];
+function flyTo(i) { const [p, t] = i < 0 ? [[70, 110, 130], [-8, 0, 2]] : VIEWS[i]; fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new T.Vector3(...p), t1: new T.Vector3(...t), k: 0 }; }
+$('sheet').onclick = () => document.body.classList.toggle('closed');
+
+/* ================= loop ================= */
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now(), clk = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clk += dt;
+  if (fly) { fly.k = Math.min(1, fly.k + dt / 2.2); const k = fly.k * fly.k * (3 - 2 * fly.k); camera.position.lerpVectors(fly.p0, fly.p1, k); controls.target.lerpVectors(fly.t0, fly.t1, k); if (fly.k >= 1) fly = null; }
+  if (S.explore && S.playing) { S.t = Math.min(110, S.t + dt * 4); if ($('scrub')) $('scrub').value = S.t; if (S.t >= 110) { S.playing = false; if ($('play')) $('play').textContent = 'Play'; } }
+  else if (!S.explore && S.t !== S.target) { const d = S.target - S.t, step = Math.max(dt * 2, Math.abs(d) * dt * .9); S.t = Math.abs(d) <= step ? S.target : S.t + Math.sign(d) * step; }
+  setTime(S.t);
+  // flames on burning houses
+  let n = 0; const fl = S.fl || [];
+  for (const h of fl) {
+    const k = (S.t - h.t) / 10, life = Math.sin(Math.min(1, k) * Math.PI) * 1.2 + .2;
+    for (let j = 0; j < 2 && n < 900; j++) {
+      const f = 1 + .25 * Math.sin(clk * 11 + h.x * 3 + j * 2) + .15 * Math.sin(clk * 23 + h.z * 5);
+      _q.identity(); _p.set(h.x + (j - .5) * h.w * .45, h.g + h.lh + h.uh * (1 - k * .7), h.z + (hash(j, h.x * 9) - .5)); _s.set(life * f, life * f * (1.2 + .3 * Math.sin(clk * 7 + h.z)), life * f);
+      flames.setMatrixAt(n, _m.compose(_p, _q, _s)); _s.multiplyScalar(.8); flamesCore.setMatrixAt(n, _m.compose(_p, _q, _s)); n++;
+    }
+    if (Math.random() < .5) emitSmoke(h.x + (Math.random() - .5) * 2, h.g + h.lh + h.uh + 2, h.z + (Math.random() - .5) * 2, Math.random() < .3 ? 1 : 0);
+  }
+  flames.count = flamesCore.count = n; flames.instanceMatrix.needsUpdate = flamesCore.instanceMatrix.needsUpdate = true;
+  if (S.t >= PAUL.t && S.t < PAUL.t + 14) for (let k = 0; k < 3; k++) emitSmoke(PAUL.x + (Math.random() - .5) * 30, pg + 9, PAUL.z + (Math.random() - .5) * 6, 1);
+  fireLights.forEach((l, i) => { const h = fl[Math.floor((i + .5) / 4 * fl.length)]; if (h) { l.position.set(h.x, h.g + 8, h.z); l.intensity = 2.2 + Math.sin(clk * 9 + i) * .4; } else l.intensity = 0; });
+  stepSmoke(dt);
+  boats.forEach(b => { b.m.position.y = -.35 + Math.sin(clk * 1.5 + b.ph) * .05; b.m.position.x = b.x0 + Math.sin(clk * .05 + b.ph) * 4; });
+  controls.update(); renderer.render(scene, camera); placeLabels();
+}
+setTime(0); camera.position.set(70, 110, 130); controls.target.set(-8, 0, 2);
+intro(); if (innerWidth <= 760) document.body.classList.remove('closed');
+$('loading').classList.add('hide');
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
