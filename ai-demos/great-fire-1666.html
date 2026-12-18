@@ -111,10 +111,11 @@ body.game #hint{display:none}
 #sheet{display:none}
 @media(max-width:760px){
   .brand,#hint{display:none}#clock{min-width:0;flex:1;order:-1}#clock b{font-size:17px}#modebar{width:100%}#modebar button{flex:1;padding:6px}
-  #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:50vh;border-radius:16px 16px 0 0;z-index:4}
+  #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:36vh;border-radius:16px 16px 0 0;z-index:4;padding:14px 16px;transition:max-height .35s}
+  body.tall #panel{max-height:80vh}
+  #panel h2{font-size:24px}
   body.closed #panel{display:none}
-  #sheet{display:block;position:fixed;right:10px;bottom:10px;z-index:5;background:var(--panel);text-align:center}
-  body:not(.closed) #sheet{bottom:calc(50vh + 8px)}
+  #sheet{display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:5;background:var(--panel);text-align:center;min-height:34px;border-radius:999px;padding:4px 16px;font-size:13px}
   #hud,#toast,#toast.off{transform:translateX(-50%)}
   #hud{bottom:62px;width:calc(100% - 16px)}#hud .grp{flex-wrap:wrap;justify-content:center}
   body:not(.closed) #hud{display:none}
@@ -638,6 +639,7 @@ function setMode(m) {
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 function intro() { setMode('story'); }
 function goStage(i) {
+  document.body.classList.remove('tall');
   S.stage = i; S.target = STAGES[i].t; S.playing = true;
   const st = STAGES[i], [d, h] = hourText(st.t), [art, an, ad] = st.art;
   panel.innerHTML = `<p class="when">${d} · ${h} · Stage ${i + 1} of ${STAGES.length}</p><h2>${st.title}</h2><p>${st.text}</p>
@@ -829,7 +831,16 @@ canvas.addEventListener('pointerup', e => {
 let fly = null;
 const VIEWS = [[[64, 34, 62], [28, 2, 14]], [[56, 26, 44], [26, 2, 16]], [[40, 60, 95], [0, 2, 12]], [[-6, 55, 50], [-30, 4, -2]], [[30, 120, 120], [-10, 0, 0]]];
 function flyTo([p, t], dur = 2.6) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new T.Vector3(...p), t1: new T.Vector3(...t), k: 0, dur }; }
-$('sheet').onclick = () => document.body.classList.toggle('closed');
+$('sheet').onclick = () => { if (S.mode === 'game') document.body.classList.toggle('closed'); else document.body.classList.toggle('tall'); };
+const VO = { x: 0, y: 0 };
+function frameView(dt) {
+  const mob = innerWidth <= 760, open = S.mode !== 'title' && !document.body.classList.contains('closed');
+  const ph = mob && open ? panel.getBoundingClientRect().height : 0;
+  const tx = !mob && open ? -216 : 0, ty = mob ? (ph - (S.mode === 'title' ? 0 : 104)) / 2 : 0, k = Math.min(1, dt * 4);
+  VO.x += (tx - VO.x) * k; VO.y += (ty - VO.y) * k;
+  camera.setViewOffset(innerWidth, innerHeight, VO.x, VO.y, innerWidth, innerHeight);
+  if (mob) { $('sheet').style.bottom = (ph + 8) + 'px'; $('sheet').textContent = S.mode === 'game' ? (open ? 'Hide panel' : 'Show panel') : document.body.classList.contains('tall') ? 'Show the map' : 'Read more'; }
+}
 
 /* ================= loop ================= */
 function resize() {
@@ -873,7 +884,7 @@ function frame(now) {
   stepParticles(smoke, dt, .995, 1.2 * W); stepParticles(embers, dt, .985, 2.4 * W);
   boats.forEach(b => { b.m.position.y = -.35 + Math.sin(clk * 1.5 + b.ph) * .05; b.m.position.x = b.x0 + Math.sin(clk * .05 + b.ph) * 4; });
   ring.material.opacity = .65 + .3 * Math.sin(clk * 6);
-  controls.update();
+  frameView(dt); controls.update();
   if (POST) { finalPass.uniforms.time.value = clk; composer.render(); } else renderer.render(scene, camera);
   if (S.mode !== 'title') placeLabels();
 }
