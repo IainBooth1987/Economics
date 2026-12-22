@@ -313,35 +313,6 @@ const BIZOMICS_NAV = [
     if (e.key === "Enter" && filter.value.trim()) { e.preventDefault(); window.location.href = "/search.html?q=" + encodeURIComponent(filter.value.trim()); }
   });
 
-  // ---- Links from search into a shop page: ?find=Name fills in that page's own search ----
-  (function () {
-    var m = /[?&]find=([^&#]+)/.exec(window.location.search);
-    var box = m && (document.getElementById("shop-search") || document.getElementById("resource-search"));
-    if (!box) return;
-    window.addEventListener("load", function () {
-      try { box.value = decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) { return; }
-      box.dispatchEvent(new Event("input", { bubbles: true }));
-      // Then point to the closest matching item, in case the page's own search shows several
-      setTimeout(function () {
-        var words = function (s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" "); };
-        var im = /[?&]item=([^&#]+)/.exec(window.location.search);
-        var want = words(im ? decodeURIComponent(im[1].replace(/\+/g, " ")) : box.value), best = null, top = -1;
-        document.querySelectorAll(".shop-card,.resource-card").forEach(function (c) {
-          var t = c.querySelector(".shop-card-title,.resource-title");
-          if (!t || c.offsetParent === null) return;
-          var have = words(t.textContent);
-          var hit = want.filter(function (w) { return have.indexOf(w) > -1; }).length;
-          var s = hit / want.length - Math.max(0, have.length - hit) * 0.02;
-          if (s > top) { top = s; best = c; }
-        });
-        var el = best && top > 0.4 ? best : box;
-        if (el === best) { best.style.outline = "3px solid #f59e0b"; best.style.outlineOffset = "4px"; best.setAttribute("data-found", ""); }
-        var jump = function () { window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - 110), behavior: "instant" }); };
-        jump(); setTimeout(jump, 400);
-      }, 250);
-    });
-  })();
-
   // ---- Open / close ----
   function openNav() {
     panel.classList.add("open");

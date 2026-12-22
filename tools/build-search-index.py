@@ -125,29 +125,23 @@ for x in re.findall(r'<loc>https://biz-omics\.co\.uk/([^<]*)', open('sitemap.xml
     t = name(u, t0); d = DESC.get(u, '' if GEN.search(d) else d)
     s = 'eco' if u.startswith('economics/') else 'bus' if u.startswith('business/') else 'ks3' if u.startswith('foundations/') else 'all'
     add(u, t, d, s, level(u, t0), boards(u, t0), kind(u, t), 0, (KEY.get(u, '') + ' ' + ('' if kind(u, t) in ('Hub', 'Shop') else headings(raw))).strip())
-# paid: Economics shop
-raw = rd('economics/shop.html')
-for m in re.finditer(r'<div[^>]*class="shop-card"([^>]*)>(.*?)(?=<(?:div|a)[^>]*class="shop-card"|</main>)', raw, re.S):
-    b = m.group(2); un = re.search(r"\],'https://biz-omics\.co\.uk/([^']+)'", b)
-    if not un: continue
-    g = lambda c: cl(re.search(r'class="' + c + r'"[^>]*>(.*?)</(?:div|p)>', b, re.S).group(1))
-    f, t = un.group(1), g('shop-card-title'); k = re.search(r'data-keywords="([^"]*)"', m.group(1))
+# paid: every shop page keeps its products in <script id="shop-data">
+def shop(f):
+    D = json.loads(re.search(r'id="shop-data">(.*?)</script>', rd(f), re.S).group(1))
+    return [(i, s['h']) for g in D['groups'] for s in g['secs'] for i in s['items'] if 'p' in i and 'pw' in i]
+find = lambda f, t: '/' + f + '?find=' + re.sub(r'[^A-Za-z0-9]+', '+', t.replace("'", '')).strip('+')
+for i, h in shop('economics/shop.html'):
+    f, t = i['u'][1:], i['t']
     ty = 'Game' if re.search(r'game|simulator|wars|bundle|monopoly|briefcase|suite|machine|nudge|calculator|visualiser', t + f, re.I) else 'Notes'
-    add(f, t, g('shop-card-desc'), 'eco', ['A-Level'], [], ty, 1, html.unescape(k.group(1)) if k else ''); out[f]['u'] = '/economics/shop.html?find=' + re.sub(r'[^A-Za-z0-9]+', '+', t).strip('+')
-# paid: Business boards
+    add(f, t, i['d'], 'eco', ['A-Level'], [], ty, 1, i.get('k', '')); out[f]['u'] = find('economics/shop.html', t)
 for h, bd, lab in (('aqa-new-spec', 'AQA', 'AQA new spec'), ('aqa-current-spec', 'AQA', 'AQA current spec'), ('edexcel', 'Edexcel', 'Edexcel')):
-    raw = rd('business/%s.html' % h); res = dict(re.findall(r"'([\w-]+)'\s*:\s*\{\s*pw:\s*'[^']+',\s*file:\s*'([^']+)'", raw))
-    for m in re.finditer(r'<div[^>]*class="resource-card[^"]*"[^>]*>(.*?)(?=<div[^>]*class="resource-card|<footer|</main>)', raw, re.S):
-        b = m.group(1); pid = re.search(r"checkPW\('([\w-]+)'", b)
-        if not pid or pid.group(1) not in res: continue
-        g = lambda c: (lambda y: cl(y.group(1)) if y else '')(re.search(r'class="' + c + r'"[^>]*>(.*?)</(?:h3|p|div)>', b, re.S))
-        f, t = 'business/' + res[pid.group(1)], g('resource-title'); f = f.replace('Marketing_Mix_Hub_Edexcel', 'Marketing_Mix_Hub'); url = '/business/%s.html?find=%s' % (h, re.sub(r"[^A-Za-z0-9]+", '+', t.replace("'", '')).strip('+') if "'" not in t else re.sub(r"[^A-Za-z0-9]+", '+', t.split("'")[0]).strip('+'))
-        if "'" in t: url += '&item=' + re.sub(r'[^A-Za-z0-9]+', '+', t).strip('+')
+    for i, sec in shop('business/%s.html' % h):
+        f, t = i['u'][1:].replace('Marketing_Mix_Hub_Edexcel', 'Marketing_Mix_Hub'), i['t']; url = find('business/%s.html' % h, t)
         if f not in out:
             ty = 'Exam skills' if 'Assessment' in t else 'Teaching' if re.search(r'Starter', t) else 'Game' if re.search(r'game|simulator|wars|challenge|takeover|crisis|suite|calculator|journey', t, re.I) else 'Practice' if 'Hub' in t else 'Notes'
-            add(f, t if 'Star' not in t else t + ': Business', g('resource-desc'), 'bus', ['A-Level'], [bd], ty, 1, g('resource-eyebrow')); out[f]['u'] = url; out[f]['a'] = [[lab, url]]
+            add(f, t if 'Star' not in t else t + ': Business', i['d'], 'bus', ['A-Level'], [bd], ty, 1, i.get('e', '')); out[f]['u'] = url; out[f]['a'] = [[lab, url]]
         else:
-            e = out[f]; e['k'] += ' ' + g('resource-eyebrow'); e.setdefault('a', []).append([lab, url])
+            e = out[f]; e['k'] += ' ' + i.get('e', ''); e.setdefault('a', []).append([lab, url])
             if bd not in e['b']: e['b'].append(bd)
 # paid: Economics textbooks and chapters
 DT = rd('economics/digital-textbook.html')
