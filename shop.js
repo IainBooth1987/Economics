@@ -62,7 +62,6 @@
 
   // ---- Whole page ----
   root.innerHTML =
-    '<header class="site-header"><a class="logo-wrap" href="/index.html"><img class="logo-img" src="' + (window.SHOP_LOGO || '/icons/logo-mark.png') + '" alt="" width="40" height="40"><span class="logo-text">BIZ-<span>OMICS</span></span></a><div class="header-actions"><button class="icon-btn" id="theme-btn" aria-label="Switch light or dark mode">\u2600</button></div></header>' +
     '<main class="page shop ' + D.subject + '"><nav class="s-course" aria-label="Choose a shop">' + COURSES.map(function (c) { return '<a href="' + c[2] + '"' + (c[0] === D.course ? ' aria-current="page"' : '') + '>' + c[1] + '</a>'; }).join('') + '</nav>' +
     '<h1>' + esc(D.title) + '</h1><p class="s-intro">' + esc(D.intro) + '</p>' +
     '<section class="s-bundles' + (D.bundles.length === 1 ? ' one' : '') + '" aria-label="Bundles">' + D.bundles.map(bundle).join('') + '</section>' +
@@ -72,7 +71,7 @@
     '<div class="s-results" id="results" hidden></div><div id="topics"></div>' +
     (D.video ? '<section class="s-video"><video controls preload="none" playsinline poster="' + PICS + 'promo-poster.webp"><source src="/economics/bizomics-shop-promo.mp4" type="video/mp4"></video><div><h2>See them being used</h2><p>A two-minute look at real simulations and games, from fishing a stock to collapse to running the Phillips Machine through a financial crisis.</p></div></section>' : '') +
     '<section class="s-how"><h2>How buying works</h2><ol><li>Press Buy and pay securely on Gumroad. It opens in a new tab.</li><li>Come back here and enter the password from your purchase.</li><li>Your resources stay open on that device. Share the password with your department.</li></ol></section>' +
-    '</main><footer class="site-footer"><span>BIZ-OMICS</span> <a href="/economics/index.html">Economics</a> <a href="/business/index.html">Business</a> <a href="/tutoring.html">Tutoring</a></footer>';
+    '</main>';
 
   // ---- Topics that fold away ----
   var filter = '', q = $('#shop-q');
@@ -145,13 +144,6 @@
     msg.textContent = 'Done. ' + plural(hits.length) + ' unlocked on this device.';
     filter = ''; q.value = ''; setFilter('');
     results(hits, 'Your ' + plural(hits.length));
-  });
-
-  // ---- Light and dark ----
-  $('#theme-btn').addEventListener('click', function () {
-    var r = document.documentElement, l = r.getAttribute('data-theme') === 'light';
-    if (l) r.removeAttribute('data-theme'); else r.setAttribute('data-theme', 'light');
-    try { localStorage.setItem('biz-omics-theme', l ? 'dark' : 'light'); } catch (e) {}
   });
 
   // ---- Start. Links can point at a filter (?tab=free), a resource (?find=Name) or a place (#u-31) ----
