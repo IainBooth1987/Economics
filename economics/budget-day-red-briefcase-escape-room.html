@@ -1682,6 +1682,52 @@ scene.fog=new THREE.Fog(0x0a1330, 24, 72);
 const camera=new THREE.PerspectiveCamera(64, 1, 0.05, 500);
 scene.add(new THREE.HemisphereLight(0xc6d8ff, 0x3a3f55, 1.7));
 const moon=new THREE.DirectionalLight(0xdfe8ff, 0.9); moon.position.set(-10,20,12); scene.add(moon);
+/* ---- BIZ-OMICS graphics: soft shadows, with a lighter setting for slower laptops ---- */
+function BizGfx(o){
+  const T=o.THREE||window.THREE,R=o.renderer,scene=o.scene,L=o.light,walk=o.mode==='walk',KEY='biz-omics-gfx';
+  let saved=null;try{saved=localStorage.getItem(KEY);}catch(e){}
+  let full=saved!=='light';const fullPR=R.getPixelRatio();
+  const half=o.half||14,dir=(o.dir?new T.Vector3(...o.dir):L.position.clone()).normalize(),c0=new T.Vector3(...(o.center||[0,0,0]));
+  const i0=o.lightI||L.intensity,p0=L.position.clone();
+  R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+  const s=L.shadow;s.mapSize.set(o.map||2048,o.map||2048);Object.assign(s.camera,{left:-half,right:half,top:half,bottom:-half,near:.5,far:half*5});s.bias=o.bias||-.0006;s.normalBias=o.normalBias||.03;s.camera.updateProjectionMatrix();
+  if(L.target.parent!==scene)scene.add(L.target);
+  const cap={value:1e6};let depth=null;
+  if(walk){depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+    depth.onBeforeCompile=sh=>{sh.uniforms.uCap=cap;
+      sh.vertexShader='varying float vWy;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{vec4 wq=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWy=(modelMatrix*wq).y;}');
+      sh.fragmentShader='uniform float uCap;varying float vWy;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(vWy>uCap)discard;');};}
+  function place(v){L.target.position.copy(v);L.position.copy(v).addScaledVector(dir,half*2.4);L.target.updateMatrixWorld();L.updateMatrixWorld();}
+  const box=new T.Vector3(),maxR=o.maxCast||half;
+  function tag(){scene.traverse(m=>{if(!m.isMesh||m.userData.gfx)return;m.userData.gfx=1;const mt=Array.isArray(m.material)?m.material[0]:m.material;
+    if(!mt||mt.isMeshBasicMaterial||mt.isShaderMaterial||m.userData.noShadow)return;m.receiveShadow=true;
+    if(mt.transparent||mt.opacity<1||m.userData.noCast)return;
+    if(!m.isInstancedMesh){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();m.getWorldScale(box);if(m.geometry.boundingSphere.radius*Math.max(box.x,box.y,box.z)>maxR)return;if(m.geometry.type==='PlaneGeometry'||m.geometry.type==='PlaneBufferGeometry')return;}
+    if(o.maxY){m.getWorldPosition(box);if(box.y>o.maxY)return;}m.castShadow=true;if(depth)m.customDepthMaterial=depth;});}
+  const btn=o.button;
+  function apply(first){R.shadowMap.enabled=full;L.castShadow=full;L.intensity=full&&o.intensity?o.intensity:i0;if(!full&&walk){L.position.copy(p0);L.target.position.set(0,0,0);L.target.updateMatrixWorld();}R.setPixelRatio(full?fullPR:Math.min(1,fullPR));
+    if(!first)scene.traverse(m=>{if(m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.needsUpdate=true);});
+    R.shadowMap.needsUpdate=true;if(!first&&o.resize)o.resize();else if(!first)window.dispatchEvent(new Event('resize'));
+    if(btn){btn.textContent=full?'Graphics: full':'Graphics: light';btn.setAttribute('aria-pressed',String(full));btn.title='Switch to '+(full?'light graphics if this device is slow':'full graphics with shadows');}}
+  function set(f,save){full=f;if(save){saved=f?'full':'light';try{localStorage.setItem(KEY,saved);}catch(e){}}apply();}
+  if(btn)btn.addEventListener('click',e=>{e.stopPropagation();set(!full,true);});
+  let n=0,t0=0,slow=0,done=false;const cp=new T.Vector3(),lp=new T.Vector3(1e9,0,0),fw=new T.Vector3();
+  const r0=R.render;R.render=function(sc,cam){
+    if(sc===scene&&!R.getRenderTarget()){
+      if(n%60===0)tag();
+      if(full){if(walk){cam.getWorldPosition(cp);cam.getWorldDirection(fw);cap.value=cp.y+(o.headroom||2);fw.y=0;cp.addScaledVector(fw.normalize(),half*.55);cp.y-=1.6;
+          if(cp.distanceToSquared(lp)>.6||n%(o.every||6)===0){lp.copy(cp);const q=half*2/s.mapSize.x*8;cp.set(Math.round(cp.x/q)*q,cp.y,Math.round(cp.z/q)*q);place(cp);R.shadowMap.needsUpdate=true;}}
+        else if(n%(o.every||2)===0)R.shadowMap.needsUpdate=true;}
+      n++;const now=performance.now();
+      /* no saved choice: if this device averages under ~22 frames a second, drop to light by itself */
+      if(!done&&!saved&&full&&!document.hidden){if(n===40){t0=now;slow=0;}else if(n>40){if(now-t0>4000||n===130){if((now-t0)/(n-40)>45)set(false);done=true;}}}
+    }
+    return r0.call(R,sc,cam);};
+  if(!walk)place(c0);apply(true);
+  return{set,get full(){return full;}};
+}
+const bizGfx=BizGfx({THREE,renderer,scene,light:moon,mode:'walk',half:17,dir:[-9,20,11],intensity:1.5,maxCast:14,resize,button:(()=>{const b=document.createElement('button');b.type='button';b.id='gfxBtn';b.className='hbtn';b.style.cssText='';const q=document.querySelector('#bFull');q.insertAdjacentElement('beforebegin',b);return b;})()});
+
 const amb=new THREE.AmbientLight(0xffd9a8,0.55); scene.add(amb);
 
 /* ---------- textures ---------- */
@@ -2530,6 +2576,34 @@ body.tp #printLog::before{content:'TEACHER PREVIEW — teacher tools were used i
   const keyPrint=()=>ask(()=>{ markPreview(); doPrint('key'); });
   ['printKeyBtn','endPrint','tPrint'].forEach(id=>{ const b=document.getElementById(id); if(b){ b.onclick=keyPrint; if(id!=='tPrint') b.classList.add('gate-lock'); } });
   if(typeof teacherSkip==='function'){ const ts=teacherSkip; teacherSkip=function(){ if(!ss.get()) return; return ts.apply(this,arguments); }; }
+})();
+</script>
+<!-- Phones: start button first, briefing folded away underneath -->
+<style>
+#intro.phone{padding:8px;align-items:flex-start}#intro.phone .sheet{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
+#intro.phone .title{font-size:27px;line-height:1.05}#intro.phone .kicker{font-size:10.5px}
+#intro.phone .lead{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}#intro.phone .lead.open{display:block}
+#intro.phone .grid2{display:block}#intro.phone .field{margin-bottom:10px}#intro.phone #startBtn{width:100%;padding:15px;font-size:17px}
+.ph-more{background:none;border:0;color:var(--haz,#ffc21a);font:700 14px/1 inherit;font-family:inherit;padding:10px 0 2px;cursor:pointer;text-decoration:underline}
+.ph-fold{border:1px solid var(--line,#33404f);border-radius:10px;margin-top:10px}.ph-fold>summary{padding:14px;font-weight:700;cursor:pointer;list-style-position:inside}.ph-fold>div{padding:0 12px 12px}.ph-fold .box{margin-top:10px}
+@media print{.ph-more,.ph-fold{display:none!important}}
+</style>
+<script>
+(function(){
+  if(!window.matchMedia||!matchMedia('(max-width:760px)').matches)return;
+  var intro=document.getElementById('intro'),name=document.getElementById('teamName'),start=document.getElementById('startBtn');if(!intro||!name||!start)return;
+  intro.classList.add('phone');
+  var body=intro.querySelector('.sheet-body'),lead=intro.querySelector('.lead'),setup=name.closest('.box'),grid=setup.parentNode;
+  function fold(title){var d=document.createElement('details'),s=document.createElement('summary'),v=document.createElement('div');d.className='ph-fold';s.textContent=title;d.appendChild(s);d.appendChild(v);d.inner=v;return d;}
+  if(lead){var b=document.createElement('button');b.type='button';b.className='ph-more';b.textContent='Read the full story';b.setAttribute('aria-expanded','false');b.onclick=function(){var o=lead.classList.toggle('open');b.textContent=o?'Show less':'Read the full story';b.setAttribute('aria-expanded',String(o));};lead.insertAdjacentElement('afterend',b);}
+  var opts=fold('Game options: timer, hints and key terms'),row=start.closest('.row');
+  setup.querySelectorAll('.field').forEach(function(f){if(f.contains(name)||!f.querySelector('select'))return;opts.inner.appendChild(f);});
+  var g=document.getElementById('gfxBtn');if(g){g.className='btn ghost';opts.inner.appendChild(g);}
+  setup.appendChild(row);setup.appendChild(opts);
+  var how=fold('How to play and what it covers');grid.parentNode.insertBefore(how,grid);
+  var zones=body.querySelector('.zone-list');if(zones)how.inner.appendChild(zones);
+  Array.prototype.slice.call(grid.children).forEach(function(c){if(c!==setup)how.inner.appendChild(c);});
+  grid.parentNode.insertBefore(setup,how);if(!grid.children.length)grid.remove();
 })();
 </script>
 </body>

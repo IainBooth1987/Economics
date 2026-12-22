@@ -400,6 +400,52 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 120);
 
 scene.add(new THREE.HemisphereLight(0xd9d4ff, 0x2a1d3d, 0.3));
 const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(5,12,9); scene.add(key);
+/* ---- BIZ-OMICS graphics: soft shadows, with a lighter setting for slower laptops ---- */
+function BizGfx(o){
+  const T=o.THREE||window.THREE,R=o.renderer,scene=o.scene,L=o.light,walk=o.mode==='walk',KEY='biz-omics-gfx';
+  let saved=null;try{saved=localStorage.getItem(KEY);}catch(e){}
+  let full=saved!=='light';const fullPR=R.getPixelRatio();
+  const half=o.half||14,dir=(o.dir?new T.Vector3(...o.dir):L.position.clone()).normalize(),c0=new T.Vector3(...(o.center||[0,0,0]));
+  const i0=o.lightI||L.intensity,p0=L.position.clone();
+  R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+  const s=L.shadow;s.mapSize.set(o.map||2048,o.map||2048);Object.assign(s.camera,{left:-half,right:half,top:half,bottom:-half,near:.5,far:half*5});s.bias=o.bias||-.0006;s.normalBias=o.normalBias||.03;s.camera.updateProjectionMatrix();
+  if(L.target.parent!==scene)scene.add(L.target);
+  const cap={value:1e6};let depth=null;
+  if(walk){depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+    depth.onBeforeCompile=sh=>{sh.uniforms.uCap=cap;
+      sh.vertexShader='varying float vWy;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{vec4 wq=vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWy=(modelMatrix*wq).y;}');
+      sh.fragmentShader='uniform float uCap;varying float vWy;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(vWy>uCap)discard;');};}
+  function place(v){L.target.position.copy(v);L.position.copy(v).addScaledVector(dir,half*2.4);L.target.updateMatrixWorld();L.updateMatrixWorld();}
+  const box=new T.Vector3(),maxR=o.maxCast||half;
+  function tag(){scene.traverse(m=>{if(!m.isMesh||m.userData.gfx)return;m.userData.gfx=1;const mt=Array.isArray(m.material)?m.material[0]:m.material;
+    if(!mt||mt.isMeshBasicMaterial||mt.isShaderMaterial||m.userData.noShadow)return;m.receiveShadow=true;
+    if(mt.transparent||mt.opacity<1||m.userData.noCast)return;
+    if(!m.isInstancedMesh){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();m.getWorldScale(box);if(m.geometry.boundingSphere.radius*Math.max(box.x,box.y,box.z)>maxR)return;if(m.geometry.type==='PlaneGeometry'||m.geometry.type==='PlaneBufferGeometry')return;}
+    if(o.maxY){m.getWorldPosition(box);if(box.y>o.maxY)return;}m.castShadow=true;if(depth)m.customDepthMaterial=depth;});}
+  const btn=o.button;
+  function apply(first){R.shadowMap.enabled=full;L.castShadow=full;L.intensity=full&&o.intensity?o.intensity:i0;if(!full&&walk){L.position.copy(p0);L.target.position.set(0,0,0);L.target.updateMatrixWorld();}R.setPixelRatio(full?fullPR:Math.min(1,fullPR));
+    if(!first)scene.traverse(m=>{if(m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.needsUpdate=true);});
+    R.shadowMap.needsUpdate=true;if(!first&&o.resize)o.resize();else if(!first)window.dispatchEvent(new Event('resize'));
+    if(btn){btn.textContent=full?'Graphics: full':'Graphics: light';btn.setAttribute('aria-pressed',String(full));btn.title='Switch to '+(full?'light graphics if this device is slow':'full graphics with shadows');}}
+  function set(f,save){full=f;if(save){saved=f?'full':'light';try{localStorage.setItem(KEY,saved);}catch(e){}}apply();}
+  if(btn)btn.addEventListener('click',e=>{e.stopPropagation();set(!full,true);});
+  let n=0,t0=0,slow=0,done=false;const cp=new T.Vector3(),lp=new T.Vector3(1e9,0,0),fw=new T.Vector3();
+  const r0=R.render;R.render=function(sc,cam){
+    if(sc===scene&&!R.getRenderTarget()){
+      if(n%60===0)tag();
+      if(full){if(walk){cam.getWorldPosition(cp);cam.getWorldDirection(fw);cap.value=cp.y+(o.headroom||2);fw.y=0;cp.addScaledVector(fw.normalize(),half*.55);cp.y-=1.6;
+          if(cp.distanceToSquared(lp)>.6||n%(o.every||6)===0){lp.copy(cp);const q=half*2/s.mapSize.x*8;cp.set(Math.round(cp.x/q)*q,cp.y,Math.round(cp.z/q)*q);place(cp);R.shadowMap.needsUpdate=true;}}
+        else if(n%(o.every||2)===0)R.shadowMap.needsUpdate=true;}
+      n++;const now=performance.now();
+      /* no saved choice: if this device averages under ~22 frames a second, drop to light by itself */
+      if(!done&&!saved&&full&&!document.hidden){if(n===40){t0=now;slow=0;}else if(n>40){if(now-t0>4000||n===130){if((now-t0)/(n-40)>45)set(false);done=true;}}}
+    }
+    return r0.call(R,sc,cam);};
+  if(!walk)place(c0);apply(true);
+  return{set,get full(){return full;}};
+}
+const bizGfx=BizGfx({THREE,renderer,scene,light:key,half:9,center:[0,3,0],dir:[5,12,9],button:(()=>{const b=document.createElement('button');b.type='button';b.id='gfxBtn';b.className='btn ghost hide-sm';b.style.cssText='';const q=document.querySelector('#printBtn');q.insertAdjacentElement('beforebegin',b);return b;})()});
+
 const rim = new THREE.PointLight(0xa45cff, 1.6, 30); rim.position.set(-8,7,-4); scene.add(rim);
 const fill = new THREE.PointLight(0x7fb4ff, 0.6, 25); fill.position.set(8,3,6); scene.add(fill);
 
