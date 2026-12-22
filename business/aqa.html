@@ -1543,13 +1543,13 @@ function loadHubIndex(){
   hubReady = Promise.all(['new','cur'].map(function(spec){
     return fetch(SPEC_PAGES[spec]).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(html){
       var doc = parser.parseFromString(html, 'text/html');
-      var cards = doc.querySelectorAll('.resource-card'), free = 0;
-      cards.forEach(function(c, idx){
-        var t = c.querySelector('.resource-title'), e = c.querySelector('.resource-eyebrow'), d = c.querySelector('.resource-desc');
-        var isFree = /Free access/i.test(c.textContent); if (isFree) free++;
-        var txt = searchNormalize([t&&t.textContent, e&&e.textContent, d&&d.textContent].join(' '));
-        hubCards.push({ idx: idx, spec: spec, title: t ? t.textContent.trim() : '', eyebrow: e ? e.textContent.trim() : '', free: isFree,
-                        text: txt, words: txt.split(' ').filter(Boolean) });
+      // The spec pages keep their resources in a list called shop-data
+      var cards = [], free = 0;
+      JSON.parse(doc.getElementById('shop-data').textContent).groups.forEach(function(g){ g.secs.forEach(function(s){ s.items.forEach(function(i){ cards.push(i); }); }); });
+      cards.forEach(function(c){
+        var isFree = !c.p; if (isFree) free++;
+        var txt = searchNormalize([c.t, c.e, c.d].join(' '));
+        hubCards.push({ spec: spec, title: c.t, eyebrow: c.e || '', free: isFree, text: txt, words: txt.split(' ').filter(Boolean) });
       });
       return { spec: spec, count: cards.length, free: free };
     });
@@ -1584,7 +1584,7 @@ function runSearch(rawValue){
       if (!groups[g[0]].length) return;
       html += '<li class="hr-group">' + g[1] + ' &middot; ' + groups[g[0]].length + '</li>';
       groups[g[0]].forEach(function(c){
-        html += '<li><a href="' + SPEC_PAGES[c.spec] + '?card=' + c.idx + '"><span class="hr-main"><span class="hr-title">' + esc(c.title) + '</span><div class="hr-eyebrow">' + esc(c.eyebrow) + '</div></span>' +
+        html += '<li><a href="' + SPEC_PAGES[c.spec] + '?item=' + encodeURIComponent(c.title) + '"><span class="hr-main"><span class="hr-title">' + esc(c.title) + '</span><div class="hr-eyebrow">' + esc(c.eyebrow) + '</div></span>' +
                 (c.free ? '<span class="spec-tag free">FREE</span>' : '') + '<span class="spec-tag ' + g[2] + '">' + (c.spec === 'new' ? '7138' : '7132') + '</span><span class="go">&rarr;</span></a></li>';
       });
     });
