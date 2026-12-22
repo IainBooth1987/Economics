@@ -30,8 +30,8 @@ const CORE_FILES = [
   '/manifest.webmanifest'
 ];
 
-// Third-party hosts whose files are safe to keep (fonts).
-const CACHEABLE_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+// Third-party hosts whose files are safe to keep. None: fonts now come from /fonts/.
+const CACHEABLE_HOSTS = [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

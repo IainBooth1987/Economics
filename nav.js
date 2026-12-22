@@ -104,10 +104,10 @@ const CATEGORY_COLOURS = {
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
   // ---- Fonts (only if the page hasn't loaded them already) ----
-  if (!document.querySelector('link[href*="Space+Grotesk"]')) {
+  if (!document.querySelector('link[href*="/fonts/fonts.css"]')) {
     var f = document.createElement("link");
     f.rel = "stylesheet";
-    f.href = "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@600&display=swap";
+    f.href = "/fonts/fonts.css";
     document.head.appendChild(f);
   }
 
