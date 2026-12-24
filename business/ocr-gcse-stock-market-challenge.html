@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Market Challenge | OCR GCSE Business (J204) | BIZ-OMICS</title>
+<meta name="description" content="Trade shares in public limited companies on a live classroom market. React to news about growth, objectives and stakeholders, and vote as a shareholder. OCR GCSE Business (J204), Unit 1.">
+<link rel="canonical" href="https://biz-omics.co.uk/business/ocr-gcse-stock-market-challenge.html">
+<!-- BIZ-OMICS app support -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#070b16">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="/pwa.js" defer></script>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/bizomics.css">
+<link rel="stylesheet" href="/business/ocr-gcse-tools.css">
+<style>
+main.cp{max-width:1280px;}
+#app{--bg:#0a0d12;--surface:#11161d;--raise:#19202a;--border:#26303d;--text:#e8edf3;--muted:#95a3b5;--c:#3b82f6;--cs:#17243a;--ci:#8fbcff;--ok:#2ecc8f;--no:#ff6b6b;--am:#ffb224;background:var(--bg);color:var(--text);border:1px solid #26303d;border-radius:16px;color-scheme:dark;}
+#app .num{font-variant-numeric:tabular-nums;}#app>.pad{padding:1rem;}#app .q{background:var(--surface);}
+.good{color:var(--ok)!important;}.bad{color:var(--no)!important;}.steps{font-size:.9rem!important;font-weight:600;color:var(--ci);margin:0 0 .5rem!important;}.wk{margin:.5rem 0 0;padding-left:1.2rem;font-weight:400;line-height:1.6;}
+.b:disabled{opacity:.4;cursor:not-allowed;}
+/* price ticker */
+.tape{overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--border);background:#06080b;border-radius:16px 16px 0 0;font-size:.9rem;font-weight:600;}
+.tape div{display:inline-block;padding:.5rem 0;animation:tape 45s linear infinite;}.tape span{margin:0 1.1rem;}.tape i{font-style:normal;margin-left:.4rem;}@keyframes tape{to{transform:translateX(-50%);}}
+/* status bar */
+.st{position:sticky;top:66px;z-index:60;background:var(--surface);border-bottom:1px solid var(--border);}
+.st .r{display:flex;align-items:center;gap:.3rem 1.4rem;padding:.55rem 1rem;flex-wrap:wrap;}.st .r>div{font-size:.8rem;color:var(--muted);line-height:1.25;}.st .r b{display:block;font:700 1.12rem var(--ff-head);color:var(--text);}.st .sp{flex:1;}
+.st .b{min-height:44px;padding:.3rem .85rem;font-size:.88rem;}
+.st .msg{display:block;width:100%;padding:.45rem 1rem;text-align:left;border:0;border-top:1px solid var(--border);background:none;color:var(--text);font-size:.92rem;font-weight:600;cursor:pointer;min-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.st .msg.hot{background:#8f1d1d;color:#fff;}
+.st .tm{height:4px;background:var(--border);}.st .tm i{display:block;height:100%;width:0;background:var(--am);}
+/* screen */
+.scr{display:grid;grid-template-columns:320px minmax(0,1fr) 300px;gap:.75rem;padding:.75rem;align-items:start;}
+.pn{background:var(--surface);border:1px solid var(--border);border-radius:12px;min-width:0;}.pn>h3{margin:0;padding:.65rem .9rem;font-size:.95rem;border-bottom:1px solid var(--border);}
+.nw{grid-column:2;grid-row:1;}.cw{grid-column:2;grid-row:2;}.wl{grid-column:1;grid-row:1/span 3;}.rt{grid-column:3;grid-row:1/span 3;display:grid;gap:.75rem;}
+.nw .in1{padding:.9rem 1rem;}.nw h2{font-size:1.25rem;margin:.55rem 0 .4rem;line-height:1.25;}.nw p{margin:0 0 .7rem;line-height:1.55;font-size:1rem;}.nw .fl{display:inline-block;margin:0 .6rem 0 0;padding:.2rem .55rem;border-radius:5px;background:#c62828;color:#fff;font-size:.85rem;font-weight:700;}.nw .fl.w{background:#23405f;}.nw .who{color:var(--muted);font-size:.9rem;font-weight:600;}
+.call{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:0;}.call button{min-height:50px;font-size:1rem;font-weight:700;border-radius:10px;border:1px solid var(--border);background:var(--raise);color:var(--text);cursor:pointer;}.call button:disabled{cursor:default;opacity:.55;}.call button[aria-pressed=true]{opacity:1;border-color:var(--am);box-shadow:0 0 0 1px var(--am);}.nw .big{font:700 1.7rem var(--ff-head);margin-right:.4rem;}
+.nw dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem .9rem;margin:.2rem 0 0;font-size:.95rem;line-height:1.45;}.nw dt{font-weight:700;}.nw dd{margin:0;color:#c9d3df;}
+/* chart */
+.cw .hd{display:flex;flex-wrap:wrap;gap:.1rem 1rem;align-items:baseline;padding:.75rem 1rem .1rem;}.cw .hd h2{margin:0;font-size:1.2rem;}.cw .hd .pz{font:700 1.5rem var(--ff-head);margin-left:auto;}.cw .ab{padding:0 1rem;margin:0;color:var(--muted);font-size:.9rem;line-height:1.45;}
+.cw svg{display:block;width:100%;height:240px;font:600 12px Inter,system-ui,sans-serif;}.cw svg text{fill:var(--muted);}.cw .ft{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;padding:.1rem 1rem .8rem;font-size:.86rem;color:var(--muted);}.cw .ft button{min-height:40px;padding:.2rem .8rem;border-radius:8px;border:1px solid var(--border);background:var(--raise);color:var(--text);font-size:.86rem;font-weight:600;cursor:pointer;}
+.bs{padding:0 1rem .5rem;font-size:.88rem;font-weight:600;}.bs .m{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--no);margin:.3rem 0 0;}.bs .m i{display:block;background:var(--ok);transition:width .4s;}.bs .l{display:flex;justify-content:space-between;}
+/* order form */
+.od{padding:.8rem .9rem .95rem;}.od .sd{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin:0 0 .7rem;}.od .sd button{min-height:46px;font-size:1rem;font-weight:700;color:var(--muted);background:var(--raise);border:1px solid var(--border);border-radius:9px;cursor:pointer;}.od .sd .on1{background:#0f7a52;border-color:#0f7a52;color:#fff;}.od .sd .on0{background:#b42f2f;border-color:#b42f2f;color:#fff;}
+.od .qt{display:grid;grid-template-columns:48px 1fr 48px;gap:.4rem;}.od .qt button,.od .pcs button{min-height:46px;font-size:1.15rem;font-weight:700;color:var(--text);background:var(--raise);border:1px solid var(--border);border-radius:9px;cursor:pointer;}.od .qt input{width:100%;min-width:0;text-align:center;font-size:1.15rem;font-weight:700;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:9px;}.od label{display:block;font-size:.88rem;font-weight:600;color:var(--muted);margin:0 0 .3rem;}
+.od .pcs{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin:.4rem 0 .7rem;}.od .pcs button{font-size:.9rem;min-height:44px;}.od p{margin:0 0 .7rem;font-size:.95rem;line-height:1.45;min-height:2.8em;}.od .go{width:100%;min-height:52px;font-size:1.05rem;font-weight:700;color:#fff;background:#0f7a52;border:0;border-radius:10px;cursor:pointer;}.od .go.s{background:#b42f2f;}.od .go:disabled{opacity:.4;cursor:not-allowed;}
+/* lists */
+.ro{display:grid;grid-template-columns:minmax(0,1fr) 58px 66px;gap:.1rem .6rem;align-items:center;width:100%;min-height:58px;padding:.45rem .9rem;text-align:left;color:var(--text);background:none;border:0;border-bottom:1px solid var(--border);cursor:pointer;font-size:.95rem;}.ro:last-child{border-bottom:0;}.ro:hover{background:var(--raise);}.ro[aria-pressed=true]{background:var(--cs);box-shadow:inset 3px 0 0 var(--am);}.ro b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.ro small{color:var(--muted);font-size:.84rem;}.ro .p{text-align:right;font-weight:700;border-radius:5px;padding:.15rem .3rem;margin-right:-.3rem;}.ro .c{text-align:right;font-weight:600;font-size:.88rem;}.ro:disabled{opacity:.5;cursor:default;}
+.fu{animation:fu .7s;}.fd{animation:fd .7s;}@keyframes fu{from{background:#0f7a52;}}@keyframes fd{from{background:#b42f2f;}}
+.tl{list-style:none;margin:0!important;padding:.2rem .9rem .5rem!important;}.tl li{display:flex;gap:.6rem;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--border);font-size:.95rem;line-height:1.3;}.tl li:last-child{border:0;}.tl li>b:last-child{margin-left:auto;}.tl .me{color:var(--am);font-weight:700;}.tl small{display:block;color:var(--muted);font-weight:400;font-size:.84rem;}
+.emp{padding:.8rem .9rem;margin:0;color:var(--muted);font-size:.92rem;line-height:1.5;}
+.hud{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:0 0 1rem;}.hud div{padding:.7rem .8rem;border:1px solid var(--border);border-radius:12px;background:var(--raise);}.hud span{display:block;font-size:.82rem;color:var(--muted);}.hud b{font:700 1.25rem var(--ff-head);}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start;}.set select{width:13rem;}.nar{max-width:860px;margin:0 auto;}
+.bd{list-style:none;padding:0!important;margin:0 0 1rem;}.bd li{display:flex;gap:1rem;align-items:center;padding:.6rem .2rem;border-bottom:1px solid var(--border);font-size:1.15rem;}.bd li b{margin-left:auto;}.bd li span{width:1.8rem;color:var(--muted);}
+@media(max-width:1080px){.scr{grid-template-columns:minmax(0,1fr) 300px;}.nw{grid-column:1/-1;grid-row:1;}.cw{grid-column:1;grid-row:2;}.rt{grid-column:2;grid-row:2/span 2;}.wl{grid-column:1;grid-row:3;}}
+.jump{display:none!important;}
+@media(max-width:740px){.st .ck{display:none;}.jump{display:flex!important;width:100%;margin-top:.6rem;}.st .r{flex-wrap:nowrap;}main.cp{padding-left:.6rem;padding-right:.6rem;}.scr{grid-template-columns:minmax(0,1fr);padding:.6rem;}.nw,.cw,.wl,.rt{grid-column:1;grid-row:auto;}.nw{order:1}.cw{order:2}.rt{display:contents;}.rt .od1{order:3}.wl{order:4}.rt .my{order:5}.rt .tr1{order:6}.two{grid-template-columns:1fr;}.st .r{gap:.3rem 1rem;padding:.5rem .8rem;}.st .r b{font-size:1rem;}.st .r>div{font-size:.75rem;}.cw svg{height:200px;}.hud b{font-size:1.05rem;}#app>.pad{padding:.6rem;}}
+@media(prefers-reduced-motion:reduce){.tape div{animation:none;}.fu,.fd{animation:none;}}
+</style>
+<script src="/business/ocr-gcse-lock.js" data-pw="BIZ-ISM-5T9H2026" data-unit="activity"></script>
+</head>
+<body>
+<script src="/site-bar.js"></script>
+<div class="bg-fx"><div class="glow glow-a"></div><div class="glow glow-b"></div></div>
+<main class="page cp">
+  <h1>Stock Market Challenge</h1>
+  <p class="lead">Trade shares on a live market. React when news breaks, vote as a shareholder and try to beat the other traders. OCR GCSE Business, Unit 1.</p>
+  <div id="app"></div>
+</main>
+<script src="/site-bar.js" data-part="footer"></script>
+<script src="/business/ocr-gcse-sim.js"></script>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, app = $('app'), O = window.OCRSIM, m = O.m, n = O.n, top = O.top, START = 10000, DAYS = 8, BONUS = 100, STEP = 500;
+  function p2(x) { return '£' + x.toFixed(2); }
+  function pc(x) { return (x > 0 ? '+' : x < 0 ? '−\u2060' : '') + Math.abs(x).toFixed(1) + '%'; }
+  // Companies: [name, what it does, price of a share, how much it moves on a day without news, short code, about]
+  var C = [
+    ['Loaf & Larder plc', 'Bakery shops', 4, 2, 'LOAF', 'A sole trader opened the first bakery in 1988. It now has 140 shops. Main objective: growth.'],
+    ['Voltaway plc', 'Electric bikes', 6, 4, 'VOLT', 'Its founder is an entrepreneur who built the first bike in a garage. It made a loss last year.'],
+    ['Pennyfold plc', 'Supermarkets', 5, 1.5, 'PENY', 'One of the largest supermarket businesses in the UK. Main objective: market share.'],
+    ['Tidewater Hotels plc', 'Seaside hotels', 8, 2.5, 'TIDE', 'It began as a partnership between two sisters and now has 45 hotels. Main objective: growth.'],
+    ['Pixel Harbour plc', 'Video games', 10, 4, 'PIXL', 'It sells only a few games, so each new product matters. Main objective: profit.'],
+    ['Larkfield Farms plc', 'Fruit and vegetables', 2.5, 1.5, 'LARK', 'It supplies shops, schools and hospitals from 60 farms. Main objective: profit.'],
+    ['Threadwell plc', 'Clothing shops', 3, 3, 'THRD', 'An established business with 90 shops, but its sales have been falling. Main objective: profit.'],
+    ['Bounceback Gyms plc', 'Gyms', 2, 3, 'BNCE', 'It opened 50 gyms in three years. Not all of them are busy. Main objective: growth.'],
+    ['Fernway Toys plc', 'Toys', 5, 3.5, 'FERN', 'It was a private limited company until day 3. Main objective: growth.']
+  ];
+  // Stories. c = company, h = headline, s = story, e = change in price (%), k = part of Unit 1, w = why, st = stakeholders [who, effect], q = [question, right answer, three wrong answers],
+  // vote = [what shareholders vote on, change in price if they say no, why], now = 1 if the price changes as soon as the news breaks
+  var A = [[
+    { c: 0, h: 'Loaf & Larder to open 25 new shops', s: 'There are queues outside most of its bakeries every morning. The business has already saved enough money to pay for all 25 shops.', e: 14, k: '1.6 Organic growth', w: 'The queues show that there is demand for more shops, and it has the money to pay for them. More customers should mean more profit for shareholders.', st: [['Employees', 'There will be more jobs and more chances of promotion.'], ['Local community', 'New shops open on high streets, but there may be more traffic.']], q: ['What type of growth is Loaf & Larder using?', 'Organic growth', ['A horizontal merger', 'A takeover', 'Diversification']] },
+    { c: 0, h: 'Loaf & Larder to open 60 new shops in a year', s: 'The business will have to borrow £40 million to pay for them. Last month it closed two shops because they did not have enough customers.', e: -12, k: '1.6 Organic growth', w: 'Growth is only worth the risk if there are enough customers. The business is already closing shops, and it will now have a large loan to repay.', st: [['Suppliers', 'They could sell more flour, but they may worry about being paid.'], ['Employees', 'There will be more jobs, but only if the new shops do well.']], q: ['Why is opening new shops an example of organic growth?', 'The business grows by itself, without joining another business', ['The business sells healthier products than it did before', 'The business buys a competitor that already has shops', 'The business joins another business to share its costs']] }
+  ], [
+    { c: 4, h: 'New game sells two million copies in a week', s: 'Pixel Harbour spent three years developing it. Players say that it is the best game of the year, and the business is already working on the next one.', e: 20, k: '1.6 Developing new products', w: 'Developing a new product is a way to grow. It has brought in new customers and a lot of revenue.', st: [['Customers', 'They have a new game that meets their needs.'], ['Employees', 'Their jobs are safer when products sell well.']] },
+    { c: 4, h: 'Pixel Harbour delays its only new game', s: 'Customers were told that they would have the game this month. They must now wait another year. Some have asked for their money back.', e: -16, k: '1.6 Developing new products', w: 'The business has no other new product to sell this year, so its revenue is likely to fall. Unhappy customers may choose a competitor.', st: [['Customers', 'They are disappointed, and some have asked for refunds.'], ['Owners', 'They will wait longer to get a reward for the money they invested.']] }
+  ], [
+    { c: 2, h: 'Pennyfold starts a price war', s: 'It has cut the price of 500 products because its objective is to increase market share. A larger supermarket says that it will match every cut. Pennyfold expects to make less profit this year.', e: -9, k: '1.4 Objectives: market share and profit', w: 'Lower prices may not win many customers if a larger competitor matches them. Pennyfold will earn less from each sale, so its profit is likely to fall.', st: [['Customers', 'They pay less for their shopping.'], ['Suppliers', 'Pennyfold may ask them to accept lower prices.']], q: ['Which objective is Pennyfold aiming for by cutting its prices?', 'Market share', ['Survival', 'Providing a service', 'A higher profit this year']] },
+    { c: 2, h: 'Pennyfold wins customers from its competitors', s: 'Six months ago, its market share was 12%. Its sales are now £6 billion in a market worth £40 billion. Profit has gone up too.', e: 12, k: '1.4 Objectives: market share and profit', w: 'Its market share is now £6 billion ÷ £40 billion × 100 = 15%. It has met its objective and increased its profit at the same time.', st: [['Owners', 'A higher profit is a reward for their risk.'], ['Suppliers', 'They receive larger orders.']], q: ['Pennyfold’s sales are £6 billion in a market worth £40 billion. What is its market share?', '15%', ['6%', '24%', '6.7%']] }
+  ], [
+    { c: 1, h: 'Voltaway changes its objective from survival to profit', s: 'After five years of losses, it has made a profit of £3 million. It has orders for the next nine months.', e: 18, ob: 'profit', k: '1.4 How objectives change', w: 'Objectives change as a business evolves. Voltaway no longer has to worry about survival, so shareholders can expect a reward.', st: [['Employees', 'Their jobs are more secure.'], ['Suppliers', 'They can be more confident that they will be paid.']] },
+    { c: 3, h: 'Tidewater puts growth before profit', s: 'It will spend all of this year’s profit on 12 new hotels. Half of the rooms in its present hotels are empty.', e: -11, k: '1.4 Why objectives differ', w: 'Growth will not help if the new hotels are empty too. Its managers want a larger business, but its shareholders want a reward for their money.', st: [['Owners', 'They will not get a share of the profit this year.'], ['Local community', 'New hotels could bring jobs and visitors.']] }
+  ], [
+    { c: 8, h: 'Fernway Toys sells shares to the public for the first time', s: 'It was a private limited company until today. Its business plan includes research with 4,000 parents, the cost of every resource it needs, and how it will use the £50 million that it raises. Three large shops have already placed orders.', e: 22, k: '1.2 The usefulness of a business plan', w: 'The plan shows that there is a market and that the business knows what resources it needs. Planning reduces risk, so more people want to buy its shares.', st: [['Owners', 'They have raised finance, but they now share control with new shareholders.'], ['Customers', 'Parents have been asked what they want.']], q: ['What can a public limited company do that a private limited company cannot?', 'Sell its shares to the general public', ['Give its owners limited liability', 'Employ more than 50 people', 'Make a business plan']] },
+    { c: 8, h: 'Fernway Toys sells shares to the public for the first time', s: 'It was a private limited company until today. Its business plan says that “everyone will want our toys”. It does not mention any market research. It says that the cost of a new factory will be worked out later.', e: -24, k: '1.2 The usefulness of a business plan', w: 'A good plan identifies the market and the resources needed. This one does neither, so investing in the business is a big risk.', st: [['Owners', 'They have raised finance, but the new shareholders have already lost money.'], ['Customers', 'Nobody has asked them which toys they want.']], q: ['What is missing from Fernway’s business plan?', 'Evidence about its market and the cost of its resources', ['The number of shareholders that it will have in the future', 'A promise that the business will definitely make a profit', 'The name of every customer who will buy a toy this year']] }
+  ], [
+    { c: 5, h: 'Larkfield Farms wins its biggest order', s: 'A large supermarket has agreed to buy all of its carrots, peas and potatoes from Larkfield for the next five years. The farms will need to increase their output.', e: 10, k: '1.6 Gaining customers and increasing output', w: 'Gaining a customer and increasing output are both ways to grow. A five-year agreement also makes its revenue more certain.', st: [['Customers', 'The supermarket knows where its vegetables will come from.'], ['Employees', 'More workers will be needed on the farms.']] },
+    { c: 5, h: 'Supermarket stops buying from Larkfield Farms', s: 'The supermarket used to buy 40% of everything that Larkfield grew. It says that too many vegetables arrived damaged.', e: -17, k: '1.5 The effect of customers', w: 'Customers are stakeholders who can have a big effect on a business. Larkfield has lost the customer that bought 40% of its crops.', st: [['Customers', 'They used their power to buy from somebody else.'], ['Employees', 'Some may lose their jobs if less food is grown.']] }
+  ], [
+    { c: 0, h: 'Employees stop work at Loaf & Larder', s: 'They asked for higher pay, but the managers said no. Its shops will now be closed every Saturday, which is their busiest day.', e: -12, k: '1.5 The effect of employees', w: 'Employees are internal stakeholders. By refusing to work, they can reduce revenue and put pressure on the business to change its mind.', st: [['Employees', 'They lose a day’s pay each week, but they may get a pay rise in the end.'], ['Customers', 'They cannot shop on a Saturday, so they may go to a competitor.']], q: ['Which stakeholders are internal?', 'Owners and employees', ['Customers and suppliers', 'The government and the local community', 'Suppliers and employees']] },
+    { c: 0, h: 'Loaf & Larder gives every employee a pay rise', s: 'It will cost £7 million a year. However, the business has been spending £12 million a year on replacing employees who leave.', e: 8, k: '1.5 The effect on employees', w: 'If fewer employees leave, the business could save more than the £7 million that it spends. What is good for employees can also be good for shareholders.', st: [['Employees', 'They earn more, so they are more likely to stay.'], ['Customers', 'They are served by more experienced employees.']], q: ['Which objective are employees most likely to have?', 'Fair pay and a secure job', ['The lowest possible prices', 'The highest possible market share', 'Being paid on time for supplies']] }
+  ], [
+    { c: 3, h: 'Local people stop Tidewater’s new hotel', s: 'More than 9,000 people signed a letter to say that the hotel would spoil the beach. The council has refused to let it be built. Tidewater has already spent £15 million on the land.', e: -10, k: '1.5 The effect of the local community', w: 'The local community is an external stakeholder. It does not own any of the business, but it can still have an effect on its plans.', st: [['Local community', 'They have kept their beach, but the new jobs will not be created.'], ['Owners', 'The business has spent £15 million and has nothing to show for it yet.']] },
+    { c: 5, h: 'Government to buy more food from British farms', s: 'Schools and hospitals will have to buy more of their fruit and vegetables from farms in the UK. Larkfield is one of the largest.', e: 13, k: '1.5 The effect of the government', w: 'The government is an external stakeholder. Its decisions can create new customers for a business.', st: [['Government', 'It wants businesses to employ people and pay tax.'], ['Employees', 'There could be more work on the farms.']] }
+  ], [
+    { c: 2, h: 'Pennyfold wants to take over the business that makes its crisps', s: 'It would pay £70 million for the factory. Making its own crisps should save Pennyfold £20 million every year.', vote: ['Should Pennyfold take over the crisp factory?', -4, 'Shareholders voted against the takeover, so Pennyfold will not save £20 million a year. Some people sold their shares because they had expected more profit.'], e: 9, k: '1.6 Vertical takeover', w: 'The two businesses are at different stages of making and selling the same product, so this is vertical growth. The savings would pay for the takeover in less than four years.', st: [['Suppliers', 'Other crisp makers may lose Pennyfold as a customer.'], ['Customers', 'Crisps could become cheaper.']], q: ['A supermarket takes over a business that makes crisps. What type of growth is this?', 'Vertical', ['Horizontal', 'Organic', 'Diversification']] },
+    { c: 2, h: 'Pennyfold wants to take over a theme park', s: 'It would pay £400 million for Thunder Valley. Pennyfold has never run a theme park. Thunder Valley made a loss last year.', vote: ['Should Pennyfold take over the theme park?', 5, 'Shareholders voted against the takeover. They own the business, so they can stop a decision that they think is too much of a risk.'], e: -14, k: '1.6 Diversification', w: 'Moving into a completely different market is diversification. It can spread risk, but Pennyfold has no experience of theme parks and has paid a lot for one that makes a loss.', st: [['Owners', 'Their money is being used for something very different from supermarkets.'], ['Employees', 'Theme park workers may worry about changes made by the new owner.']], q: ['A supermarket takes over a theme park. What type of growth is this?', 'Diversification', ['Horizontal', 'Vertical', 'Organic']] }
+  ], [
+    { c: 4, h: 'Pixel Harbour to merge with Tall Tree Games', s: 'Both businesses make games, and both made a profit last year. They have agreed to join together. They will share an office and work on larger games.', e: 13, k: '1.6 Horizontal merger', w: 'The two businesses do the same thing, so this is a horizontal merger. There is one less competitor, and they can share their costs and ideas.', st: [['Employees', 'Some may lose their jobs, because one office needs fewer people.'], ['Customers', 'They may get better games, but they will have less choice.']] },
+    { c: 1, h: 'Voltaway takes over a competitor', s: 'It will pay £200 million for Pedalflash, which also makes electric bikes. Last month, Pedalflash had to mend 30,000 bikes because their brakes did not work.', e: -15, k: '1.6 Horizontal takeover', w: 'A horizontal takeover can increase market share. However, Voltaway has paid a lot for a business with a poor reputation, and it now has to put its problems right.', st: [['Customers', 'They have one less brand to choose from.'], ['Employees', 'Some jobs may go, because the new business does not need two of every team.']] }
+  ], [
+    { c: 1, h: 'Voltaway spots an opportunity in hospitals', s: 'Its founder noticed that nurses were walking up to 10 miles during a shift. She designed a small electric bike for long corridors. Hospitals have already ordered 10,000.', e: 17, k: '1.1 Spotting an opportunity', w: 'An entrepreneur spots a need that nobody is meeting and develops an idea to satisfy it. The orders show that customers want this one.', st: [['Customers', 'Hospitals get a product that meets their needs.'], ['Suppliers', 'They will receive more orders for parts.']], q: ['Which characteristic of an entrepreneur did Voltaway’s founder show by designing a new type of bike?', 'Creativity', ['Limited liability', 'Market share', 'Survival']] },
+    { c: 1, h: 'Voltaway wants to build the first flying bike', s: 'Its founder would spend almost all of the business’s money on it. The bike has not been tested. Nobody has asked customers whether they would buy one.', vote: ['Should Voltaway build the flying bike?', 4, 'Shareholders voted against the idea, so the business keeps its money. The founder is a risk taker, but shareholders can decide that a risk is too great.'], e: -19, k: '1.1 Risk and reward', w: 'Entrepreneurs take risks because they hope for a reward. This risk is very large, because nobody knows whether the bike will work or whether people want it.', st: [['Owners', 'They could earn a large reward or lose most of their money.'], ['Employees', 'Their jobs depend on one product.']], q: ['What is a possible reward for an entrepreneur who takes a risk?', 'Profit', ['Unlimited liability', 'A loan from a bank', 'More competitors']] }
+  ], [
+    { c: 3, h: 'Larger hotel business wants to take over Tidewater', s: 'It has offered to pay shareholders 30% more than the present price of each share. Tidewater’s managers say that shareholders should accept.', vote: ['Should shareholders accept the offer?', 7, 'Shareholders said no, so the takeover will not go ahead. The price still went up a little, because a different business might make a better offer.'], e: 28, k: '1.6 Takeover', w: 'In a takeover, one business buys another. The price has gone up because the buyer has offered shareholders more than their shares were worth.', st: [['Owners', 'Shareholders can sell their shares for more than they were worth yesterday.'], ['Employees', 'Some may lose their jobs if the new owner makes changes.']] },
+    { c: 5, h: 'Larkfield Farms merger is called off', s: 'It had planned to join together with another large farming business to save money. The two sets of owners could not agree on who would run the new business.', e: -9, k: '1.6 Merger', w: 'In a merger, two businesses agree to become one. Both sets of owners have to agree, and shareholders will not now get the savings they expected.', st: [['Employees', 'Their jobs are safer, because the farms will stay separate.'], ['Owners', 'They keep control of the business, but costs will not fall.']] }
+  ]];
+  // Two businesses are struggling. One closes and one recovers. The clues are in the first story.
+  var F = {
+    bad: { 6: 'Threadwell made a loss of £30 million last year. It owes its suppliers £90 million and has enough money for about two months. Three banks have refused to lend to it.', 7: 'Bounceback made a loss of £25 million last year. It owes landlords and suppliers £60 million and has enough money for about two months. It has not said what it will do next.' },
+    ok: { 6: 'Threadwell made a loss of £8 million last year. It has closed its 20 worst shops, owes very little and has enough money for more than a year. Its new business plan explains how it will make a profit again.', 7: 'Bounceback made a loss of £6 million last year. It has closed its 15 emptiest gyms, owes very little and has enough money for more than a year. Its new business plan explains how it will make a profit again.' }
+  };
+  function nm(c) { return C[c][0].replace(' plc', ''); }
+  function warn(c, bad) {
+    return { c: c, h: nm(c) + ': our objective is now survival', s: F[bad ? 'bad' : 'ok'][c], e: bad ? -26 : -14, ob: 'survival', k: '1.4 Objectives: survival', w: bad ? 'A business that is losing money may have to put survival before profit. ' + nm(c) + ' owes a lot and will soon run out of money, so the risk to shareholders is very high.' : 'A loss is bad news, so the price fell. However, ' + nm(c) + ' owes little and has a clear plan, so it has a good chance of survival.', st: [['Employees', 'They are worried about losing their jobs.'], ['Suppliers', bad ? 'They may not be paid what they are owed.' : 'They want to know that they will still be paid.']], q: bad ? ['Why might survival become the main objective of an established business?', 'It is making a loss and may run out of money', ['It has the largest market share in its market', 'It has more customers than it can serve', 'It has just made its highest ever profit']] : null };
+  }
+  function outcome(c, bad) {
+    return bad ? { c: c, h: nm(c) + ' closes down', s: 'It has run out of money and cannot pay everything that it owes. Nobody can buy or sell its shares any more. ' + (c === 6 ? 'All of its shops will close.' : 'All of its gyms will close.'), e: -100, now: 1, k: '1.3 Limited liability', w: 'The shares are now worth nothing. However, shareholders have limited liability, so they only lose the money that they invested. They do not have to pay what the business owes.', st: [['Owners', 'Shareholders lose what they invested, but not their homes or savings.'], ['Suppliers', 'They may never be paid for what they have supplied.'], ['Employees', 'They lose their jobs.']], q: [nm(c) + ' closes with large debts. What can its shareholders lose?', 'Only the money that they invested in their shares', ['Everything that they own, including their homes', 'Nothing, because the business pays them back in full', 'An equal share of all the money that it owes']] }
+      : { c: c, h: nm(c) + ' makes a profit again', s: 'Its plan has worked. It made a profit of £5 million in the last six months. Its objective will now change from survival to growth.', e: 38, now: 1, ob: 'growth', k: '1.4 How objectives change', w: 'Shareholders who bought when the price was low took a risk and earned a reward. The clues were that it owed little, had money for a year and had a clear plan.', st: [['Owners', 'They are rewarded for taking a risk.'], ['Employees', 'Their jobs are safer than they were.']] };
+  }
+  var X = [
+    { q: 'Explain <b>one</b> way that limited liability protects a shareholder.', m: 2, ms: ['The shareholder can only lose the money that they invested in the business (1)', 'so they do not have to use their own savings or home to pay what the business owes (1)'] },
+    { s: 'Marlow’s Ice Cream Ltd is owned by two brothers. It sells ice cream to 300 shops. The brothers want to build a factory that costs £12 million, and they are thinking about becoming a public limited company.', q: 'Analyse <b>one</b> advantage to Marlow’s Ice Cream of becoming a public limited company.', m: 3, ms: ['It could sell shares to the general public (1)', 'which could raise the £12 million that it needs for the factory (1)', 'so it could increase its output and supply more than 300 shops, which would increase its revenue (1)'] },
+    { s: 'Hopscotch Pets Ltd owns 20 pet shops. Its revenue was £8 million in 2024 and £8.8 million in 2025. It wants to grow and has two options.<br>Option 1: open four new shops. Each one would cost £600,000.<br>Option 2: take over Paws and Claws, a competitor with eight shops, for £4 million. Its customers have complained that its shops are dirty.', q: 'Evaluate, using the data, whether Hopscotch Pets should use organic growth or external growth.', m: 9, sp: 'Knowledge 1, understanding 1, application 2, analysis 2, evaluation 3. In Paper 1, the application marks are for calculations that use the data', full: [['Organic growth is when a business grows by itself, for example by opening new shops.', 'Knowledge'], ['External growth is when a business joins with another one through a merger or takeover.', 'Understanding'], ['Four new shops would cost 4 × £600,000 = £2.4 million.', 'Application'], ['This costs less than the takeover, so there would be less risk of running out of money.', 'Analysis'], ['The takeover works out at £4 million ÷ 8 = £500,000 for each shop.', 'Application'], ['It would also remove a competitor, so Hopscotch Pets could increase its market share quickly.', 'Analysis'], ['Overall, Hopscotch Pets should use organic growth. The takeover is cheaper for each shop, but the business would have to pay for making the dirty shops better, and their poor reputation could put customers off. Hopscotch Pets is already growing without a takeover, because its revenue rose by 10% in a year. If it is not in a hurry, opening four shops of its own is safer.', 'Evaluation']] }
+  ];
+
+  var s, tick = null, B = [], snd = false, ac = null, still = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+  try { B = JSON.parse(localStorage.getItem('biz-ocr-smc-board') || '[]'); } catch (e) {}
+  function keep() { try { localStorage.setItem('biz-ocr-smc-board', JSON.stringify(B)); } catch (e) {} }
+  function clean(x) { return Math.round(x * 100) / 100; }
+  function sum(a) { return a.reduce(function (x, y) { return x + y; }, 0); }
+
+  // Sounds are off until somebody turns them on
+  function beep(f, at, len) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.0001, ac.currentTime + at); g.gain.exponentialRampToValueAtTime(.16, ac.currentTime + at + .01); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + at + len); o.start(ac.currentTime + at); o.stop(ac.currentTime + at + len + .05); }
+  function play(k) { if (!snd) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (k === 'bell') [0, .3, .6].forEach(function (x) { beep(1180, x, .9); beep(2360, x, .5); }); else if (k === 'news') { beep(660, 0, .15); beep(880, .16, .25); } else beep(520, 0, .12); } catch (e) {} }
+
+  // The news and the size of every price change come from the code, so the same code always gives the same game
+  function plan(code) {
+    var r = O.rng(code + 4100), v = A.map(function (x) { return x[Math.floor(r() * 2)]; }), b = r() < .5 ? 6 : 7, g = 13 - b;
+    var N = [[v[0], v[1]], [v[2], v[3]], [v[4], v[5]], [warn(b, 1), warn(g, 0)], [v[6], v[7]], [v[8], v[9]], [outcome(b, 1), outcome(g, 0)], [v[10], v[11]]];
+    N.forEach(function (d) { if (r() < .5) d.reverse(); });
+    var R = N.map(function (d) { return C.map(function (x, c) { var a = d.filter(function (y) { return y.c === c; })[0], z = r(); return a ? a.e : .9 + (z - .5) * 2 * x[3]; }); });
+    return { N: N, R: R, b: b, pick: N.map(function () { return r(); }) };
+  }
+  function begin(code, wait) {
+    var g = plan(code), r = O.rng(code + 77);
+    s = { code: code, wait: wait, N: g.N, R: g.R, pk: g.pick, d: 0, px: C.map(function (x) { return x[2]; }), cash: START, own: C.map(function () { return 0; }), hist: [START], right: 0, calls: 0, asked: 0, days: [], sel: 0, side: 1, line: false, qty: 0, all: false, trades: 0, votes: 0, ab: C.map(function (x) { return x[5]; }), stop: false, note: '', cd: [], nz: C.map(function () { return 0; }),
+      riv: [{ n: 'Steady Sam', t: 'Bought shares in all eight companies', cash: START, own: C.map(function () { return 0; }) }, { n: 'Risky Robin', t: 'Puts everything into one company each day', cash: START, own: C.map(function () { return 0; }) }, { n: 'Newsreader Noor', t: 'Buys when the news is good', cash: START, own: C.map(function () { return 0; }) }] };
+    // Some earlier trading, so that the charts are not empty on day 1
+    C.forEach(function (x, c) { var a = [], p = x[2], k, o; if (c < 8) for (k = 0; k < 26; k++) { o = p * (1 + (r() - .5) * x[3] * .006); a.unshift([o, Math.max(o, p) * (1 + r() * .002), Math.min(o, p) * (1 - r() * .002), p, 0]); p = o; } s.cd.push(a); });
+    for (var c = 0; c < 8; c++) { s.riv[0].own[c] = START / 8 / C[c][2]; } s.riv[0].cash = 0;
+    openDay(); top();
+  }
+  function listed(c) { return c < 8 || s.d >= 2; }
+  function alive(c) { return listed(c) && !s.dead[c] && s.px[c] > 0; }
+  function worth(o) { o = o || s; return o.cash + sum(o.own.map(function (q, c) { return q * s.now[c]; })); }
+  function rbuy(o, c, k) { var x = o.cash * k; o.cash -= x; o.own[c] += x / s.now[c]; }
+  function rsell(o) { o.cash = worth(o); o.own = o.own.map(function () { return 0; }); }
+  function big(x) { return m(Math.round(x)); }
+
+  function intro() {
+    clearInterval(tick);
+    app.innerHTML = '<div class="pad"><div class="q nar"><h2>You have £10,000 to invest</h2><p>You are about to become a shareholder. A shareholder owns part of a company. Members of the public can only buy shares in a <b>public limited company (plc)</b>.</p><ul><li>The market is live, so prices move all the time.</li><li>News breaks twice a day. Decide what it means and trade before the price changes.</li><li>If you own shares, you can vote on big decisions.</li><li>There are eight days. Try to finish ahead of three other traders.</li></ul><p>If more people want to buy a share, its price goes up. If more people want to sell, its price goes down.</p><div class="set"><label>Game code<input id="code" inputmode="numeric" value="' + (1 + Math.floor(Math.random() * 900)) + '"></label><label>Time to react to news<select id="time"><option value="15">15 seconds</option><option value="25" selected>25 seconds</option><option value="45">45 seconds</option><option value="0">Wait until I am ready</option></select></label></div><p class="note">Everyone who types the same code gets the same news, so a class can compare results.</p><div class="acts"><button class="b" id="go">Ring the opening bell</button><button class="b g" id="bd">Class board</button></div><p class="note" style="margin:1.1rem 0 0">All of the companies are made up. This is a classroom game, and nobody should use it to make real investments.</p></div></div>';
+    $('go').onclick = function () { begin(parseInt($('code').value, 10) || 1, +$('time').value); }; $('bd').onclick = function () { board(); top(); };
+  }
+
+  // ---- One day of trading ----
+  function openDay() {
+    s.dead = s.dead || {}; s.now = s.px.slice(); s.from = s.px.slice(); s.nz = C.map(function () { return 0; }); s.f = C.map(function () { return 0; }); s.i = -1; s.ph = 'open'; s.t = 6; s.k = 0; s.old = worth(); s.stop = false; s.note = ''; s.done = [];
+    if (s.d === 2) s.cd[8] = [];
+    if (!alive(s.sel)) s.sel = 0;
+    var o = s.riv[1], L = []; rsell(o); C.forEach(function (x, c) { if (alive(c)) L.push(c); }); rbuy(o, L[Math.floor(s.pk[s.d] * L.length)], 1); rsell(s.riv[2]);
+    C.forEach(function (x, c) { if (alive(c)) candle(c, true); });
+    app.innerHTML = '<div class="tape num" aria-hidden="true"><div id="tape"></div></div><div class="st"><div class="r num"><div>Day<b>' + (s.d + 1) + ' of ' + DAYS + '</b></div><div class="ck">Time<b id="clk">08:00</b></div><div>Cash<b id="cash"></b></div><div>Total<b id="tot"></b></div><span class="sp"></span><button class="b g" id="ps">Pause</button></div><button class="msg" id="msg"></button><div class="tm"><i id="tb"></i></div></div>' +
+      '<div class="scr"><section class="pn nw" id="nw" aria-live="polite"></section><section class="pn cw"><div class="hd"><h2 id="cn"></h2><span class="pz num" id="cp"></span></div><p class="ab" id="ca"></p><div id="ch"></div><div class="bs"><div class="l num"><span class="good" id="bu"></span><span class="bad" id="su"></span></div><div class="m"><i id="bb"></i></div></div><div class="ft"><button id="ln"></button><button id="sn" aria-pressed="' + snd + '">Sound ' + (snd ? 'on' : 'off') + '</button><span id="kk"></span></div></section>' +
+      '<section class="pn wl"><h3>Market</h3>' + C.map(function (x, c) { return listed(c) ? '<button class="ro num" type="button" data-c="' + c + '" id="ro' + c + '"' + (alive(c) ? '' : ' disabled') + '><span><b>' + x[0].replace(' plc', '') + '</b><small>' + x[1] + '</small></span><span class="p" id="p' + c + '"></span><span class="c" id="c' + c + '"></span></button>' : ''; }).join('') + '</section>' +
+      '<div class="rt"><section class="pn od1"><h3 id="ot"></h3><div class="od"><div class="sd"><button type="button" id="b1">Buy</button><button type="button" id="b0">Sell</button></div><label for="qt">Number of shares</label><div class="qt"><button type="button" id="mi" aria-label="Fewer">−</button><input id="qt" inputmode="numeric" autocomplete="off"><button type="button" id="pl" aria-label="More">+</button></div><div class="pcs">' + [10, 25, 50, 100].map(function (x) { return '<button type="button" data-w="' + x + '">' + (x === 100 ? 'All' : x + '%') + '</button>'; }).join('') + '</div><p id="ct" role="status"></p><button type="button" class="go" id="go"></button></div></section><section class="pn my"><h3>My shares</h3><div id="my" class="num"></div></section><section class="pn tr1"><h3>Traders</h3><ol class="tl num" id="tl"></ol></section></div></div>';
+    app.querySelectorAll('.ro').forEach(function (b) { b.onclick = function () { choose(+b.dataset.c, true); }; });
+    $('ps').onclick = function () { s.stop = !s.stop; $('ps').textContent = s.stop ? 'Carry on' : 'Pause'; msg(); };
+    $('sn').onclick = function () { snd = !snd; $('sn').textContent = 'Sound ' + (snd ? 'on' : 'off'); $('sn').setAttribute('aria-pressed', snd); play('news'); };
+    $('msg').onclick = function () { see('nw'); };
+    $('ln').onclick = function () { s.line = !s.line; chart(); };
+    $('b1').onclick = function () { side(1); }; $('b0').onclick = function () { side(0); };
+    $('qt').oninput = function () { s.all = false; s.note = ''; order(); };
+    $('mi').onclick = function () { step(-1); }; $('pl').onclick = function () { step(1); };
+    app.querySelectorAll('.pcs button').forEach(function (b) { b.onclick = function () { s.pc = +b.dataset.w; s.all = true; s.note = ''; order(); }; });
+    $('go').onclick = trade;
+    $('nw').innerHTML = '<div class="in1"><span class="fl w">Market open</span><h2 style="margin-top:.6rem">Day ' + (s.d + 1) + ' of trading has started</h2><p>' + (s.d === 2 ? 'A new company joins the market today.' : s.d ? 'Look at your shares while you wait for the news.' : 'Tap a company to see its chart. The first news story is on its way.') + '</p></div>';
+    side(1); choose(s.sel); tapeUp(); paint(); play('bell');
+    clearInterval(tick); tick = setInterval(beat, STEP);
+  }
+  function see(id) { var e = $(id); if (e) window.scrollTo({ top: e.getBoundingClientRect().top + window.pageYOffset - 66 - $('msg').parentNode.offsetHeight - 8, behavior: still ? 'auto' : 'smooth' }); }
+  function story() { return s.N[s.d][s.i]; }
+  function beat() {
+    if (!$('tape')) { clearInterval(tick); return; }
+    if (s.stop) return;
+    s.k++;
+    if (s.ph === 'open' && --s.t <= 0) news();
+    else if (s.ph === 'read' && s.wait && --s.t <= 0) react();
+    else if (s.ph === 'move') { s.t--; s.f[story().c] = 1 - Math.pow(s.t / 14, 2); if (s.t <= 0) why(); }
+    var quiet = Math.min(1, s.f.q = Math.max(s.f.q || 0, (s.i + (s.ph === 'move' || s.ph === 'why' ? 1 : .4)) / 2));
+    s.f.g = (s.f.g || 0) + (Math.max(0, quiet) - (s.f.g || 0)) * .06;
+    C.forEach(function (x, c) {
+      if (!alive(c)) return;
+      var hot = s.N[s.d].some(function (y) { return y.c === c; }), g = s.from[c] * (1 + s.R[s.d][c] / 100 * (hot ? s.f[c] : s.f.g));
+      s.nz[c] = s.nz[c] * .88 + (Math.random() - .5) * .0016 * (1.5 + x[3]);
+      var p = Math.max(.01, clean(g * (1 + s.nz[c]))), e = $('p' + c); if (e && Math.abs(p / s.now[c] - 1) > .003) { e.classList.remove('fu', 'fd'); void e.offsetWidth; e.classList.add(p > s.now[c] ? 'fu' : 'fd'); }
+      s.now[c] = p; candle(c, s.k % 5 === 0);
+    });
+    if (s.k % 6 === 0) tapeUp();
+    paint();
+  }
+  function candle(c, fresh) {
+    var a = s.cd[c], p = s.now[c], z = a[a.length - 1];
+    if (fresh || !z) { a.push([p, p, p, p, s.i < 0 && s.ph === 'open' && (!z || s.k === 0) ? s.d + 1 : 0]); if (a.length > 44) a.shift(); }
+    else { z[3] = p; z[1] = Math.max(z[1], p); z[2] = Math.min(z[2], p); }
+  }
+  function news() {
+    s.i++; var x = story(); s.ph = 'read'; s.t = s.wait * 1000 / 500; s.full = s.t; s.call = null; s.vote = null; play('news');
+    if (x.now) { s.f[x.c] = 1; if (x.e === -100) { s.lost = s.own[x.c] * s.now[x.c]; s.now[x.c] = 0; s.dead[x.c] = 1; s.own[x.c] = 0; s.riv.forEach(function (o) { o.own[x.c] = 0; }); $('ro' + x.c).disabled = true; if (s.sel === x.c) choose(s.sel === 0 ? 1 : 0); } else choose(x.c); why(); see('nw'); return; }
+    if (x.e > 0) rbuy(s.riv[2], x.c, .35);
+    if (!x.vote) s.asked++;
+    choose(x.c);
+    $('nw').innerHTML = '<div class="in1"><span class="fl">Breaking news</span><span class="who">' + C[x.c][0] + '</span><h2>' + x.h + '</h2><p>' + x.s + '</p>' + (x.vote ? '<p class="ask" style="margin-bottom:.4rem">Shareholders’ vote: ' + x.vote[0] + '</p><div class="call"><button type="button" data-v="1">Vote yes</button><button type="button" data-v="0">Vote no</button></div><p id="vt" style="margin:.6rem 0 0" role="status"></p>' : '<p class="ask" style="margin-bottom:.4rem">What will happen to the price? A correct answer wins ' + m(50) + '.</p><div class="call"><button type="button" data-v="1">It will go up</button><button type="button" data-v="0">It will go down</button></div>') + '<button type="button" class="b g jump" id="jp">Trade ' + nm(x.c) + '</button>' + (s.wait ? '' : '<div class="acts"><button type="button" class="b" id="rd">I have finished trading</button></div>') + '</div>';
+    $('nw').querySelectorAll('.call button').forEach(function (b) { b.onclick = function () { var v = +b.dataset.v; if (x.vote) { s.vote = v; } else s.call = v; $('nw').querySelectorAll('.call button').forEach(function (y) { y.setAttribute('aria-pressed', String(y === b)); }); play('tap'); voter(); }; });
+    $('jp').onclick = function () { see('ot'); };
+    if ($('rd')) $('rd').onclick = react;
+    voter(); msg(); see('nw');
+  }
+  function voter() { var x = story(), v = $('vt'), can; if (!v || s.ph !== 'read') return; can = s.own[x.c] > 0; $('nw').querySelectorAll('.call button').forEach(function (b) { b.disabled = !can; if (!can) b.setAttribute('aria-pressed', 'false'); }); if (!can) s.vote = null; v.textContent = !can ? 'Only shareholders can vote. Buy at least one share if you want a say.' : s.vote === null ? 'You own ' + n(s.own[x.c]) + ' shares. The vote is very close, so yours will decide it.' : 'You voted ' + (s.vote ? 'yes' : 'no') + '. You can still change your mind.'; }
+  function react() {
+    if (s.ph !== 'read') return; var x = story(); s.ph = 'move'; s.t = 14; s.no = !!(x.vote && s.vote === 0); if (x.vote && s.vote !== null) s.votes++; if (s.no) s.R[s.d][x.c] = x.vote[1];
+    $('nw').querySelectorAll('button').forEach(function (b) { b.disabled = true; }); if ($('rd')) $('rd').parentNode.hidden = true; if ($('vt')) $('vt').textContent = s.no ? 'Shareholders have voted no.' : s.vote === 1 ? 'Shareholders have voted yes.' : 'Shareholders have voted yes without you.'; msg();
+  }
+  function why() {
+    var x = story(), ch = s.R[s.d][x.c], ok = s.call !== null && !x.vote && !x.now && (ch > 0) === !!s.call; s.ph = 'why'; s.f[x.c] = 1; if (x.ob) { s.ab[x.c] = C[x.c][5].replace(/ (Main objective|It made a loss).*/, '') + ' Main objective now: ' + x.ob + '.'; if (s.sel === x.c) $('ca').textContent = s.ab[x.c]; } if (ok) { s.calls++; s.cash = clean(s.cash + 50); }
+    var last = s.i === 1;
+    $('nw').innerHTML = '<div class="in1"><span class="fl w">' + (x.now ? 'Breaking news' : 'What happened') + '</span><span class="who">' + C[x.c][0] + '</span><h2>' + x.h + '</h2>' + (x.now ? '<p>' + x.s + '</p>' : '') + '<p><span class="big ' + (ch > 0 ? 'good' : 'bad') + '">' + (x.e === -100 ? 'Worth nothing' : pc(ch)) + '</span>' + (x.now || x.vote ? (x.e === -100 && s.lost ? 'You lost ' + big(s.lost) + '.' : '') : s.call === null ? 'You did not make a prediction.' : ok ? 'You were right, so you win ' + m(50) + '.' : 'That was not what you predicted.') + '</p><p><b>' + x.k.slice(4) + '.</b> ' + (s.no && x.vote ? x.vote[2] : x.w) + '</p>' + (s.no && x.vote ? '' : '<dl>' + x.st.map(function (y) { return '<dt>' + y[0] + '</dt><dd>' + y[1] + '</dd>'; }).join('') + '</dl>') + '<div class="acts"><button type="button" class="b" id="nx">' + (last ? 'Ring the closing bell' : 'Wait for the next story') + '</button></div></div>';
+    s.lost = 0; s.no = false;
+    $('nx').onclick = function () { if (last) shut(); else { s.ph = 'open'; s.t = 5; $('nw').innerHTML = '<div class="in1"><span class="fl w">Market open</span><p style="margin:.7rem 0 0">Trading carries on. Another story could break at any moment.</p></div>'; msg(); } };
+    msg();
+  }
+  function msg() {
+    var e = $('msg'), h = false, t; if (!e) return;
+    if (s.stop) t = 'Paused. Prices are not moving.'; else if (s.ph === 'read') { h = true; t = 'Breaking news: ' + story().h; } else if (s.ph === 'move') t = C[story().c][0] + ' is moving now'; else if (s.ph === 'why') t = 'Read why the price changed'; else t = 'The market is open';
+    e.textContent = t; e.className = 'msg' + (h ? ' hot' : '');
+  }
+  function paint() {
+    var i, tot = worth(), left = s.ph === 'read' && s.wait ? s.t / s.full : 0, mins;
+    $('cash').textContent = m(Math.floor(s.cash)); $('tot').textContent = big(tot); $('tot').className = tot > s.hist[0] + 1 ? 'good' : tot < s.hist[0] - 1 ? 'bad' : '';
+    $('tb').style.width = left * 100 + '%'; mins = 480 + Math.round(Math.min(1, s.f.g || 0) * 500); $('clk').textContent = ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + mins % 60).slice(-2);
+    for (i = 0; i < 9; i++) if (listed(i)) { var ch = s.from[i] ? (s.now[i] / s.from[i] - 1) * 100 : 0; $('p' + i).textContent = alive(i) ? p2(s.now[i]) : 'Closed'; $('c' + i).textContent = alive(i) ? pc(ch) : ''; $('c' + i).className = 'c ' + (ch > .04 ? 'good' : ch < -.04 ? 'bad' : ''); }
+    var H = s.own.map(function (q, c) { return [q, c]; }).filter(function (x) { return x[0]; });
+    $('my').innerHTML = H.length ? '<ul class="tl">' + H.map(function (x) { return '<li><span>' + nm(x[1]) + '<small>' + n(x[0]) + ' shares</small></span><b>' + big(x[0] * s.now[x[1]]) + '</b></li>'; }).join('') + '</ul>' : '<p class="emp">You do not own any shares.</p>';
+    $('tl').innerHTML = rank().map(function (x, k) { return '<li' + (x[2] ? ' class="me"' : '') + '><span>' + (k + 1) + '</span><span>' + x[0] + (x[3] ? '<small>' + x[3] + '</small>' : '') + '</span><b>' + big(x[1]) + '</b></li>'; }).join('');
+    chart(); order(); voter();
+  }
+  function rank() { return s.riv.map(function (o) { return [o.n, worth(o), 0, o.t]; }).concat([['You', worth(), 1, '']]).sort(function (a, b) { return b[1] - a[1]; }); }
+  function tapeUp() { var h = C.map(function (x, c) { if (!alive(c)) return ''; var ch = (s.now[c] / s.from[c] - 1) * 100; return '<span>' + x[4] + ' ' + s.now[c].toFixed(2) + '<i class="' + (ch < 0 ? 'bad' : 'good') + '">' + (ch < 0 ? '▼' : '▲') + ' ' + Math.abs(ch).toFixed(1) + '%</i></span>'; }).join(''); $('tape').innerHTML = h + h; }
+  function choose(c, go) { if (!alive(c)) return; s.sel = c; s.all = false; s.note = ''; $('qt').value = ''; app.querySelectorAll('.ro').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.c === c)); }); $('cn').textContent = C[c][0]; $('ca').textContent = s.ab[c]; $('ot').textContent = 'Trade ' + nm(c); chart(); order(); if (go && window.innerWidth < 741) see('cn'); }
+  function chart() {
+    var c = s.sel, a = s.cd[c], W = $('ch').clientWidth || 340, H = window.innerWidth < 741 ? 200 : 240, R = W - 54, lo = 1e9, hi = 0, o = '', i, y, k, v, st, g;
+    a.forEach(function (x) { lo = Math.min(lo, x[2]); hi = Math.max(hi, x[1]); }); g = Math.max((hi - lo) * .12, hi * .004); lo -= g; hi += g;
+    var Y = function (p) { return 10 + (hi - p) / (hi - lo) * (H - 32); }, st1 = R / 44, X1 = function (i) { return (i + .5 + 44 - Math.max(a.length, 44) + (a.length < 44 ? 44 - a.length : 0)) * st1; }, now = s.now[c], up = now >= s.from[c], ch = s.from[c] ? (now / s.from[c] - 1) * 100 : 0;
+    st = [.01, .02, .05, .1, .2, .5, 1, 2, 5].filter(function (z) { return (hi - lo) / z <= 5; })[0] || 10;
+    for (v = Math.ceil(lo / st) * st; v < hi; v += st) o += '<line x1="0" x2="' + R + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#26303d"/>' + (Math.abs(Y(v) - Y(now)) > 13 ? '<text x="' + (R + 6) + '" y="' + (Y(v) + 4).toFixed(1) + '">' + v.toFixed(2) + '</text>' : '');
+    a.forEach(function (x, i) { if (x[4]) o += '<line x1="' + (X1(i) - st1 / 2).toFixed(1) + '" x2="' + (X1(i) - st1 / 2).toFixed(1) + '" y1="4" y2="' + (H - 20) + '" stroke="#4a5a6e" stroke-dasharray="3 4"/><text x="' + Math.min(X1(i) - st1 / 2 + 4, R - 36).toFixed(1) + '" y="' + (H - 6) + '">Day ' + x[4] + '</text>'; });
+    if (s.line) { k = a.map(function (x, i) { return X1(i).toFixed(1) + ',' + Y(x[3]).toFixed(1); }); o += '<polygon points="' + X1(0).toFixed(1) + ',' + (H - 20) + ' ' + k.join(' ') + ' ' + X1(a.length - 1).toFixed(1) + ',' + (H - 20) + '" fill="' + (up ? 'rgba(46,204,143,.14)' : 'rgba(255,107,107,.14)') + '"/><polyline points="' + k.join(' ') + '" fill="none" stroke="' + (up ? '#2ecc8f' : '#ff6b6b') + '" stroke-width="2" stroke-linejoin="round"/>'; }
+    else a.forEach(function (x, i) { var u = x[3] >= x[0], z = u ? '#2ecc8f' : '#ff6b6b', q = X1(i), t1 = Y(Math.max(x[0], x[3])), h1 = Math.max(1.5, Math.abs(Y(x[0]) - Y(x[3]))); o += '<line x1="' + q.toFixed(1) + '" x2="' + q.toFixed(1) + '" y1="' + Y(x[1]).toFixed(1) + '" y2="' + Y(x[2]).toFixed(1) + '" stroke="' + z + '"/><rect x="' + (q - st1 * .34).toFixed(1) + '" y="' + t1.toFixed(1) + '" width="' + (st1 * .68).toFixed(1) + '" height="' + h1.toFixed(1) + '" fill="' + z + '"/>'; });
+    y = Y(now); o += '<line x1="0" x2="' + R + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + (up ? '#2ecc8f' : '#ff6b6b') + '" stroke-dasharray="2 3"/><rect x="' + (R + 1) + '" y="' + (y - 10).toFixed(1) + '" width="50" height="20" rx="4" fill="' + (up ? '#0f7a52' : '#b42f2f') + '"/><text x="' + (R + 7) + '" y="' + (y + 4.5).toFixed(1) + '" style="fill:#fff;font-weight:700">' + now.toFixed(2) + '</text>';
+    $('ch').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Chart of the price of a ' + nm(c) + ' share, now ' + p2(now) + '">' + o + '</svg>';
+    $('cp').innerHTML = p2(now) + ' <span class="' + (ch < 0 ? 'bad' : 'good') + '" style="font-size:1rem">' + pc(ch) + '</span>'; $('ln').textContent = s.line ? 'Show as bars' : 'Show as a line'; $('kk').textContent = s.line ? '' : 'Green bar: the price went up. Red bar: it went down.';
+    var hot = s.ph === 'move' && story().c === c, d = hot ? (s.R[s.d][c] > 0 ? 34 : -34) : 0, w = Math.max(6, Math.min(94, Math.round(50 + d + s.nz[c] * 900 / (1 + C[c][3] / 3)))); $('bb').style.width = w + '%'; $('bu').textContent = 'Buyers ' + w + '%'; $('su').textContent = 'Sellers ' + (100 - w) + '%';
+  }
+  // ---- Buying and selling ----
+  function side(v) { s.side = v; s.all = false; s.note = ''; $('qt').value = ''; $('b1').className = v ? 'on1' : ''; $('b0').className = v ? '' : 'on0'; $('b1').setAttribute('aria-pressed', String(!!v)); $('b0').setAttribute('aria-pressed', String(!v)); order(); }
+  function most() { return s.side ? Math.floor((s.cash + 1e-9) / s.now[s.sel]) : s.own[s.sel]; }
+  function num() { var v = ($('qt').value || '').replace(/[,\s]/g, ''); return /^\d+$/.test(v) ? +v : 0; }
+  function step(d) { var k = most() > 200 ? 50 : 10; s.all = false; s.note = ''; $('qt').value = Math.max(0, Math.min(most(), num() + d * k)) || ''; order(); }
+  function order() {
+    if (!$('qt')) return; if (s.all) $('qt').value = (s.pc === 100 ? most() : Math.floor(most() * s.pc / 100)) || '';
+    var q = num(), k = clean(q * s.now[s.sel]), mx = most(), g = $('go'), c = s.sel; g.className = 'go' + (s.side ? '' : ' s'); g.disabled = !q || q > mx || s.stop; g.textContent = (s.side ? 'Buy ' : 'Sell ') + (q ? n(q) + (q === 1 ? ' share' : ' shares') : 'shares');
+    $('ct').textContent = q ? n(q) + ' × ' + p2(s.now[c]) + ' = ' + m(k) + (q > mx ? (s.side ? '. You can only afford ' + n(mx) + '.' : '. You only own ' + n(mx) + '.') : '') : s.note || (s.side ? 'You have ' + m(Math.floor(s.cash)) + ' in cash, enough for ' + n(mx) + ' shares.' : 'You own ' + n(mx) + ' shares in ' + nm(c) + '.');
+  }
+  function trade() { var q = num(), c = s.sel, k = clean(q * s.now[c]); if (!q || q > most() || s.stop || !alive(c)) return; if (s.side) { s.cash = clean(s.cash - k); s.own[c] += q; } else { s.cash = clean(s.cash + k); s.own[c] -= q; } s.trades++; s.all = false; $('qt').value = ''; s.note = 'Done. You ' + (s.side ? 'bought ' : 'sold ') + n(q) + ' shares for ' + m(k) + '.'; play('tap'); paint(); }
+
+  // ---- After the closing bell ----
+  function shut() {
+    clearInterval(tick); play('bell');
+    s.px = s.px.map(function (p, c) { return !listed(c) ? p : !alive(c) ? 0 : clean(p * (1 + s.R[s.d][c] / 100)); }); s.now = s.px.slice(); C.forEach(function (x, c) { if (alive(c)) candle(c); });
+    var i = s.d, d = s.N[i], val = worth(), dif = val - s.old, Q = d.filter(function (x) { return x.q; })[0], r = O.rng(s.code * 31 + i), op = [Q.q[1]].concat(Q.q[2]), j, k, t;
+    for (j = 3; j > 0; j--) { k = Math.floor(r() * (j + 1)); t = op[j]; op[j] = op[k]; op[k] = t; }
+    s.hist.push(clean(val)); s.days.push(['Day ' + (i + 1), d.map(function (x) { return x.h; }).join('<br>'), '<span style="white-space:nowrap">' + (Math.round(dif) > 0 ? '+' : '') + big(dif) + '</span>']);
+    var M = C.map(function (x, c) { return [c, s.from[c] ? (s.px[c] / s.from[c] - 1) * 100 : 0]; }).filter(function (x) { return listed(x[0]) && s.from[x[0]] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+    app.innerHTML = '<div class="pad"><div class="q"><p class="steps">The market closed at 16:30</p><h2>' + (Math.abs(dif) < .5 ? 'Your total did not change on day ' + (i + 1) : dif > 0 ? 'You made ' + big(dif) + ' on day ' + (i + 1) : 'You lost ' + big(-dif) + ' on day ' + (i + 1)) + '</h2><div class="two"><section class="pn"><h3>Traders</h3><ol class="tl num">' + rank().map(function (x, k) { return '<li' + (x[2] ? ' class="me"' : '') + '><span>' + (k + 1) + '</span><span>' + x[0] + '</span><b>' + big(x[1]) + '</b></li>'; }).join('') + '</ol></section><section class="pn"><h3>Biggest changes today</h3><ul class="tl num">' + [M[0], M[1], M[M.length - 2], M[M.length - 1]].map(function (x) { return '<li><span>' + nm(x[0]) + '</span><b class="' + (x[1] < 0 ? 'bad' : 'good') + '">' + pc(x[1]) + '</b></li>'; }).join('') + '</ul></section></div><h2 style="margin-top:1.3rem">Win ' + m(BONUS) + '</h2><p class="ask">' + Q.q[0] + '</p><div class="pickone" id="mc">' + op.map(function (x) { return '<button type="button">' + x + '</button>'; }).join('') + '</div><div class="fb" id="fb" role="status"></div><div class="acts" id="nxt" hidden><button class="b" id="nx">' + (i + 1 < DAYS ? 'Start day ' + (i + 2) : 'See how you did') + '</button></div></div></div>';
+    var bs = [].slice.call($('mc').children);
+    bs.forEach(function (b, x) { b.onclick = function () { var ok = op[x] === Q.q[1]; bs.forEach(function (y, w) { y.disabled = true; if (op[w] === Q.q[1]) y.className = 'r'; }); if (ok) { s.right++; s.cash += BONUS; s.hist[i + 1] = clean(worth()); } else b.className = 'w'; $('fb').className = 'fb ' + (ok ? 'ok' : 'no'); $('fb').textContent = ok ? 'Correct. ' + m(BONUS) + ' has been added to your cash.' : 'The answer is: ' + Q.q[1] + '.'; $('nxt').hidden = false; $('nx').onclick = function () { s.d++; if (s.d < DAYS) openDay(); else { s.d--; end(); } top(); }; }; });
+    top();
+  }
+  function line() {
+    var h = s.hist, lo = Math.floor(Math.min.apply(0, h) / 1000) * 1000, hi = Math.ceil(Math.max.apply(0, h) / 1000) * 1000, g; if (hi === lo) hi += 1000; g = Math.max(1000, Math.ceil((hi - lo) / 5000) * 1000);
+    var X1 = function (i) { return 66 + i * 58; }, Y = function (v) { return 210 - (v - lo) / (hi - lo) * 185; }, o = '', v;
+    for (v = lo; v <= hi; v += g) o += '<line class="gr" x1="66" x2="530" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text x="60" y="' + (Y(v) + 4) + '" text-anchor="end">' + m(v) + '</text>';
+    return '<svg class="chart" viewBox="0 0 545 250" role="img" aria-label="Line graph of your total at the end of each day">' + o + '<polyline fill="none" stroke="#ffb224" stroke-width="3" points="' + h.map(function (y, i) { return X1(i) + ',' + Y(y).toFixed(1); }).join(' ') + '"/>' + h.map(function (y, i) { return '<text x="' + X1(i) + '" y="230" text-anchor="middle">' + (i || 'Start') + '</text>'; }).join('') + '<text x="298" y="247" text-anchor="middle">Day</text></svg>';
+  }
+  function end() {
+    var v = Math.round(worth()), pr = v - START, L = rank(), pos = L.map(function (x) { return x[2]; }).indexOf(1);
+    app.innerHTML = '<div class="pad nar"><div class="q"><h2>' + ['You beat every other trader', 'You came second', 'You came third', 'You came fourth'][pos] + '</h2>' + O.hud([['Final total', m(v)], [pr < 0 ? 'Loss' : 'Profit', m(Math.abs(pr)), pr < 0 ? 'bad' : 'good'], ['Questions right', s.right + ' of ' + DAYS], ['Predictions right', s.calls + ' of ' + s.asked], ['Trades made', s.trades], ['Shareholder votes', s.votes]]) + line() + '<h3>Work out your result</h3><p>You started with ' + m(START) + ' and finished with ' + m(v) + '. Use a minus sign for a loss. Give the percentage to one decimal place.</p><div id="sm1"></div></div>' + '<div class="q" style="margin-top:1rem"><h2>Compare your result</h2>' + O.table(['Trader', 'What they did', 'Final total'], L.map(function (x) { return [x[0], x[3] || 'Your decisions', big(x[1])]; }), pos).replace('<table>', '<table class="txt">') + '<p>Steady Sam spread the risk by owning shares in every company. Risky Robin put everything into one company at a time, so there was a chance of a large reward and a chance of losing it all.</p>' + O.table(['Day', 'News', 'Your day'], s.days).replace('<table>', '<table class="txt">') + '<p>Game code ' + s.code + '. Compare your result with someone who used the same code.</p><div class="acts"><button class="b" id="bd">Add my result to the class board</button></div>' + O.AG + '</div>' + O.exam(X) + '</div>';
+    O.sums($('sm1'), [{ l: 'Profit or loss (£)', v: pr, t: 'final total − ' + m(START) + '.', w: m(v) + ' − ' + m(START) + ' = ' + m(pr) }, { l: 'Percentage change (%)', v: Math.round(pr / START * 1000) / 10, d: 1, t: 'profit or loss ÷ ' + m(START) + ' × 100.', w: m(pr) + ' ÷ ' + m(START) + ' × 100 = ' + pc(Math.round(pr / START * 1000) / 10).replace('+', '') }], '', function () {});
+    $('bd').onclick = function () { board(v); top(); }; O.again(s.code, function (c) { begin(c, s.wait); }, function () { intro(); top(); });
+  }
+  function board(v) {
+    clearInterval(tick);
+    app.innerHTML = '<div class="pad"><div class="q nar"><h2>Class board</h2>' + (B.length ? '<ol class="bd num">' + B.slice().sort(function (a, b) { return b.v - a.v; }).map(function (x, i) { return '<li><span>' + (i + 1) + '</span>' + O.esc0(x.n) + '<b>' + m(x.v) + '</b></li>'; }).join('') + '</ol>' : '<p>No results yet. Type in each result to see who is winning.</p>') + '<div class="set"><label>Team or first name<input id="tn" maxlength="24" autocomplete="off"></label><label>Final total (£)<input id="tv" inputmode="numeric" autocomplete="off" value="' + (v || '') + '"></label><button class="b" id="ad">Add</button></div><p class="fb no" id="er" role="status"></p><p class="note">Results stay on this device only. For a class board, type them all in on the teacher’s computer.</p><div class="acts"><button class="b g" id="bk">New game</button>' + (B.length ? '<button class="b g" id="xx">Clear the board</button>' : '') + '</div></div></div>';
+    $('ad').onclick = function () { var a = $('tn').value.trim(), b = $('tv').value.replace(/[£,\s]/g, ''); if (!a || !/^\d+(\.\d+)?$/.test(b)) { $('er').textContent = 'Type a name and a total first.'; return; } B.push({ n: a, v: Math.round(+b) }); keep(); board(); };
+    $('bk').onclick = function () { intro(); top(); }; if ($('xx')) $('xx').onclick = function () { B = []; keep(); board(); };
+  }
+  O.esc0 = function (t) { return t.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  window.SMC = { plan: plan, C: C, A: A, X: X, warn: warn, outcome: outcome, get s() { return s; }, fast: function (x) { STEP = x; } };
+  intro();
+})();
+</script>
+<script src="/nav.js" defer></script>
+</body>
+</html>
