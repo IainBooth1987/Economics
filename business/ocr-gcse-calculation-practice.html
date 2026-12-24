@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculation Practice | OCR GCSE Business (J204) | BIZ-OMICS</title>
+<meta name="description" content="Unlimited calculation questions for OCR GCSE Business (J204), marked line by line, with printable worksheets and help using data in 9-mark answers.">
+<link rel="canonical" href="https://biz-omics.co.uk/business/ocr-gcse-calculation-practice.html">
+<!-- BIZ-OMICS app support -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#070b16">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="/pwa.js" defer></script>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/bizomics.css">
+<link rel="stylesheet" href="/business/ocr-gcse-tools.css">
+<script src="/business/ocr-gcse-lock.js" data-pw="BIZ-OCP-4M7R2026"></script>
+</head>
+<body>
+<script src="/site-bar.js"></script>
+<div class="bg-fx"><div class="glow glow-a"></div><div class="glow glow-b"></div></div>
+<main class="page cp">
+  <h1>OCR GCSE calculation practice</h1>
+  <p class="lead">Every calculation in the J204 specification, with a new question each time and the marks shown line by line.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-t="practise" aria-selected="true">Practise</button><button role="tab" data-t="formulae" aria-selected="false">Learn the formulae</button><button role="tab" data-t="nine" aria-selected="false">Numbers in 9-markers</button><button role="tab" data-t="sheet-tab" aria-selected="false">Make a worksheet</button>
+  </div>
+
+  <section id="practise">
+    <div class="pick"><label for="skill">Choose a skill</label><select id="skill"></select></div>
+    <div class="q" id="q"></div>
+    <p class="prog" id="prog"></p>
+  </section>
+
+  <section id="formulae" hidden>
+    <h2>Learn these by heart</h2>
+    <p class="note">OCR's sample Paper 2 doesn't print any formulae. Say each one aloud, then press the card to check.</p>
+    <div class="fc" id="fc"></div>
+  </section>
+
+  <section id="nine" hidden>
+    <h2>Use the numbers, don't copy them</h2>
+    <p class="note">When a 9-mark question says "using the data", two of the marks are for what you do with the figures. Copying a number from the text earns nothing. Calculate something new, then say what it means for the business.</p>
+    <div id="cases"></div>
+  </section>
+
+  <section id="sheet-tab" hidden>
+    <h2>Make a worksheet</h2>
+    <p class="note">Choose the skills and print. Print the questions for your class, then the answers for yourself. Use a different set number for each class, or the same number to get the same sheet again.</p>
+    <div class="acts" style="margin:0"><button class="b g" id="all">Tick all</button><button class="b g" id="none">Clear all</button></div>
+    <div class="opts" id="opts"></div>
+    <div class="set"><label>Questions<select id="num"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label><label>Set number<input id="seed" inputmode="numeric" value="101"></label></div>
+    <div class="acts" style="margin:0"><button class="b" id="print">Print questions</button><button class="b g" id="printa">Print answers</button></div>
+    <p class="fb no" id="smsg" role="status"></p>
+    <div id="look" style="margin-top:1.4rem"></div>
+  </section>
+</main>
+<div id="sheet"></div>
+<script src="/site-bar.js" data-part="footer"></script>
+
+<script>
+(function () {
+  // ---- Random numbers. The same set number always makes the same questions. ----
+  var R = Math.random;
+  function seeded(n) { var a = n >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function int(a, b, s) { s = s || 1; return a + s * Math.floor(R() * (Math.floor((b - a) / s) + 1)); }
+  function one(a) { return a[Math.floor(R() * a.length)]; }
+  function rd(n, d) { var k = Math.pow(10, d); return Math.round((n + (n < 0 ? -1e-9 : 1e-9)) * k) / k; }
+  function n(x, d) { var v = Math.abs(rd(x, d == null ? 2 : d)); return (x < 0 && v ? '\u2212' : '') + v.toLocaleString('en-GB', { maximumFractionDigits: 2 }); }
+  function m(x) { var v = Math.abs(rd(x, 2)); return (x < 0 && v ? '\u2212' : '') + '£' + v.toLocaleString('en-GB', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+  function pc(x) { return n(x, 1) + '%'; }
+  function show(x, u) { return u === '£' ? m(x) : u === '%' ? pc(x) : n(x) + (u ? ' ' + u : ''); }
+
+  // ---- Made-up businesses: name, what it does, what it sells, sensible prices ----
+  var BIZ = [
+    ['Fern and Finch', 'a garden centre', 'plant pots', 6, 14], ['Dough Street', 'a bakery', 'celebration cakes', 18, 36], ['Kestrel Cycles Ltd', 'a bike shop', 'bike helmets', 20, 42],
+    ['Tidewell Candles', 'a small manufacturer', 'candles', 8, 18], ['Brightside Prints', 'an online shop', 'T-shirts', 12, 24], ['Hobbs Lane Pottery', 'a pottery studio', 'mugs', 8, 16],
+    ['Peak and Paddle', 'an outdoor activity centre', 'kayak sessions', 22, 44], ['Marlow Soaps Ltd', 'a manufacturer', 'gift boxes', 10, 22], ['Woodlark Toys', 'a toy maker', 'wooden puzzles', 9, 20], ['Second Verse', 'a music shop', 'guitar lessons', 16, 34]
+  ];
+  function tbl(rows, head) { return '<div class="tw"><table>' + (head ? '<thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead>' : '') + '<tbody>' + rows.map(function (r) { return '<tr' + (r.sum ? ' class="sum"' : '') + '>' + r.map(function (c) { return /^\([A-D]\)$/.test(c) ? '<td class="gap">' + c + '</td>' : '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'; }
+
+  // ---- The questions. ms = mark scheme lines, traps = common wrong answers ----
+  var S = {
+    percent: { t: 'Percentages of an amount', g: 'Both papers', f: function () {
+      var b = one(BIZ), p = int(5, 95, 5), a = int(20, 480, 20) * 10, v = a * p / 100;
+      return one([
+        { s: b[0] + ' is ' + b[1] + '. It has ' + n(a) + ' customers and ' + p + '% of them buy online.', a: 'Calculate the number of customers who buy online.', u: '' },
+        { s: b[0] + ' is ' + b[1] + '. It spends ' + m(a) + ' on promotion and ' + p + '% of this goes on social media.', a: 'Calculate how much it spends on social media.', u: '£' }
+      ].map(function (x) { return Object.assign(x, { v: v, ms: [[p + ' ÷ 100 × ' + n(a), 1], ['= ' + show(v, x.u), 1]], traps: [[a - v, 'That is the other ' + (100 - p) + '%. The question asks for the ' + p + '%.'], [a * p, 'Remember to divide by 100.']] }); }));
+    } },
+    survey: { t: 'Market research as a percentage', g: 'Paper 1', f: function () {
+      var b = one(BIZ), tot = one([80, 120, 160, 200, 240, 250, 400]), y = Math.round(tot * int(35, 75) / 100), no = Math.round((tot - y) * int(30, 70) / 100), un = tot - y - no, v = y / tot * 100;
+      return { s: b[0] + ', ' + b[1] + ', used a questionnaire to ask customers if they would buy a new product.' + tbl([['Yes', n(y)], ['Not sure', n(un)], ['No', n(no)]], ['Answer', 'Customers']), a: 'Calculate the percentage of customers who said yes.' + dp(v), u: '%', v: v,
+        ms: [['Total asked: ' + n(y) + ' + ' + n(un) + ' + ' + n(no) + ' = ' + n(tot), 1], [n(y) + ' ÷ ' + n(tot) + ' × 100 = ' + pc(v), 1]], traps: [[y / (y + no) * 100, 'You left out the customers who were not sure. Divide by everyone who was asked.'], [y / tot, 'You are nearly there. Multiply by 100 to make it a percentage.'], [no / tot * 100, 'That is the percentage who said no.']] };
+    } },
+    change: { t: 'Percentage change', g: 'Both papers', f: function () {
+      var b = one(BIZ), up = R() < .6, k = one([['revenue', '£', 1000], ['costs', '£', 1000], ['number of customers', '', 10]]), o = int(8, 60, 2) * k[2] * 2, c = int(4, 40, 2), w = up ? o * (100 + c) / 100 : o * (100 - c) / 100, v = up ? c : -c, now = 'last year', d = w - o, sh = function (x) { return show(x, k[1]); };
+      return { s: b[0] + ' is ' + b[1] + '. Its ' + k[0] + ' ' + (up ? 'rose' : 'fell') + ' from ' + sh(o) + ' last year to ' + sh(w) + ' this year.', a: 'Calculate the percentage ' + (up ? 'increase' : 'decrease') + ' in ' + k[0] + '.', u: '%', v: c,
+        ms: [['Change: ' + (up ? sh(w) + ' − ' + sh(o) : sh(o) + ' − ' + sh(w)) + ' = ' + sh(Math.abs(d)), 1], [n(Math.abs(d)) + ' ÷ ' + n(o) + ' × 100 = ' + c + '%', 1]], traps: [[Math.abs(d) / w * 100, 'You divided by this year\u2019s figure. Always divide by the original one.'], [w / o * 100, 'Find the change first, then divide it by the original figure.'], [c / 100, 'Multiply by 100 to make it a percentage.']] };
+    } },
+    average: { t: 'Averages', g: 'Both papers', f: function () {
+      var b = one(BIZ), k = one([4, 5, 6]), av = int(30, 180, 5), a = [], sum = 0, i;
+      for (i = 0; i < k - 1; i++) { var x = av + int(-20, 20); a.push(x); sum += x; }
+      a.push(av * k - sum); if (a[k - 1] < 5) { a[k - 1] += k * 10; av += 10; }
+      var tot = av * k, days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      return { s: 'The table shows the number of customers at ' + b[0] + ', ' + b[1] + '.' + tbl(a.map(function (x, i) { return [days[i], n(x)]; }), ['Day', 'Customers']), a: 'Calculate the average number of customers per day.', u: '', v: av,
+        ms: [['Total: ' + a.map(function (x) { return n(x); }).join(' + ') + ' = ' + n(tot), 1], [n(tot) + ' ÷ ' + k + ' = ' + n(av), 1]], traps: [[tot, 'That is the total. Now divide by the number of days.']] };
+    } },
+    share: { t: 'Market share', g: 'Paper 1', f: function () {
+      var nm = ['Firm A', 'Firm B', 'Firm C', 'Firm D'], T = one([200, 400, 500, 800, 1000]), p = [int(10, 40, 5), int(10, 30, 5), int(5, 20, 5)], r = 100 - p[0] - p[1] - p[2]; p.push(r); var i = int(0, 3), v = p[i];
+      return { s: 'Four businesses sell in the same market. The pie chart shows the revenue of each business in £000s.' + pie(p, nm, T), a: 'Calculate the market share of ' + nm[i] + '.', u: '%', v: v,
+        ms: [['Total market: ' + p.map(function (x) { return m(T * x * 10); }).join(' + ') + ' = ' + m(T * 1000), 1], [n(T * v / 100) + ' ÷ ' + n(T) + ' × 100 = ' + v + '%', 1]], traps: [[T * v / 100, 'That is the revenue. Divide it by the total market and multiply by 100.'], [v / 100, 'Multiply by 100 to make it a percentage.'], [v / (100 - v) * 100, 'Include the business itself in the total market.']] };
+    } },
+    chart: { t: 'Reading a chart', g: 'Both papers', f: function () {
+      var b = one(BIZ), y = ['2023', '2024', '2025', '2026'], o = int(2, 6) * 20, v = [o]; for (var i = 1; i < 4; i++) v.push(Math.max(20, Math.min(200, v[i - 1] + one([-20, 20, 40, 60]))));
+      var tot = v[0] + v[1] + v[2] + v[3], hi = Math.max.apply(0, v), lo = Math.min.apply(0, v), q = one([
+        { a: 'Calculate total revenue for the four years.', v: tot * 1000, ms: [[v.map(function (x) { return m(x * 1000); }).join(' + '), 1], ['= ' + m(tot * 1000), 1]], traps: [[tot, 'The chart is in £000s, so multiply by 1,000.']] },
+        { a: 'Calculate the difference between the highest and the lowest yearly revenue.', v: (hi - lo) * 1000, ms: [[m(hi * 1000) + ' − ' + m(lo * 1000), 1], ['= ' + m((hi - lo) * 1000), 1]], traps: [[hi - lo, 'The chart is in £000s, so multiply by 1,000.']] },
+        { a: 'Calculate the average yearly revenue.', v: tot * 250, ms: [['Total: ' + m(tot * 1000), 1], [m(tot * 1000) + ' ÷ 4 = ' + m(tot * 250), 1]], traps: [[tot / 4, 'The chart is in £000s, so multiply by 1,000.'], [tot * 1000, 'That is the total. Now divide by the number of years.']] }]);
+      return Object.assign(q, { s: 'The chart shows revenue at ' + b[0] + ', ' + b[1] + '.' + bars(v, y), u: '£' });
+    } },
+    revenue: { t: 'Revenue', g: 'Paper 2', f: function () {
+      var b = one(BIZ), p = int(b[3], b[4]), q = int(120, 960, 10), v = p * q;
+      return { s: b[0] + ' is ' + b[1] + '. In one month it sells ' + n(q) + ' ' + b[2] + ' at ' + m(p) + ' each.', a: 'Calculate its revenue for the month.', u: '£', v: v, ms: [['Revenue = price × quantity', 1], [m(p) + ' × ' + n(q) + ' = ' + m(v), 1]], traps: [[p + q, 'Multiply price by quantity rather than adding.']] };
+    } },
+    costs: { t: 'Total costs', g: 'Paper 2', f: function () {
+      var b = one(BIZ), c = int(2, Math.max(3, Math.floor(b[3] * .7))), q = int(100, 900, 10), F = int(8, 60) * 100, v = F + c * q;
+      return { s: b[0] + ' is ' + b[1] + '. It has fixed costs of ' + m(F) + ' a month. The variable cost of ' + (/(session|lesson)s$/.test(b[2]) ? 'each of its ' + b[2] : 'making each of its ' + b[2]) + ' is ' + m(c) + '. This month it sells ' + n(q) + '.', a: 'Calculate total costs for the month.', u: '£', v: v,
+        ms: [['Total variable costs: ' + m(c) + ' × ' + n(q) + ' = ' + m(c * q), 1], ['Total costs = fixed costs + total variable costs', 1], [m(F) + ' + ' + m(c * q) + ' = ' + m(v), 1]], traps: [[c * q, 'Those are total variable costs. Now add fixed costs.'], [F + c, 'Multiply the variable cost by the quantity first.'], [(F + c) * q, 'Fixed costs are paid once. Only multiply the variable cost by the quantity.']] };
+    } },
+    profit: { t: 'Profit or loss', g: 'Paper 2', f: function () {
+      var b = one(BIZ), p = int(b[3], b[4]), c = Math.max(2, Math.floor(p * int(30, 60) / 100)), q = int(120, 700, 10), F = Math.round((p - c) * q * (int(40, 130) / 100) / 100) * 100, rev = p * q, tc = F + c * q, v = rev - tc; if (!v) { F += 200; tc += 200; v -= 200; }
+      return { s: b[0] + ' is ' + b[1] + '. In one month it sells ' + n(q) + ' ' + b[2] + ' at ' + m(p) + ' each. The variable cost of each one is ' + m(c) + '. Fixed costs are ' + m(F) + '.', a: 'Calculate the profit or loss for the month. Use a minus sign for a loss.', u: '£', v: v,
+        ms: [['Profit = total revenue − total costs', 1], ['Total revenue: ' + m(p) + ' × ' + n(q) + ' = ' + m(rev), 1], ['Total costs: ' + m(F) + ' + (' + m(c) + ' × ' + n(q) + ') = ' + m(tc), 1], [m(rev) + ' − ' + m(tc) + ' = ' + m(v) + (v < 0 ? ' (a loss)' : ''), 1]], traps: [[-v, v < 0 ? 'Right number, but it is a loss. Total costs are higher than total revenue.' : 'Right number, but it is a profit. Take total costs away from total revenue.'], [rev - c * q, 'You left out fixed costs.'], [rev - F, 'You left out variable costs.']] };
+    } },
+    gross: { t: 'Gross profit and net profit', g: 'Paper 2', f: function () {
+      var b = one(BIZ), r = int(60, 400, 10) * 1000, cs = r * int(30, 60, 5) / 100, e = r * int(10, 35, 5) / 100, gp = r - cs, np = gp - e, net = R() < .65;
+      return { s: 'The table shows figures for ' + b[0] + ', ' + b[1] + ', for one year.' + tbl([['Revenue', m(r)], ['Cost of sales', m(cs)], ['Expenses', m(e)]], ['', 'One year']), a: 'Calculate ' + (net ? 'net' : 'gross') + ' profit.', u: '£', v: net ? np : gp,
+        ms: net ? [['Gross profit: ' + m(r) + ' − ' + m(cs) + ' = ' + m(gp), 1], ['Net profit = gross profit − expenses', 1], [m(gp) + ' − ' + m(e) + ' = ' + m(np), 1]] : [['Gross profit = revenue − cost of sales', 1], [m(r) + ' − ' + m(cs) + ' = ' + m(gp), 1]],
+        traps: net ? [[gp, 'That is gross profit. Now take away expenses.'], [r - e, 'Take away cost of sales as well as expenses.']] : [[np, 'That is net profit. Gross profit is found before expenses are taken away.']] };
+    } },
+    margin: { t: 'Profit margins', g: 'Paper 2', f: function () {
+      var b = one(BIZ), r = int(80, 600, 20) * 1000, gm = int(30, 70), nm = int(4, 24), net = R() < .5, gp = r * gm / 100, np = r * nm / 100, w = net ? 'net' : 'gross', P = net ? np : gp, v = net ? nm : gm;
+      return { s: 'The table shows figures for ' + b[0] + ', ' + b[1] + ', for one year.' + tbl([['Revenue', m(r)], ['Gross profit', m(gp)], ['Net profit', m(np)]], ['', 'One year']), a: 'Calculate the ' + w + ' profit margin.', u: '%', v: v,
+        ms: [[(net ? 'Net' : 'Gross') + ' profit margin = ' + w + ' profit ÷ total revenue × 100', 1], [m(P) + ' ÷ ' + m(r) + ' × 100 = ' + v + '%', 1]], traps: [[net ? gm : nm, 'You used ' + (net ? 'gross' : 'net') + ' profit. The question asks for the ' + w + ' profit margin.'], [v / 100, 'Multiply by 100 to make it a percentage.'], [np / gp * 100, 'Divide by total revenue, not by gross profit.'], [r / P * 100, 'That is the wrong way round. Divide profit by revenue.']] };
+    } },
+    breakeven: { t: 'Break-even quantity', g: 'Paper 2', f: function () {
+      var b = one(BIZ), d = int(3, 12), q = int(40, 600, 10), c = int(2, 14), F = d * q, p = c + d;
+      return { s: b[0] + ' is ' + b[1] + '. It sells ' + b[2] + ' at ' + m(p) + ' each. The variable cost of each one is ' + m(c) + '. Fixed costs are ' + m(F) + ' a month.', a: 'Calculate the break-even quantity for the month.', u: '', v: q,
+        ms: [['Break-even quantity = fixed costs ÷ (price − variable cost per unit)', 1], [m(F) + ' ÷ (' + m(p) + ' − ' + m(c) + ')', 1], [m(F) + ' ÷ ' + m(d), 1], ['= ' + n(q), 1]], traps: [[F / p, 'You divided by the price. Take away the variable cost first.'], [F / c, 'You divided by the variable cost. Use price minus variable cost.'], [F / (p + c), 'Take the variable cost away from the price, don\u2019t add it.']] };
+    } },
+    bechart: { t: 'Reading a break-even graph', g: 'Paper 2', f: function () {
+      var k = one([10, 100]), M = int(1, 4), be = 2 * M, b = one(BIZ), ask = one(['be', 'pl', 'pl']), x = one([2, 4, 6, 8, 10].filter(function (i) { return i !== be; })), tr = x * 1000, tc = M * 1000 + x * 500, v = ask === 'be' ? be * k : tr - tc;
+      return { s: 'The graph shows the costs and revenue of one product at ' + b[0] + ', ' + b[1] + '.' + beg(M, k), a: ask === 'be' ? 'State the break-even quantity.' : 'Calculate the profit or loss if ' + n(x * k) + ' are sold. Use a minus sign for a loss.', u: ask === 'be' ? '' : '£', v: v,
+        ms: ask === 'be' ? [['Total revenue and total costs cross at ' + n(v), 1]] : [['Total revenue at ' + n(x * k) + ' is ' + m(tr), 1], ['Total costs at ' + n(x * k) + ' are ' + m(tc), 1], [m(tr) + ' − ' + m(tc) + ' = ' + m(v) + (v < 0 ? ' (a loss)' : ''), 1]], traps: ask === 'be' ? [[be * 1000, 'That is the revenue at break-even. Read down to the quantity.']] : [[-v, 'Right number, but check whether it is a profit or a loss.'], [tr - M * 1000, 'You used fixed costs. Read the total costs line.']] };
+    } },
+    arr: { t: 'Average rate of return (ARR)', g: 'Paper 2', f: function () {
+      var b = one(BIZ), C = int(10, 120, 10) * 1000, y = one([2, 4, 5]), a = int(5, 30), P = C * a * y / 100, I = C + P, w = one(['a new machine', 'a second shop', 'a new website', 'a delivery van']);
+      if (w === 'a delivery van') { C = 20000; P = C * a * y / 100; I = C + P; }
+      return { s: b[0] + ', ' + b[1] + ', is thinking of investing in ' + w + '. It would cost ' + m(C) + ' and is expected to bring in a total of ' + m(I) + ' over ' + y + ' years.', a: 'Calculate the average rate of return (ARR).', u: '%', v: a,
+        ms: [['Total profit: ' + m(I) + ' − ' + m(C) + ' = ' + m(P), 1], ['Average profit per year: ' + m(P) + ' ÷ ' + y + ' = ' + m(P / y), 1], ['ARR = average profit ÷ cost of investment × 100', 1], [m(P / y) + ' ÷ ' + m(C) + ' × 100 = ' + a + '%', 1]], traps: [[P / C * 100, 'Find the average profit per year first by dividing by ' + y + '.'], [I / y / C * 100, 'Take away the cost of the investment first to find total profit.'], [a / 100, 'Multiply by 100 to make it a percentage.']] };
+    } },
+    cash: { t: 'Completing a cash flow forecast', g: 'Paper 2', f: function () {
+      var b = one(BIZ), mo = one([['January', 'February'], ['April', 'May'], ['July', 'August'], ['October', 'November']]), O = int(-2, 8) * 250, r = [int(40, 120) * 100, int(40, 120) * 100], ma = [int(8, 30) * 100, int(8, 30) * 100], wa = int(12, 32) * 100, ov = int(10, 30) * 100, o = [ma[0] + wa + ov, ma[1] + wa + ov], nt = [r[0] - o[0], r[1] - o[1]], c0 = O + nt[0], c1 = c0 + nt[1], z = function (a) { a.sum = 1; return a; };
+      return { s: 'This is part of a cash flow forecast for ' + b[0] + ', ' + b[1] + '.' + tbl([['Revenue', m(r[0]), m(r[1])], z(['Total inflow', m(r[0]), m(r[1])]), ['Materials', m(ma[0]), m(ma[1])], ['Wages', m(wa), m(wa)], ['Overheads', m(ov), m(ov)], z(['Total outflow', '(A)', m(o[1])]), z(['Net cash flow', '(B)', m(nt[1])]), ['Opening balance', m(O), '(C)'], z(['Closing balance', m(c0), '(D)'])], ['£', mo[0], mo[1]]), a: 'Complete the forecast by calculating A, B, C and D. Use a minus sign for negative figures.',
+        fs: [['A', o[0]], ['B', nt[0]], ['C', c0], ['D', c1]], u: '£', ms: [['A: ' + m(ma[0]) + ' + ' + m(wa) + ' + ' + m(ov) + ' = ' + m(o[0]), 1], ['B: ' + m(r[0]) + ' − ' + m(o[0]) + ' = ' + m(nt[0]), 1], ['C: the closing balance for ' + mo[0] + ' = ' + m(c0), 1], ['D: ' + m(c0) + ' + ' + (nt[1] < 0 ? '(' + m(nt[1]) + ')' : m(nt[1])) + ' = ' + m(c1), 1]], traps: [] };
+    } }
+  };
+  function dp(v) { return Math.abs(v - rd(v, 0)) < 1e-6 ? '' : ' Give your answer to one decimal place.'; }
+
+  // ---- Charts ----
+  function pie(p, nm, T) {
+    var a = -Math.PI / 2, col = ['#60a5fa', '#fbbf24', '#34d399', '#f472b6'], h = '';
+    p.forEach(function (x, i) { var e = a + x / 100 * 2 * Math.PI, c = (a + e) / 2; h += '<path d="M110 110L' + (110 + 95 * Math.cos(a)) + ' ' + (110 + 95 * Math.sin(a)) + 'A95 95 0 ' + (x > 50 ? 1 : 0) + ' 1 ' + (110 + 95 * Math.cos(e)) + ' ' + (110 + 95 * Math.sin(e)) + 'Z" fill="' + col[i] + '" stroke="#fff" stroke-width="1.5"/><text x="' + (110 + 62 * Math.cos(c)) + '" y="' + (114 + 62 * Math.sin(c)) + '" text-anchor="middle" style="fill:#111;font-weight:700">' + nm[i].slice(-1) + '</text><rect x="235" y="' + (48 + i * 32) + '" width="16" height="16" fill="' + col[i] + '"/><text x="260" y="' + (61 + i * 32) + '">' + nm[i] + ': £' + n(T * x / 100) + '</text>'; a = e; });
+    return '<svg class="chart" style="max-width:400px" viewBox="0 0 380 220" role="img" aria-label="Pie chart. ' + p.map(function (x, i) { return nm[i] + ' £' + T * x / 100 + ' thousand'; }).join(', ') + '">' + h + '</svg>';
+  }
+  function bars(v, y) {
+    var h = ''; for (var g = 0; g <= 200; g += 20) { var Y = 220 - g; h += '<line class="gr" x1="50" x2="410" y1="' + Y + '" y2="' + Y + '"/>' + (g % 40 ? '' : '<text x="42" y="' + (Y + 4) + '" text-anchor="end">' + g + '</text>'); }
+    v.forEach(function (x, i) { h += '<rect x="' + (75 + i * 85) + '" y="' + (220 - x) + '" width="48" height="' + x + '" fill="#3b82f6"/><text x="' + (99 + i * 85) + '" y="238" text-anchor="middle">' + y[i] + '</text>'; });
+    return '<svg class="chart" viewBox="0 0 420 262" role="img" aria-label="Bar chart of revenue in thousands of pounds. ' + v.map(function (x, i) { return y[i] + ' ' + x; }).join(', ') + '">' + h + '<line class="ax" x1="50" x2="410" y1="220" y2="220"/><line class="ax" x1="50" x2="50" y1="14" y2="220"/><text x="0" y="10">£000s</text><text x="230" y="258" text-anchor="middle">Year</text></svg>';
+  }
+  function beg(M, k) {
+    var X = function (q) { return 62 + q * 34; }, Y = function (c) { return 250 - c * 22; }, h = '';
+    for (var i = 0; i <= 10; i++) h += '<line class="gr" x1="62" x2="402" y1="' + Y(i) + '" y2="' + Y(i) + '"/><line class="gr" y1="30" y2="250" x1="' + X(i) + '" x2="' + X(i) + '"/>' + (i % 2 ? '' : '<text x="55" y="' + (Y(i) + 4) + '" text-anchor="end">' + n(i * 1000) + '</text><text x="' + X(i) + '" y="268" text-anchor="middle">' + n(i * k) + '</text>');
+    var L = function (a, b, c, t, y) { return '<line x1="62" x2="402" y1="' + Y(a) + '" y2="' + Y(b) + '" stroke="' + c + '" stroke-width="3"/><text x="408" y="' + y + '">' + t + '</text>'; };
+    return '<svg class="chart" viewBox="0 0 510 290" role="img" aria-label="Break-even graph. Total revenue rises from 0 to £10,000 and total costs rise from ' + m(M * 1000) + ' to ' + m(M * 1000 + 5000) + ' as quantity rises to ' + n(10 * k) + '">' + h + '<line class="ax" x1="62" x2="402" y1="250" y2="250"/><line class="ax" x1="62" x2="62" y1="30" y2="250"/>' + L(0, 10, '#22a06b', 'Total revenue', 34) + L(M, M + 5, '#e5484d', 'Total costs', Y(M + 5) + 5) + L(M, M, '#8b7cf6', 'Fixed costs', Y(M) + 5) + '<text x="0" y="16">Costs and revenue (£)</text><text x="232" y="286" text-anchor="middle">Quantity</text></svg>';
+  }
+
+  // ---- Practice ----
+  var $ = function (i) { return document.getElementById(i); }, ids = Object.keys(S), cur, KEY = 'biz-omics-ocr-calcs', P = {};
+  try { P = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  $('skill').innerHTML = '<option value="">Mixed: a bit of everything</option>' + ['Both papers', 'Paper 1', 'Paper 2'].map(function (g) { return '<optgroup label="' + g + '">' + ids.filter(function (i) { return S[i].g === g; }).map(function (i) { return '<option value="' + i + '">' + S[i].t + '</option>'; }).join('') + '</optgroup>'; }).join('');
+  function marks(q) { return q.ms.reduce(function (t, x) { return t + x[1]; }, 0); }
+  function make(id) { var q = S[id].f(); q.id = id; return q; }
+  function fields(q) { return q.fs || [['Answer', q.v]]; }
+  function mk(k) { return k + (k === 1 ? ' mark' : ' marks'); }
+  function next() {
+    R = Math.random; var id = $('skill').value || one(ids.filter(function (i) { return !cur || i !== cur.id; })); cur = make(id); cur.done = false;
+    $('q').innerHTML = '<div class="top"><span>' + S[id].t + '</span><b>' + mk(marks(cur)) + '</b></div><div class="stem">' + wrap(cur.s) + '</div><p class="ask">' + cur.a + '</p><form id="f">' + fields(cur).map(function (f, i) { return '<div class="in"><label for="a' + i + '">' + f[0] + (cur.u === '£' ? ' (£)' : cur.u === '%' ? ' (%)' : '') + '</label><input id="a' + i + '" autocomplete="off" inputmode="text"></div>'; }).join('') + '<div class="acts"><button class="b">Check</button><button type="button" class="b g" id="nx">New question</button></div></form><p class="fb" id="fb" role="status"></p><div class="ms" id="ms" hidden></div>';
+    $('nx').onclick = next; $('f').onsubmit = check; prog();
+  }
+  function wrap(s) { var i = s.search(/<(div|svg)/); return i < 0 ? '<p>' + s + '</p>' : '<p>' + s.slice(0, i) + '</p>' + s.slice(i); }
+  function read(t) { t = t.replace(/[£%,\s]/g, '').replace(/[\u2212\u2013]/g, '-'); if (/^\(.*\)$/.test(t)) t = '-' + t.slice(1, -1); return /^-?\d*\.?\d+$/.test(t) ? parseFloat(t) : NaN; }
+  function same(x, v) { return Math.abs(x - v) < 0.0051 || Math.abs(x - rd(v, 1)) < 1e-6; }
+  function check(e) {
+    e.preventDefault(); var F = fields(cur), right = 0, blank = false, fb = $('fb'), vals = F.map(function (f, i) { return read($('a' + i).value); });
+    if (vals.some(isNaN)) { fb.className = 'fb no'; fb.textContent = F.length > 1 ? 'Fill in every box with a number first.' : 'Type a number first.'; return; }
+    F.forEach(function (f, i) { var ok = same(vals[i], f[1]); right += ok; $('a' + i).parentNode.className = 'in ' + (ok ? 'r' : 'w'); });
+    var all = right === F.length, first = !cur.done; cur.done = true;
+    if (first) { var p = P[cur.id] || (P[cur.id] = [0, 0]); p[1]++; if (all) p[0]++; try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (x) {} prog(); }
+    var tip = ''; if (!all && F.length === 1) cur.traps.some(function (t) { if (same(vals[0], t[0])) { tip = t[1]; return true; } });
+    fb.className = 'fb ' + (all ? 'ok' : 'no');
+    fb.textContent = all ? 'Correct. Full marks.' : F.length > 1 ? right + ' out of ' + F.length + ' correct. Compare your working with the mark scheme.' : (tip || 'Not quite. Compare your working with the mark scheme.');
+    $('ms').hidden = false; $('ms').innerHTML = '<h3>Mark scheme</h3><ul>' + cur.ms.map(function (x) { return '<li><span>' + x[0] + '</span><b>(' + x[1] + ')</b></li>'; }).join('') + '</ul>' + (all || marks(cur) === 1 ? '' : '<p>Always show your working. If your answer is wrong, you can still earn marks for the lines you got right.</p>');
+  }
+  function prog() { var p = P[cur.id]; $('prog').textContent = p ? S[cur.id].t + ': ' + p[0] + ' right out of ' + p[1] + ' on this device.' : 'Your score for each skill is kept on this device.'; }
+  $('skill').onchange = next;
+
+  // ---- Formulae ----
+  var FM = [['Revenue', 'Price × quantity'], ['Total costs', 'Total fixed costs + total variable costs'], ['Total variable costs', 'Variable cost per unit × quantity'], ['Profit or loss', 'Total revenue − total costs'], ['Gross profit', 'Total revenue − cost of sales'], ['Net profit', 'Gross profit − expenses'], ['Gross profit margin', 'Gross profit ÷ total revenue × 100'], ['Net profit margin', 'Net profit ÷ total revenue × 100'], ['Break-even', 'Where total revenue = total costs'], ['Break-even quantity', 'Fixed costs ÷ (price − variable cost per unit)'], ['Average rate of return (ARR)', 'Average profit per year ÷ cost of the investment × 100'], ['Average profit per year', '(Total income − cost of the investment) ÷ number of years'], ['Net cash flow', 'Total inflow − total outflow'], ['Closing balance', 'Opening balance + net cash flow'], ['Percentage change', 'Change ÷ original figure × 100'], ['Market share', 'One business\u2019s sales ÷ total market sales × 100']];
+  $('fc').innerHTML = FM.map(function (f) { return '<button type="button" aria-expanded="false" data-f="' + f[1] + '"><b>' + f[0] + '</b><span>Press to check</span></button>'; }).join('');
+  $('fc').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var on = b.classList.toggle('on'); b.setAttribute('aria-expanded', on); b.querySelector('span').textContent = on ? b.dataset.f : 'Press to check'; };
+
+  // ---- Numbers in 9-markers ----
+  var CASES = [
+    { t: 'Paper 1: Pebble and Pine Ltd', s: 'Pebble and Pine Ltd makes wooden toys. Its market share has fallen since a larger competitor opened nearby. The owners are thinking of launching a wooden train set. They used a questionnaire to ask 250 existing customers if they would buy it.', d: tbl([['Customers who said yes', '155'], ['Customers who were not sure', '45'], ['Customers who said no', '50'], ['Market share in 2024', '12%'], ['Market share in 2026', '9%']], ['Data', 'Figure']),
+      q: 'Evaluate, using the data in the table, whether Pebble and Pine Ltd should launch the train set.', c: '155 customers said yes and market share is 9%.', g: '62% of the customers asked said yes, so demand from existing customers looks strong.',
+      i: ['155 ÷ 250 × 100 = 62% would buy it', '(45 + 50) ÷ 250 × 100 = 38% said no or were not sure', 'Market share fell by 3 percentage points, which is 3 ÷ 12 × 100 = 25% of what it had'],
+      m: [['A questionnaire is a form of primary research', 'Knowledge'], ['which gives a business new information about what its own customers want.', 'Understanding'], ['Here, 62% of the customers asked said they would buy the train set', 'Application'], ['and market share has dropped by a quarter in two years, from 12% to 9%.', 'Application'], ['Launching it could therefore win back sales, because there is demand and customers would have a reason to choose Pebble and Pine over its competitor.', 'Analysis'], ['However, only existing customers were asked, so the results may not show whether new customers would buy it. If they did not, market share might not recover.', 'Analysis'], ['Overall, it should launch the train set, because losing a quarter of its market share means doing nothing is also a risk. As 38% were unsure or said no, it should trial a small number first. The decision depends most on whether the train set attracts customers who now buy from the competitor.', 'Evaluation']] },
+    { t: 'Paper 1: Harbour Lane Cafés', s: 'Harbour Lane Cafés has 40 employees. Many leave within a year and the owner is worried about customer service. She is thinking of paying for a training programme for every employee to improve employee retention.', d: tbl([['Employees who left last year', '14'], ['Cost of recruiting each new employee', '£900'], ['Cost of training each employee', '£280']], ['Data', 'Figure']),
+      q: 'Evaluate, using the data in the table, whether Harbour Lane Cafés should pay for the training programme.', c: '14 employees left and training costs £280 each.', g: '14 out of 40 employees left, which is 35%. Replacing them cost £12,600.',
+      i: ['14 ÷ 40 × 100 = 35% of employees left', '14 × £900 = £12,600 spent on recruitment', '40 × £280 = £11,200 to train everyone', '£12,600 − £11,200 = £1,400 less than last year\u2019s recruitment cost'],
+      m: [['Training improves the skills and knowledge of employees', 'Knowledge'], ['so that they can do their jobs better and may feel more valued.', 'Understanding'], ['Last year 35% of employees left, and replacing them cost £12,600.', 'Application'], ['Training all 40 employees would cost £11,200.', 'Application'], ['If training helps to motivate employees, fewer may leave, so the café would spend less on recruitment and experienced employees would give better customer service.', 'Analysis'], ['However, the café would have to pay the £11,200 even if people still left, and trained employees might find it easier to get a job elsewhere.', 'Analysis'], ['Overall, the café should pay for the training. It costs £1,400 less than last year\u2019s recruitment, although it would not remove that cost completely. It will only work if employees are leaving because of a lack of training. If the real reason is pay, a different method of motivation would be better, so the owner should ask employees first.', 'Evaluation']] },
+    { t: 'Paper 2: Copperfield Bikes Ltd', s: 'Copperfield Bikes Ltd builds bikes using batch production. It is thinking of buying a machine to automate part of its production. The machine is expected to last four years. The business has retained profit it could use and would need a loan for the rest.', d: tbl([['Cost of the machine', '£80,000'], ['Total income expected over four years', '£128,000'], ['Retained profit available', '£50,000'], ['Revenue last year', '£500,000'], ['Net profit last year', '£30,000']], ['Data', 'Figure']),
+      q: 'Evaluate, using the data in the table, whether Copperfield Bikes Ltd should buy the machine.', c: 'The machine costs £80,000 and brings in £128,000.', g: 'The ARR is 15%, so on average the machine earns £12,000 profit a year.',
+      i: ['Total profit: £128,000 − £80,000 = £48,000', 'Average profit: £48,000 ÷ 4 = £12,000 a year', 'ARR: £12,000 ÷ £80,000 × 100 = 15%', 'Loan needed: £80,000 − £50,000 = £30,000', 'Net profit margin: £30,000 ÷ £500,000 × 100 = 6%'],
+      m: [['Automation means using machines to do work that people did before', 'Knowledge'], ['which can increase productivity and make quality more consistent.', 'Understanding'], ['The machine has an ARR of 15%, or £12,000 profit a year on average.', 'Application'], ['The business would need a loan of £30,000, which is the same as all of last year\u2019s net profit.', 'Application'], ['Higher productivity could lower the cost of making each bike, so profit could rise from a net profit margin of only 6%.', 'Analysis'], ['However, loan repayments and interest are cash outflows every month, so the business could face a cash shortage if sales are lower than expected.', 'Analysis'], ['Overall, it should buy the machine, because £12,000 a year is a large rise on a net profit of £30,000. The biggest risk is that the £128,000 is only a forecast. If income were much lower, the business would have used all of its retained profit and still owe the bank, so it should check demand for its bikes before it borrows.', 'Evaluation']] }
+  ];
+  $('cases').innerHTML = CASES.map(function (c, k) { return '<article class="q case"><h3>' + c.t + '</h3><p>' + c.s + '</p>' + c.d + '<p class="ask">' + c.q + ' [9]</p><div class="cmp"><div><strong>Copied: earns nothing</strong>' + c.c + '</div><div><strong>Used: earns marks</strong>' + c.g + '</div></div><label for="t' + k + '" class="ask">Your turn: write two things you could work out from this data.</label><textarea id="t' + k + '"></textarea><details><summary>Show the calculations worth using</summary><ul>' + c.i.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></details><details><summary>Show a full answer</summary><p style="margin-top:.7rem">' + c.m.map(function (x) { return x[0] + ' <span class="tag">[' + x[1] + ']</span>'; }).join(' ') + '</p></details></article>'; }).join('');
+
+  // ---- Worksheets ----
+  $('opts').innerHTML = ids.map(function (i) { return '<label><input type="checkbox" value="' + i + '" checked> ' + S[i].t + '</label>'; }).join('');
+  function tick(v) { document.querySelectorAll('#opts input').forEach(function (c) { c.checked = v; }); build(); }
+  $('all').onclick = function () { tick(true); }; $('none').onclick = function () { tick(false); };
+  function build() {
+    var pick = [].map.call(document.querySelectorAll('#opts input:checked'), function (c) { return c.value; }), sd = parseInt($('seed').value, 10) || 1, N = +$('num').value, Q = [], i;
+    $('smsg').textContent = pick.length ? '' : 'Tick at least one skill.'; if (!pick.length) { $('look').innerHTML = ''; $('sheet').innerHTML = ''; return false; }
+    R = seeded(sd * 7919 + N); var pool = [];
+    while (Q.length < N) { if (!pool.length) { pool = pick.slice(); for (i = pool.length - 1; i > 0; i--) { var j = Math.floor(R() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; } } Q.push(make(pool.pop())); }
+    R = Math.random; var tot = Q.reduce(function (t, q) { return t + marks(q); }, 0), body = Q.map(function (q, i) { return '<div class="pq"><span class="mk">[' + marks(q) + ']</span>' + wrap('<b>' + (i + 1) + '.</b> ' + q.s) + '<p class="ask">' + q.a + '</p>' + Array(Math.min(4, marks(q) + 1) + 1).join('<div class="line"></div>') + '</div>'; }).join('');
+    $('sheet').innerHTML = '<div class="qs"><h1>OCR GCSE Business: calculation practice</h1><div>BIZ-OMICS. Set ' + sd + '. Total: ' + tot + ' marks. You may use a calculator. Show your working.</div><div class="who"><span>Name:</span><span>Class:</span><span>Date:</span></div>' + body + '</div><div class="ans"><h1>Answers and mark scheme: set ' + sd + '</h1><p>A correct answer earns full marks, with or without working.</p><ol>' + Q.map(function (q) { return '<li>' + q.ms.map(function (x) { return x[0] + ' (' + x[1] + ')'; }).join('<br>') + '</li>'; }).join('') + '</ol></div>';
+    $('look').innerHTML = '<h2>Set ' + sd + ': ' + Q.length + ' questions, ' + mk(tot) + '</h2>' + Q.map(function (q, i) { return '<details class="q" style="margin-bottom:.5rem"><summary style="cursor:pointer;font-weight:600">' + (i + 1) + '. ' + S[q.id].t + ' [' + marks(q) + ']</summary><div style="margin-top:.8rem">' + wrap(q.s) + '<p class="ask">' + q.a + '</p><div class="ms"><ul>' + q.ms.map(function (x) { return '<li><span>' + x[0] + '</span><b>(' + x[1] + ')</b></li>'; }).join('') + '</ul></div></div></details>'; }).join('');
+    return true;
+  }
+  $('opts').onchange = $('num').onchange = build; $('seed').oninput = build; function out(c) { if (!build()) return; $('sheet').className = c; window.print(); }
+  $('print').onclick = function () { out('only-q'); }; $('printa').onclick = function () { out('only-a'); };
+
+  document.querySelector('.tabs').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; document.querySelectorAll('.tabs button').forEach(function (x) { var on = x === b; x.setAttribute('aria-selected', on); $(x.dataset.t).hidden = !on; }); if (b.dataset.t === 'sheet-tab') build(); };
+  window.OCRCALC = { CASES: CASES, ids: ids, marks: marks, S: S, make: make, seed: function (k) { R = seeded(k); }, fields: fields };
+  next();
+})();
+</script>
+<script src="/nav.js" defer></script>
+</body>
+</html>

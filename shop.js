@@ -4,6 +4,7 @@
   var D = JSON.parse(document.getElementById('shop-data').textContent);
   var PICS = window.SHOP_PICS || '/shop-pics/';
   var GUM = 'https://boothian.gumroad.com/l/';
+  var SOON = '<span class="s-soon">Coming soon</span>'; // shown until a product has its Gumroad code
   var root = document.getElementById('shop');
   var $ = function (s, r) { return (r || root).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -13,7 +14,8 @@
     ['new', 'Business: AQA new spec', '/business/aqa-new-spec.html'],
     ['cur', 'Business: AQA current spec', '/business/aqa-current-spec.html'],
     ['edx', 'Business: Edexcel', '/business/edexcel.html'],
-    ['gcse', 'Business: GCSE', '/business/exam-boards.html#gcse']
+    ['ocr', 'Business: OCR GCSE', '/business/ocr-gcse-shop.html'],
+    ['gcse', 'Business: other GCSE', '/business/exam-boards.html#gcse']
   ];
 
   // Number every resource so each one can be found again
@@ -22,6 +24,8 @@
     g.secs.forEach(function (s) { s.items.forEach(function (it) { it.n = ALL.length; it.g = g.id; it.h = s.h; ALL.push(it); }); });
   });
   var best = D.bundles[0];
+
+  var bun = function (it) { return D.bundles.filter(function (b) { return b.g === it.g; })[0] || best; };
 
   // ---- Bought resources are remembered on this device ----
   var key = function (it) { return 'biz-omics-unlocked:' + it.u.split('/').pop(); };
@@ -35,8 +39,8 @@
     var sum = list.reduce(function (t, i) { return t + parseFloat(i.p.slice(1)); }, 0);
     return '<div class="s-bun' + (b.best ? ' best' : '') + '">' + (b.best ? '<span class="s-tag">Best value</span>' : '') +
       '<h2>' + esc(b.t) + '</h2><p>' + esc(b.d) + '</p><div class="s-pay"><div class="s-price">' + esc(b.p) +
-      '<small>' + (D.subject === 'eco' ? plural(list.length) + ', ' : 'This page alone: ') + '£' + sum + ' bought separately</small></div>' +
-      '<a class="s-buy" href="' + GUM + b.buy + '" target="_blank" rel="noopener" aria-label="Buy ' + esc(b.t) + '">Buy bundle</a></div></div>';
+      '<small>' + (D.subject === 'eco' ? plural(list.length) + ', ' : b.g ? '' : 'This page alone: ') + '£' + sum + ' bought separately</small></div>' +
+      (b.buy ? '<a class="s-buy" href="' + GUM + b.buy + '" target="_blank" rel="noopener" aria-label="Buy ' + esc(b.t) + '">Buy bundle</a>' : SOON) + '</div></div>';
   }
   function mainButton(it) {
     if (!it.p) {
@@ -45,7 +49,8 @@
     }
     if (owned(it)) return '<a class="s-buy ghost" href="' + esc(it.u) + '">Open</a>';
     if (it.buy) return '<span class="it-p">' + esc(it.p) + '</span><a class="s-buy" href="' + GUM + it.buy + '" target="_blank" rel="noopener" aria-label="Buy ' + esc(it.t) + '">Buy</a>';
-    return '<a class="s-buy ghost" href="' + GUM + best.buy + '" target="_blank" rel="noopener">In the bundle</a>';
+    if (!bun(it).buy) return '<span class="it-p">' + esc(it.p) + '</span>' + SOON;
+    return '<a class="s-buy ghost" href="' + GUM + bun(it).buy + '" target="_blank" rel="noopener">In the bundle</a>';
   }
   function item(it) {
     return '<article class="it" data-n="' + it.n + '"' + (it.id ? ' id="' + esc(it.id) + '"' : '') + '><div class="it-row">' +
@@ -66,11 +71,11 @@
     '<h1>' + esc(D.title) + '</h1><p class="s-intro">' + esc(D.intro) + '</p>' +
     '<section class="s-bundles' + (D.bundles.length === 1 ? ' one' : '') + '" aria-label="Bundles">' + D.bundles.map(bundle).join('') + '</section>' +
     '<form class="s-own" id="own"><div><b>Already bought something?</b><span>Enter your password to open it.</span></div><div class="s-pw"><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your password" placeholder="Password"><button class="s-buy ghost">Open</button></div><p class="s-msg" role="status"></p></form>' +
-    '<div class="s-find"><input type="search" id="shop-q" autocomplete="off" aria-label="Search this shop" placeholder="Search this shop, e.g. ' + (D.subject === 'eco' ? 'exchange rates' : 'motivation') + '"></div><div class="chips" role="group" aria-label="Show">' +
+    '<div class="s-find"><input type="search" id="shop-q" autocomplete="off" aria-label="Search this shop" placeholder="Search this shop, e.g. ' + (D.subject === 'eco' ? 'exchange rates' : D.course === 'ocr' ? 'cash flow' : 'motivation') + '"></div><div class="chips" role="group" aria-label="Show">' +
       [['', 'Everything']].concat(D.subject === 'eco' ? [['macro', 'Macro'], ['micro', 'Micro']] : [['paid', 'Paid']]).concat([['free', 'Free']]).map(function (c, i) { return '<button type="button" class="chip" data-f="' + c[0] + '" aria-pressed="' + !i + '">' + c[1] + '</button>'; }).join('') + '</div>' +
     '<div class="s-results" id="results" hidden></div><div id="topics"></div>' +
     (D.video ? '<section class="s-video"><video controls preload="none" playsinline poster="' + PICS + 'promo-poster.webp"><source src="/economics/bizomics-shop-promo.mp4" type="video/mp4"></video><div><h2>See them being used</h2><p>A two-minute look at real simulations and games, from fishing a stock to collapse to running the Phillips Machine through a financial crisis.</p></div></section>' : '') +
-    '<section class="s-how"><h2>How buying works</h2><ol><li>Press Buy and pay securely on Gumroad. It opens in a new tab.</li><li>Come back here and enter the password from your purchase.</li><li>Your resources stay open on that device. Share the password with your department.</li></ol></section>' +
+    '<section class="s-how"><h2>How buying works</h2><ol><li>Press Buy and pay securely on Gumroad. It opens in a new tab.</li><li>Come back here and enter the password from your purchase.</li><li>Your resources stay open on that device. Share the password with your department.</li></ol>' + (D.files ? '<p>' + esc(D.files) + '</p>' : '') + '</section>' +
     '</main>';
 
   // ---- Topics that fold away ----

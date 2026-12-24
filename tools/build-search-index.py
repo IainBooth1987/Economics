@@ -10,7 +10,7 @@ clip = lambda s, n: s if len(s) <= n else re.sub(r'\s+\S*$', '', s[:n]).rstrip('
 SKIP = {'index.html', 'search.html', 'Rise_Drift_and_Reinvention.html', 'economics/Market_and_Price_Allocation_Game.html', 'economics/budget-2026.html'}
 TITLE = {  # clearer names than the page's own title
  'economics/index.html':'Economics hub','business/index.html':'Business hub','foundations/index.html':'Foundations hub (KS3)',
- 'economics/shop.html':'Economics shop','business/exam-boards.html':'Business shop: choose your exam board','tutoring.html':'Find a tutor',
+ 'economics/shop.html':'Economics shop','business/ocr-gcse-shop.html':'OCR GCSE Business shop','business/exam-boards.html':'Business shop: choose your exam board','tutoring.html':'Find a tutor',
  'economics/digital-textbook.html':'Economics textbooks: choose your board','economics/3d-learning.html':'Economics 3D Learning','business/3d-learning.html':'Business 3D Learning',
  'economics/economics-museum-3d.html':'Museum of Economic History 3D','economics/macro.html':'Macro diagram cards','economics/micro.html':'Micro diagram cards',
  'economics/adaptive-mcq/index.html':'Adaptive multiple choice: Economics','business/AQA_A-Level_Business_Exam_Technique.html':'Exam technique guide: AQA A-Level Business (7132)',
@@ -75,7 +75,7 @@ def boards(u, t):
     b = [n for n, r in (('AQA', r'aqa|^business/3_\d|gcse-business-3|\b7138|\b7132|smart-obj|paper1|lockdown|help-with|analyse-6|finance-desk|y1[23]-mcq'), ('Edexcel', r'edexcel'), ('OCR', r'\bocr|OCR_|ocr-'), ('IB', r'ib-econ')) if re.search(r, x, re.I)]
     return b
 FORCE = [(r'(^|/)index\.html$(?<!adaptive-mcq/index.html)', 'Hub'), (r'escape-room\.html|wordle|crossword|wordsearch|bingo|PPP_Sim', 'Game'), (r'toys_r_us|new_coke|vw_diesel|Fiscal_Drag|Lorenz', 'Real world'),
- (r'^business/3_\d_\d_|gcse-business-3|edexcel-gcse-1|Critical_Path|smart-objectives-booklet', 'Notes'), (r'Be_the_Examiner', 'Exam skills'), (r'business/exam-boards|economics/shop\.html|tutoring', 'Shop'), (r'ad-as-suite|schools_of_thought', 'Notes')]
+ (r'^business/3_\d_\d_|gcse-business-3|edexcel-gcse-1|Critical_Path|smart-objectives-booklet', 'Notes'), (r'Be_the_Examiner', 'Exam skills'), (r'business/exam-boards|ocr-gcse-shop|economics/shop\.html|tutoring', 'Shop'), (r'ad-as-suite|schools_of_thought', 'Notes')]
 def kind(u, t):
     for r, k in FORCE:
         if re.search(r, u): return k
@@ -128,7 +128,7 @@ for x in re.findall(r'<loc>https://biz-omics\.co\.uk/([^<]*)', open('sitemap.xml
 # paid: every shop page keeps its products in <script id="shop-data">
 def shop(f):
     D = json.loads(re.search(r'id="shop-data">(.*?)</script>', rd(f), re.S).group(1))
-    return [(i, s['h']) for g in D['groups'] for s in g['secs'] for i in s['items'] if 'p' in i and 'pw' in i]
+    return [(i, s['h']) for g in D['groups'] for s in g['secs'] for i in s['items'] if 'p' in i and ('pw' in i or 'ocr-gcse' in f)]
 find = lambda f, t: '/' + f + '?find=' + re.sub(r'[^A-Za-z0-9]+', '+', t.replace("'", '')).strip('+')
 for i, h in shop('economics/shop.html'):
     f, t = i['u'][1:], i['t']
@@ -143,6 +143,9 @@ for h, bd, lab in (('aqa-new-spec', 'AQA', 'AQA new spec'), ('aqa-current-spec',
         else:
             e = out[f]; e['k'] += ' ' + i.get('e', ''); e.setdefault('a', []).append([lab, url])
             if bd not in e['b']: e['b'].append(bd)
+for i, sec in shop('business/ocr-gcse-shop.html'):
+    f, t = i.get('u', '/ocr-file/' + i['i'])[1:], i['t']; ty = 'Exam skills' if 'pw' not in i else 'Practice' if t in ('Calculation Practice', 'Sources of Finance') else 'Game'
+    add(f, t + ': OCR GCSE', i['d'], 'bus', ['GCSE'], ['OCR'], ty, 1, i.get('e', '') + ' ' + i.get('k', '')); out[f]['u'] = find('business/ocr-gcse-shop.html', t)
 # paid: Economics textbooks and chapters
 DT = rd('economics/digital-textbook.html')
 books = [('aqa-alevel-macro-textbook.html', 'AQA A-Level Macro textbook', 'A-Level', 'AQA'), ('aqa-alevel-micro-textbook.html', 'AQA A-Level Micro textbook', 'A-Level', 'AQA'), ('ib-econ-unit3-index.html', 'IB Economics Unit 3 textbook: Macroeconomics', 'IB', 'IB'), ('ib-econ-unit4-index.html', 'IB Economics Unit 4 textbook: The Global Economy', 'IB', 'IB'),

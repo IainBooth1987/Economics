@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cash Flow Challenge | OCR GCSE Business (J204) | BIZ-OMICS</title>
+<meta name="description" content="Run a pizza van for six months. Forecast the cash, spot shortages, choose a remedy and see what really happens. OCR GCSE Business (J204), section 5.5.">
+<link rel="canonical" href="https://biz-omics.co.uk/business/ocr-gcse-cash-flow-challenge.html">
+<!-- BIZ-OMICS app support -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#070b16">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="/pwa.js" defer></script>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/bizomics.css">
+<link rel="stylesheet" href="/business/ocr-gcse-tools.css">
+<style>
+.hud{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:0 0 1rem;}.hud div{padding:.7rem .8rem;border:1px solid var(--border);border-radius:12px;background:var(--surface);}.hud span{display:block;font-size:.82rem;color:var(--muted);}.hud b{font:700 1.25rem var(--ff-head);}
+.bad{color:var(--no);}.good{color:var(--ok);}.steps{font-size:.9rem;font-weight:600;color:var(--ci);margin:0 0 .5rem;}
+.act{display:grid;gap:.5rem;}.act button{min-height:52px;text-align:left;padding:.7rem 1rem;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:12px;cursor:pointer;font-size:1rem;}.act button b{display:block;}.act button small{display:block;margin-top:.15rem;font-size:.9rem;line-height:1.45;color:var(--muted);}.act button[aria-pressed=true]{border-color:var(--c);background:var(--cs);box-shadow:0 0 0 1px var(--c);}
+.news{padding:.9rem 1.1rem;border-radius:12px;background:var(--cs);margin:0 0 1rem;line-height:1.55;}.news b{display:block;}
+.cp td.d{font-size:.88rem;}
+</style>
+<script src="/business/ocr-gcse-lock.js" data-pw="BIZ-OCF-3N8D2026"></script>
+</head>
+<body>
+<script src="/site-bar.js"></script>
+<div class="bg-fx"><div class="glow glow-a"></div><div class="glow glow-b"></div></div>
+<main class="page cp">
+  <h1>Cash flow challenge</h1>
+  <p class="lead">Run a pizza van for six months. Forecast your cash, spot a shortage before it happens and choose what to do about it. OCR GCSE Business, section 5.5.</p>
+  <div id="app"></div>
+</main>
+<script src="/site-bar.js" data-part="footer"></script>
+<script src="/business/ocr-gcse-sim.js"></script>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, app = $('app');
+  function m(x) { return (x < 0 ? '\u2212' : '') + '£' + Math.abs(x).toLocaleString('en-GB'); }
+  function rng(a) { a = (a * 7919) >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  var OPEN = 900, LIMIT = 1000;
+  var MO = [
+    { n: 'January', rev: 2400, mat: 900, wag: 800, ov: 500 }, { n: 'February', rev: 2600, mat: 950, wag: 800, ov: 500 },
+    { n: 'March', rev: 3000, mat: 1100, wag: 900, ov: 500, x: ['Van repair', 1800] }, { n: 'April', rev: 2800, mat: 1000, wag: 900, ov: 500, x: ['Insurance for the year', 900] },
+    { n: 'May', rev: 4200, mat: 1500, wag: 1000, ov: 500 }, { n: 'June', rev: 5200, mat: 1800, wag: 1200, ov: 500 }
+  ];
+  // What really happens. One is picked for each month from the game code.
+  var EV = [
+    [['A wet weekend', 'Fewer people came out for pizza. Revenue was £200 lower.', { rev: -200 }], ['A sunny weekend', 'It was busier than you expected. Revenue was £150 higher.', { rev: 150 }]],
+    [['A customer pays late', 'You catered for an office party. £300 of this month\u2019s revenue will not be paid until March.', { late: 300 }], ['Cheese costs more', 'Your supplier put its prices up. Materials cost £120 more.', { mat: 120 }]],
+    [['The gas bill is higher', 'Overheads were £110 more than you forecast.', { ov: 110 }], ['A busy market day', 'Revenue was £180 higher.', { rev: 180 }]],
+    [['A flat tyre', 'You missed one day of trading and paid for a new tyre. Overheads were £130 higher.', { ov: 130 }], ['An employee is ill', 'You paid someone else to cover. Wages were £120 higher.', { wag: 120 }]],
+    [['A festival booking', 'You sold out twice. Revenue was £450 higher and materials cost £150 more.', { rev: 450, mat: 150 }], ['A new competitor', 'Another food van parked nearby. Revenue was £350 lower.', { rev: -350 }]],
+    [['A customer pays late', 'You catered for a wedding. £600 of this month\u2019s revenue will not be paid until July.', { late: 600 }], ['Hot weather', 'Queues all month. Revenue was £400 higher.', { rev: 400 }]]
+  ];
+  var A = {
+    none: ['Carry on as planned', 'Change nothing this month.'],
+    od: ['Arrange an overdraft', 'You can go down to \u2212£1,000 for the rest of the game. It costs £40 to set up, then interest of 3% a month on any overdrawn amount.'],
+    tc: ['Ask for trade credit', 'Pay for this month\u2019s materials next month instead. Your supplier will only agree once.'],
+    delay: ['Delay the van repair', 'Move the £1,800 repair from March to June. The van will be less reliable, so revenue falls by £150 a month until it is repaired.'],
+    promo: ['Pay for social media promotion', 'Costs £250 now. Revenue should rise by £220 in each of the next two months.'],
+    own: ['Put in owners\u2019 capital', 'Add £400 of your own savings. You can only do this once.'],
+    sale: ['Sell an asset', 'Sell your spare generator for £350. It takes a month to find a buyer, so the cash arrives next month.']
+  };
+  var X = [
+    { q: 'State <b>two</b> ways a business can deal with a cash shortage.', m: 2, ms: ['Arrange an overdraft (1)', 'Ask suppliers for trade credit (1)', 'Delay a payment, such as a repair (1)', 'Put in owners’ capital (1)', 'Sell an asset (1)'] },
+    { s: 'Slice Street sells pizza from a van. In March it must pay for a van repair, and in April it must pay for a year of insurance.', q: 'Analyse <b>one</b> way that a cash flow forecast could help Slice Street.', m: 3, ms: ['A cash flow forecast helps a business to see a cash shortage before it happens (1)', 'Slice Street could see that April would be difficult, because of the van repair and the insurance (1)', 'so the owner would have time to arrange a remedy, such as an overdraft, and could still pay suppliers and employees (1)'] },
+    { s: 'Party Barn hires out a barn for weddings. It made a profit of £18,000 last year. Its forecast shows a closing balance of −£2,400 in February, because it must pay £3,000 to repair the heating. In March, customers will pay £6,500 for spring weddings. The owner has two options.<br>Option 1: arrange an overdraft of £3,000.<br>Option 2: delay the heating repair until March.', q: 'Evaluate which option Party Barn should choose to deal with the cash shortage.', m: 7, sp: 'Application 2, analysis 2, evaluation 3', full: [['Party Barn is short of £2,400 in February, and an overdraft of £3,000 would cover this.', 'Application'], ['It could therefore pay all its bills on time and keep a good relationship with its suppliers, although it would have to pay interest.', 'Analysis'], ['If it delayed the £3,000 repair, its February closing balance would be £600 instead of −£2,400.', 'Application'], ['This would avoid interest, but guests could be cold at any wedding before the repair, which could lead to complaints and fewer bookings.', 'Analysis'], ['Overall, Party Barn should arrange the overdraft. It only needs the money until customers pay £6,500 in March, so the interest would be small, while a cold wedding could harm its reputation for much longer. It made a profit of £18,000 last year, so the problem is one of timing. However, if there were no weddings booked in February, delaying the repair would cost nothing and would be the better choice.', 'Evaluation']] }
+  ];
+  function fresh(code) { var r = rng(code); return { code: code, m: 0, bal: OPEN, used: {}, od: 0, owe: 0, late: 0, promo: 0, sale: 0, delay: 0, rows: [], profit: 0, right: 0, asked: 0, ev: EV.map(function (e) { return e[r() < .5 ? 0 : 1]; }) }; }
+  function can(s, k) { return k === 'none' || (!s.used[k] && !(k === 'delay' && s.m > 2) && !((k === 'promo' || k === 'sale' || k === 'tc') && s.m > 4)); }
+  // Works out one month. e = the surprise (left out for a forecast).
+  function month(s, k, e) {
+    var M = MO[s.m], d = e || {}, I = [], O = [], delay = s.delay || k === 'delay', rev = M.rev + (d.rev || 0) + (s.promo > 0 ? 220 : 0) - (delay && s.m < 5 ? 150 : 0), mat = M.mat + (d.mat || 0), t = 0, u = 0, x = M.x, intr = (k === 'od' ? 40 : 0) + (s.bal < 0 ? Math.round(-s.bal * .03) : 0), cost;
+    I.push(['Revenue', rev - (d.late || 0)]); if (s.late) I.push(['Late payment received', s.late]); if (k === 'own') I.push(['Owners\u2019 capital', 400]); if (s.sale) I.push(['Sale of assets', 350]);
+    O.push(['Materials', k === 'tc' ? 0 : mat]); if (s.owe) O.push(['Materials owed from last month', s.owe]); O.push(['Wages', M.wag + (d.wag || 0)]); O.push(['Overheads', M.ov + (d.ov || 0)]);
+    if (delay && s.m === 2) x = null; if (delay && s.m === 5) x = ['Van repair', 1800]; if (x) O.push(x); if (k === 'promo') O.push(['Promotion', 250]); if (intr) O.push(['Overdraft costs', intr]);
+    I.forEach(function (r) { t += r[1]; }); O.forEach(function (r) { u += r[1]; });
+    cost = mat + M.wag + (d.wag || 0) + M.ov + (d.ov || 0) + (x ? x[1] : 0) + (k === 'promo' ? 250 : 0) + intr;
+    return { I: I, O: O, inn: t, out: u, net: t - u, open: s.bal, close: s.bal + t - u, rev: rev, mat: mat, cost: cost, late: d.late || 0 };
+  }
+  function step(s, k, r) {
+    var n = JSON.parse(JSON.stringify(s)); if (k !== 'none') n.used[k] = 1; if (k === 'od') n.od = 1; if (k === 'delay') n.delay = 1;
+    n.owe = k === 'tc' ? r.mat : 0; n.late = r.late; n.sale = k === 'sale' ? 1 : 0; n.promo = k === 'promo' ? 2 : Math.max(0, s.promo - 1); n.bal = r.close; n.profit += r.rev - r.cost; n.m++; return n;
+  }
+  function floor(s, k) { return s.od || k === 'od' ? -LIMIT : 0; }
+  function ahead(s, k) { var o = [], t = s, a = k || 'none'; while (t.m < 6) { var r = month(t, a); o.push([MO[t.m].n, r.close]); t = step(t, a, r); a = 'none'; } return o; }
+
+  // ---- Screens ----
+  var s, k = 'none', r, tries, first;
+  function hud() { return '<div class="hud"><div><span>Month</span><b>' + (s.m < 6 ? MO[s.m].n : 'Finished') + '</b></div><div><span>Cash in the bank</span><b class="' + (s.bal < 0 ? 'bad' : '') + '">' + m(s.bal) + '</b></div><div><span>Sums right first time</span><b>' + s.right + ' of ' + s.asked + '</b></div></div>'; }
+  function graph(a, low) {
+    var hi = Math.max.apply(0, a.map(function (x) { return x[1]; }).concat(1000)), lo = Math.min.apply(0, a.map(function (x) { return x[1]; }).concat(low, -500)), stp = hi - lo > 4000 ? 1000 : 500; hi = Math.ceil(hi / stp) * stp; lo = Math.floor(lo / stp) * stp;
+    var Y = function (v) { return 14 + (hi - v) / (hi - lo) * 186; }, h = '', v, w = 330 / a.length;
+    for (v = lo; v <= hi; v += stp) h += '<line class="gr" x1="62" x2="400" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text x="55" y="' + (Y(v) + 4) + '" text-anchor="end">' + m(v) + '</text>';
+    a.forEach(function (x, i) { var y = Y(Math.max(0, x[1])), b = Y(Math.min(0, x[1])); h += '<rect x="' + (68 + i * w + w * .15) + '" y="' + y + '" width="' + Math.min(48, w * .7) + '" height="' + Math.max(1, b - y) + '" fill="' + (x[1] < low ? '#e5484d' : x[1] < 0 ? '#f59e0b' : '#3b82f6') + '"/><text x="' + (68 + i * w + w * .15 + Math.min(48, w * .7) / 2) + '" y="222" text-anchor="middle">' + x[0].slice(0, 3) + '</text>'; });
+    return '<svg class="chart" viewBox="0 0 410 230" role="img" aria-label="Forecast closing balances. ' + a.map(function (x) { return x[0] + ' about ' + m(Math.round(x[1] / 100) * 100); }).join(', ') + '">' + h + '<line class="ax" x1="62" x2="400" y1="' + Y(0) + '" y2="' + Y(0) + '"/></svg>';
+  }
+  function start() {
+    app.innerHTML = '<div class="q"><h2>Slice Street</h2><p>You have just bought a pizza van with your savings. You have <b>£900</b> left in the bank.</p><p>Each month you will forecast your cash and decide what to do. Then you will find out what really happened.</p><p><b>If you cannot pay your bills, the business fails</b>, even if it is making a profit.</p><div class="in"><label for="code">Game code</label><input id="code" inputmode="numeric" value="' + (1 + Math.floor(Math.random() * 900)) + '"></div><p class="note">Everyone who types the same code gets the same surprises, so a class can compare results.</p><button class="b" id="go">Open for business</button></div>';
+    $('go').onclick = function () { s = fresh(parseInt($('code').value, 10) || 1); decide(); top(); };
+  }
+  function top() { app.scrollIntoView(); window.scrollBy(0, -80); }
+  function decide() {
+    k = 'none';
+    app.innerHTML = hud() + '<div class="q"><p class="steps">Step 1 of 3: decide</p><h2>What will you do in ' + MO[s.m].n + '?</h2><p>This is your forecast closing balance for each month if everything goes to plan.</p><div id="g"></div><p class="fb" id="w"></p><p class="ask" style="margin-top:1rem">Choose one action. The graph will change to show its effect.</p><div class="act">' + Object.keys(A).filter(function (x) { return can(s, x); }).map(function (x) { return '<button type="button" data-k="' + x + '" aria-pressed="' + (x === 'none') + '"><b>' + A[x][0] + '</b><small>' + A[x][1] + '</small></button>'; }).join('') + '</div><div class="acts"><button class="b" id="nx">Next: forecast ' + MO[s.m].n + '</button></div></div>';
+    function draw() { var a = ahead(s, k), low = floor(s, k), bad = a.filter(function (x) { return x[1] < low; })[0]; $('g').innerHTML = graph(a, low); $('w').className = 'fb ' + (bad ? 'no' : 'ok'); $('w').textContent = bad ? 'Your forecast shows a cash shortage in ' + bad[0] + '.' : low < 0 && a.some(function (x) { return x[1] < 0; }) ? 'Your forecast stays within your overdraft limit.' : 'Your forecast shows no cash shortage.'; }
+    draw();
+    app.querySelector('.act').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; k = b.dataset.k; app.querySelectorAll('.act button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); draw(); };
+    $('nx').onclick = function () { forecast(); top(); };
+  }
+  function table(f, g) {
+    var row = function (n, a, b, c) { return '<tr' + (c ? ' class="sum"' : '') + '><td>' + n + '</td><td' + (a === '' ? ' class="gap"' : '') + '>' + (a === '' ? '?' : m(a)) + '</td>' + (g ? '<td>' + m(b) + '</td>' : '') + '</tr>'; }, h = '';
+    f.I.forEach(function (x, i) { h += row(x[0], x[1], g && g.I[i][1]); }); h += row('Total inflow', f.inn, g && g.inn, 1); f.O.forEach(function (x, i) { h += row(x[0], x[1], g && g.O[i][1]); });
+    h += row('Total outflow', g ? f.out : '', g && g.out, 1) + row('Net cash flow', g ? f.net : '', g && g.net, 1) + row('Opening balance', f.open, g && g.open) + row('Closing balance', g ? f.close : '', g && g.close, 1);
+    return '<div class="tw"><table><thead><tr><th></th><th>Forecast</th>' + (g ? '<th>What happened</th>' : '') + '</tr></thead><tbody>' + h + '</tbody></table></div>';
+  }
+  function forecast() {
+    r = month(s, k); tries = 0; first = {};
+    app.innerHTML = hud() + '<div class="q"><p class="steps">Step 2 of 3: forecast</p><h2>Complete your ' + MO[s.m].n + ' forecast</h2>' + (k !== 'none' ? '<p>Your decision: <b>' + A[k][0].toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); }) + '</b>.</p>' : '') + table(r) + '<form id="f">' + ['Total outflow', 'Net cash flow', 'Closing balance'].map(function (t, i) { return '<div class="in"><label for="a' + i + '">' + t + ' (£)</label><input id="a' + i + '" autocomplete="off"></div>'; }).join('') + '<p class="note" style="margin:.4rem 0 0">Use a minus sign for a negative figure.</p><div class="acts"><button class="b">Check and run the month</button></div></form><p class="fb" id="fb" role="status"></p></div>';
+    $('f').onsubmit = function (e) {
+      e.preventDefault(); var T = [r.out, r.net, r.close], tip = ['Add up every outflow.', 'Total inflow take away total outflow.', 'Opening balance add net cash flow.'], v = [0, 1, 2].map(function (i) { var t = $('a' + i).value.replace(/[£,\s]/g, '').replace(/[\u2212\u2013]/g, '-'); return /^-?\d+(\.\d+)?$/.test(t) ? +t : NaN; });
+      if (v.some(isNaN)) { $('fb').className = 'fb no'; $('fb').textContent = 'Fill in all three boxes first.'; return; }
+      var bad = [0, 1, 2].filter(function (i) { return v[i] !== T[i]; }); [0, 1, 2].forEach(function (i) { $('a' + i).parentNode.className = 'in ' + (v[i] === T[i] ? 'r' : 'w'); });
+      if (!tries) { s.asked += 3; s.right += 3 - bad.length; } tries++;
+      if (!bad.length) { run(); top(); return; }
+      $('fb').className = 'fb no'; $('fb').innerHTML = tries < 2 ? bad.map(function (i) { return ['Total outflow', 'Net cash flow', 'Closing balance'][i] + ': ' + tip[i].charAt(0).toLowerCase() + tip[i].slice(1); }).join('<br>') : 'The answers are: total outflow ' + m(T[0]) + ', net cash flow ' + m(T[1]) + ', closing balance ' + m(T[2]) + '. <button type="button" class="b" id="on" style="margin-top:.7rem">Run the month</button>';
+      if (tries > 1) $('on').onclick = function () { run(); top(); };
+    };
+  }
+  function run() {
+    var e = s.ev[s.m], g = month(s, k, e[2]), low = floor(s, k), fail = g.close < low, n = step(s, k, g), old = JSON.parse(JSON.stringify(s));
+    n.rows.push({ n: MO[s.m].n, act: k, f: r.close, a: g.close, why: e[0] }); s = n;
+    app.innerHTML = hud().replace(s.m < 6 ? MO[s.m].n : 'Finished', MO[s.m - 1].n) + '<div class="q"><p class="steps">Step 3 of 3: what happened</p><div class="news"><b>' + e[0] + '</b>' + e[1] + '</div>' + table(r, g) + '<p class="fb ' + (fail ? 'no' : 'ok') + '">' + (fail ? 'You cannot pay your bills. Your closing balance is ' + m(g.close) + (low < 0 ? ', below your overdraft limit.' : ' and you have no overdraft.') : g.close < 0 ? 'You are overdrawn by ' + m(-g.close) + ', but inside your limit.' : 'You paid all your bills and have ' + m(g.close) + ' left.') + '</p>' + (fail ? '<p>So far the business has ' + (n.profit >= 0 ? 'made a profit of ' + m(n.profit) : 'made a loss of ' + m(-n.profit)) + ', but suppliers and employees have to be paid in cash. This is why liquidity matters.</p><div class="acts"><button class="b" id="bk">Try ' + MO[old.m].n + ' again</button><button class="b g" id="ag">Start a new game</button></div>' : '<div class="acts"><button class="b" id="nx">' + (s.m < 6 ? 'Next: ' + MO[s.m].n : 'See how you did') + '</button></div>') + '</div>';
+    if (fail) { $('bk').onclick = function () { s = old; s.failed = 1; decide(); top(); }; $('ag').onclick = function () { start(); top(); }; }
+    else $('nx').onclick = function () { if (s.m < 6) decide(); else end(); top(); };
+  }
+  function end() {
+    var owed = s.late, tot = s.rows.length;
+    app.innerHTML = '<div class="q"><h2>' + (s.failed ? 'You got through, after a cash crisis' : 'Slice Street survived') + '</h2><div class="hud"><div><span>Cash at the end</span><b class="' + (s.bal < 0 ? 'bad' : 'good') + '">' + m(s.bal) + '</b></div><div><span>' + (s.profit < 0 ? 'Loss' : 'Profit') + ' for six months</span><b>' + m(Math.abs(s.profit)) + '</b></div><div><span>Sums right first time</span><b>' + s.right + ' of ' + s.asked + '</b></div></div><p>Game code ' + s.code + '. Compare your result with someone who used the same code.</p>' +
+      '<div class="tw"><table class="txt"><thead><tr><th>Month</th><th>Your decision</th><th>Forecast</th><th>Actual</th></tr></thead><tbody>' + s.rows.map(function (x) { return '<tr><td>' + x.n + '</td><td class="d">' + A[x.act][0] + '</td><td>' + m(x.f) + '</td><td>' + m(x.a) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<h2 style="margin-top:1.4rem">Why are cash and profit different?</h2><p>You started with £900 and ended with ' + m(s.bal) + ', so your cash changed by ' + m(s.bal - OPEN) + '. Your ' + (s.profit < 0 ? 'loss' : 'profit') + ' was ' + m(Math.abs(s.profit)) + '.</p><ul>' + [s.used.own ? 'Owners\u2019 capital added £400 of cash, but it is not revenue, so it does not add to profit.' : '', s.used.sale ? 'Selling the generator brought in £350 of cash, but not from selling pizza, so it is not counted in revenue.' : '', owed ? 'A customer still owes you ' + m(owed) + '. It is in your revenue but not in your bank.' : ''].filter(Boolean).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '<li>Profit compares revenue with costs. Cash is what you have in the bank to pay your bills today.</li></ul></div>' +
+      window.OCRSIM.exam(X) + '<div class="acts"><button class="b" id="ag">Play again</button></div>';
+    $('ag').onclick = function () { start(); top(); };
+  }
+  window.CASHSIM = { X: X, MO: MO, fresh: fresh, month: month, step: step, can: can, floor: floor, A: A };
+  start();
+})();
+</script>
+<script src="/nav.js" defer></script>
+</body>
+</html>
