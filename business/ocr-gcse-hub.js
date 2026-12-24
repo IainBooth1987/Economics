@@ -8,6 +8,7 @@ var ACTIVITIES=[
  {id:'theory',icon:'📘',title:'Notes',desc:'Clear notes, formulas and examples, with “tell me why” questions as you read.'},
  {id:'mcq',icon:'✅',title:'Multiple choice',desc:'Get one wrong and that option disappears. Your second go shows in purple.'},
  {id:'scenario',icon:'🧭',title:'Scenarios',desc:'Short business problems. Choose the best answer for each one.'},
+ {id:'sort',icon:'🗂️',title:'Sort it',desc:'Put each card in the right group. You get a second go at any that you miss.'},
  {id:'lab',icon:'🎚️',title:'Break-even lab',desc:'Move the price, the costs and the sales, and watch a loss turn into a profit.'},
  {id:'forecast',icon:'🗓️',title:'Cash flow forecast',desc:'Fill in a three-month forecast. The business and the figures change every time.'},
  {id:'calc',icon:'🧮',title:'Calculator',desc:'New numbers every time. A wrong answer gives you a hint, and then the full method.'},
@@ -146,12 +147,12 @@ function renderActivity(tid,aid){
       +((aid==='calc'||aid==='missing'||aid==='mcq'||aid==='variance'||aid==='forecast'||aid==='amend'||aid==='dashboard')?'<button class="btn btn-ghost btn-sm" onclick="renderActivity(CUR.topic,CUR.act)">↻ New set</button>':'');
   APP.innerHTML=crumbs([[HUB.short,'#/'],[t.title,'#/t/'+tid],[a.title]])
   +'<div class="print-header"><strong>BIZ-OMICS</strong><span>'+esc(t.title)+' — '+esc(a.title)+'</span></div>'
-  +'<div class="act-head"><div><span class="eyebrow">'+esc(c.spec)+' · '+esc(t.title)+'</span><h1>'+a.icon+' '+esc(title)+'</h1></div><div class="act-tools">'+tools+'</div></div>'
+  +'<div class="act-head"><div><span class="eyebrow">'+esc(c.spec)+'</span><h1>'+a.icon+' '+esc(title)+'</h1></div><div class="act-tools">'+tools+'</div></div>'
   +(aid==='theory'?'':studentBar(true))
   +'<div id="act-body"></div><div id="done-host"></div>'
   +(aid==='theory'?'':'<div class="act-tools" style="margin-top:1.2rem"><button class="btn btn-sm" onclick="copyWork()">📋 Copy my work</button><button class="btn btn-ghost btn-sm" onclick="downloadWord()">⬇ Download for Word</button><a class="btn btn-ghost btn-sm" href="#/t/'+tid+'">← Back to activities</a></div>');
   var body=document.getElementById('act-body');
-  ({theory:actTheory,mcq:actMCQ,scenario:actScenario,forecast:actForecast,calc:actCalc,missing:actCalc,lab:actLab,matrix:actMatrix,exam:actExam})[aid](body,c,aid);
+  ({theory:actTheory,mcq:actMCQ,scenario:actScenario,forecast:actForecast,calc:actCalc,missing:actCalc,lab:actLab,sort:actSort,matrix:actMatrix,exam:actExam})[aid](body,c,aid);
   updatePill();
   window.scrollTo(0,0);
 }
@@ -292,7 +293,7 @@ function actForecast(body,c){
 }
 
 function parseNum(s){
-  s=String(s).trim().replace(/:1$/,'').replace(/[£,%\s]/g,'').replace(/(units?|years?|days?|people|p)$/i,'').replace(/^[−–]/,'-');
+  s=String(s).trim().replace(/:1$/,'').replace(/[£,%\s]/g,'').replace(/(units?|years?|days?|hours?|people|p)$/i,'').replace(/^[−–]/,'-');
   if(s==='' ) return NaN; return Number(s);
 }
 function fmtAns(v,unit){ if(unit==='£') return gbp(v); if(unit==='%') return num(v)+'%'; if(unit==='ratio') return v.toFixed(2)+':1'; if(unit==='years'||unit==='days') return num(v)+' '+unit; if(unit==='index') return num(v); if(unit==='p') return num(v)+'p'; return num(v)+' '+(unit||'units'); }
@@ -301,7 +302,7 @@ function makeCalc(host,label,spec,group,onDone){
   ITEMS.push(item);
   var tol = spec.unit==='%' ? 0.051 : (spec.dp===0 ? 0.5 : 0.005);
   var pre = spec.unit==='£' ? '<span class="unit">£</span>' : '';
-  var post = spec.unit==='%' ? '<span class="unit">%</span>' : ((spec.unit==='units'||spec.unit==='people') ? '<span class="unit">'+spec.unit+'</span>' : (spec.unit==='ratio' ? '<span class="unit">: 1</span>' : ((spec.unit==='years'||spec.unit==='days'||spec.unit==='p') ? '<span class="unit">'+spec.unit+'</span>' : '')));
+  var post = spec.unit==='%' ? '<span class="unit">%</span>' : ((spec.unit==='units'||spec.unit==='people'||spec.unit==='hours') ? '<span class="unit">'+spec.unit+'</span>' : (spec.unit==='ratio' ? '<span class="unit">: 1</span>' : ((spec.unit==='years'||spec.unit==='days'||spec.unit==='p') ? '<span class="unit">'+spec.unit+'</span>' : '')));
   var card=el('<div class="qcard"><div class="qnum">'+esc(label)+'</div><div class="qtext">'+esc(spec.q)+'</div>'
     +'<div class="calc-row">'+pre+'<input inputmode="decimal" autocomplete="off" aria-label="Your answer">'+post+'<button class="btn btn-sm">Check</button></div><div class="fbh"></div></div>');
   var inp=card.querySelector('input'), btn=card.querySelector('button'), fbh=card.querySelector('.fbh'), tries=0;
@@ -376,6 +377,12 @@ function drawLab(){
   var ro=function(a,b){ return '<div class="ro"><small>'+a+'</small><b>'+b+'</b></div>'; };
   document.getElementById('readouts').innerHTML=ro('Break-even quantity',be===null?'None':num(be))+ro(pr<0?'Loss':'Profit',gbp(Math.abs(pr)));
 }
+/* ───────────── SORT IT ───────────── */
+function actSort(body,c){
+  var s=c.sort; CUR.total=s.cards.length;
+  body.innerHTML='<p class="note" style="margin-bottom:1rem">'+esc(s.intro)+' Tap a card, then tap where it goes. You can also drag it on a computer.</p><div class="sorter"></div>';
+  buildSorter(body.querySelector('.sorter'),{cards:s.cards,zones:s.zones.map(function(h,i){ return {id:'z'+i,cls:['z-a','z-e','z-x','z-a'][i],h:h,d:''}; })},s.zones.join(' / '));
+}
 var ZONES=[{id:'a',cls:'z-a',h:'For: supports the idea',d:'Points that use the case and explain the effect on the business.'},
            {id:'e',cls:'z-e',h:'Against: another side',d:'Points that use the case to argue the other way, or show a limit.'},
            {id:'x',cls:'z-x',h:'Would not earn marks',d:'Points that are too vague, wrong or not about the question.'}];
@@ -418,7 +425,7 @@ function buildTask(w,t){
 function buildSorter(host,t,grp){
   var cards=shuffle(t.cards).map(function(c,i){ return {id:i,t:c.t,z:c.z,place:null,tries:0,lock:false,st:null,item:null}; });
   var sel=null;
-  host.innerHTML='<div class="pool"></div><div class="zones">'+ZONES.map(function(z){return '<div class="zone '+z.cls+'" data-z="'+z.id+'"><h4>'+z.h+'</h4><div class="zd">'+z.d+'</div></div>';}).join('')+'</div>'
+  host.innerHTML='<div class="pool"></div><div class="zones">'+(t.zones||ZONES).map(function(z){return '<div class="zone '+z.cls+'" data-z="'+z.id+'"><h4>'+z.h+'</h4><div class="zd">'+z.d+'</div></div>';}).join('')+'</div>'
    +'<div style="margin-top:.8rem"><button class="btn btn-sm chk">Check my sort</button> <span class="note msg"></span></div>';
   var pool=host.querySelector('.pool');
   function cardEl(c){
@@ -449,7 +456,7 @@ function buildSorter(host,t,grp){
     if(open.some(function(c){return c.place===null;})){ toast('Place every card before you check.'); return; }
     var wrong=0;
     open.forEach(function(c){
-      var zl=function(z){ for(var i=0;i<ZONES.length;i++) if(ZONES[i].id===z) return ZONES[i].h.split(':')[0]; };
+      var zl=function(z){ var Z=t.zones||ZONES; for(var i=0;i<Z.length;i++) if(Z[i].id===z) return Z[i].h.split(':')[0]; };
       if(c.place===c.z){ c.lock=true; c.st=c.tries?'second':'first'; record(c,c.tries?{t:'Second attempt: '+zl(c.place)+' ✓',c:'p'}:{t:'Placed in: '+zl(c.place)+' ✓',c:'ok'}); }
       else { c.tries++; wrong++;
         if(c.tries===1){ c.firstWrong=zl(c.place); c.place=null; }
@@ -463,7 +470,7 @@ function buildSorter(host,t,grp){
   };
   function record(c,row){
     var rows=[]; if(c.firstWrong) rows.push({t:'First answer: '+c.firstWrong+' ✗',c:'bad'}); rows.push(row);
-    ITEMS.push({kind:'sort',group:grp+' · Sort the arguments',label:'',q:c.t,rows:rows,outcome:c.st,scored:true});
+    ITEMS.push({kind:'sort',group:grp+(t.zones?'':' · Sort the arguments'),label:'',q:c.t,rows:rows,outcome:c.st,scored:true});
   }
   draw();
 }
@@ -509,13 +516,13 @@ function buildChain(host,t,grp){
 function actExam(body,c){
   var e=c.exam; CUR.total=e.calcs.length;
   body.innerHTML='<div class="case"><h4>'+esc(e.title)+'</h4><p>'+esc(e.context)+'</p><table class="data-tbl">'+e.data.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>';}).join('')+'</table></div>'
-   +'<p class="note">These questions use the same command words and marks as the J204 papers. Learn the formulas before the exam.</p>'
+   +'<p class="note">These questions use the same command words and marks as the J204 papers.'+(HUB.terms?'':' Learn the formulas before the exam.')+'</p>'
    +'<div id="ex-writes"></div><div id="ex-assess"></div>';
   var wh=document.getElementById('ex-writes'); e.writes.forEach(function(w){ makeWrite(wh,w); });
   if(e.assess){
     var ah=document.getElementById('ex-assess');
     ah.innerHTML='<div class="step-title"><span class="badge">LONG</span><h3 style="margin:0">'+esc(e.assess.label)+'</h3></div><div class="case" style="border-left-color:var(--blue)"><b>'+esc(e.assess.q)+'</b></div>'
-      +'<h4 style="margin-top:1rem">Step 1: work out the figures</h4><div id="ex-calcs"></div><h4 style="margin-top:1.2rem">Step 2: write your answer</h4><p class="note">Give an argument for, an argument against and a clear decision. Use your figures and the case.</p><div id="ex-a-write"></div>';
+      +''+(e.calcs.length?'<h4 style="margin-top:1rem">Step 1: work out the figures</h4>':'')+'<div id="ex-calcs"></div>'+(e.calcs.length?'<h4 style="margin-top:1.2rem">Step 2: write your answer</h4>':'')+'<p class="note">Give an argument for, an argument against and a clear decision. Use the case'+(e.calcs.length?' and your figures':'')+'.</p><div id="ex-a-write"></div>';
     var ch=document.getElementById('ex-calcs'); e.calcs.forEach(function(q){ makeCalc(ch,q.label,q,'Working'); });
     makeWrite(document.getElementById('ex-a-write'),{label:e.assess.label,q:e.assess.q,checklist:e.assess.checklist,model:e.assess.model});
   }
@@ -656,7 +663,7 @@ function renderDiagnostic(){
   var live=TOPICS.filter(function(t){return t.status==='live'&&CONTENT[t.id];});
   APP.innerHTML=crumbs([[HUB.short,'#/'],['Diagnostic check']])
    +'<span class="eyebrow">Find your gaps</span><h1>🩺 Diagnostic check</h1>'
-   +'<p class="lead">Two questions from each topic: one on key ideas and one calculation. Answer without your notes. Your results show which topics to work on and which activity to start with. You still get a second chance on each question, but only first-time answers count towards your diagnosis.</p>'
+   +'<p class="lead">Two questions from each topic. Answer without your notes. Your results show which topics to work on and which activity to start with. You still get a second chance on each question, but only first-time answers count towards your diagnosis.</p>'
    +studentBar(true)+'<div id="dg"></div>'
    +'<div style="margin:1.4rem 0"><button class="btn" id="dg-res">See my results →</button></div><div id="dg-out"></div>';
   var host=document.getElementById('dg'), n=0;
@@ -667,6 +674,7 @@ function renderDiagnostic(){
     n++; var it=makeChoice(host,'Q'+n+' · '+t.title,q,t.title); it.topicId=t.id;
     if(c.calc&&c.calc.length){ var ci=Math.floor(Math.random()*c.calc.length), s=c.calc[ci](); s.ref={t:t.id,k:'calc',i:ci};
       n++; var it2=makeCalc(host,'Q'+n+' · '+t.title+' · '+s.label,s,t.title); it2.topicId=t.id; }
+    else { var gi=Math.floor(Math.random()*c.scenario.groups.length), gr=c.scenario.groups[gi], ii=Math.floor(Math.random()*gr.items.length); n++; var it3=makeChoice(host,'Q'+n+' · '+t.title,Object.assign({},gr.items[ii],{ref:{t:t.id,k:'scen',g:gi,i:ii}}),t.title); it3.topicId=t.id; }
   });
   CUR.total=n; updatePill();
   document.getElementById('dg-res').onclick=function(){
@@ -687,26 +695,27 @@ function renderDiagnostic(){
 
 /* ───────────── FORMULA RECALL ───────────── */
 function renderFormulas(){
-  REVIEWING=false; CUR={topic:null,act:null,total:0,title:'Formula recall',sub:''}; ITEMS=[];
-  document.title='Formula recall | '+HUB.full;
-  APP.innerHTML=crumbs([[HUB.short,'#/'],['Formula recall']])
-   +'<span class="eyebrow">Recall and select</span><h1>🧠 Formula recall</h1>'
-   +'<p class="lead">Learn these before the exam. <b>Recall</b> asks for the formula. <b>Select</b> gives you a situation and asks which formula you need.</p>'
+  REVIEWING=false; CUR={topic:null,act:null,total:0,title:(HUB.terms?'Key terms':'Formula recall'),sub:''}; ITEMS=[];
+  document.title=(HUB.terms?'Key terms':'Formula recall')+' | '+HUB.full;
+  APP.innerHTML=crumbs([[HUB.short,'#/'],[(HUB.terms?'Key terms':'Formula recall')]])
+   +'<span class="eyebrow">Recall and select</span><h1>🧠 '+(HUB.terms?'Key terms':'Formula recall')+'</h1>'
+   +'<p class="lead">'+(HUB.terms?'Every key term in this hub. Choose the meaning of each term, or choose the term that fits each meaning.':'Learn these before the exam. <b>Recall</b> asks for the formula. <b>Select</b> gives you a situation and asks which formula you need.')+'</p>'
    +studentBar(true)
-   +'<div class="searchbar"><select id="fm-mode" style="background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:.7rem"><option value="recall">Recall the formula</option><option value="select">Select the formula for a situation</option><option value="both">Mixed</option></select>'
+   +'<div class="searchbar"><select id="fm-mode" style="background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:.7rem"><option value="recall">'+(HUB.terms?'Choose the meaning':'Recall the formula')+'</option><option value="select">'+(HUB.terms?'Choose the term':'Select the formula for a situation')+'</option><option value="both">Mixed</option></select>'
    +'<select id="fm-topic" style="background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:.7rem"><option value="">All topics</option>'+TOPICS.filter(function(t){return FORMULAS.some(function(f){return f.t===t.id;});}).map(function(t){return '<option value="'+t.id+'">'+esc(t.title)+'</option>';}).join('')+'</select>'
-   +'<input id="fm-search" type="search" placeholder="Search formulas, e.g. margin"><button class="btn btn-sm" id="fm-go">Start ↻</button></div>'
+   +'<input id="fm-search" type="search" placeholder="'+(HUB.terms?'Search key terms':'Search formulas, e.g. margin')+'"><button class="btn btn-sm" id="fm-go">Start ↻</button></div>'
    +'<div class="act-tools" style="margin-bottom:1rem"><button class="btn btn-sm" onclick="copyWork()">📋 Copy my work</button></div><div id="fm"></div><div id="done-host"></div>';
   function build(){
     ITEMS=[]; var mode=document.getElementById('fm-mode').value, tp=document.getElementById('fm-topic').value, q=document.getElementById('fm-search').value.trim().toLowerCase();
-    var list=FORMULAS.filter(function(f){ return (!tp||f.t===tp)&&(!q||(f.n+' '+f.f+' '+f.use).toLowerCase().indexOf(q)>-1); });
+    var list=FORMULAS.filter(function(f){ return (!tp||f.t===tp)&&(!q||(f.n+' '+f.f+' '+(f.use||'')).toLowerCase().indexOf(q)>-1); });
     var host=document.getElementById('fm'); host.innerHTML=''; document.getElementById('done-host').innerHTML='';
     CUR.sub=mode==='recall'?'Recall':(mode==='select'?'Select':'Mixed');
-    if(!list.length){ host.innerHTML='<p class="note">No formulas match. Clear the search or choose “All topics”.</p>'; CUR.total=0; updatePill(); return; }
+    if(!list.length){ host.innerHTML='<p class="note">Nothing matches. Clear the search or choose “All topics”.</p>'; CUR.total=0; updatePill(); return; }
     list=shuffle(list); CUR.total=list.length;
     list.forEach(function(f,i){
       var m=mode==='both'?(Math.random()<.5?'recall':'select'):mode;
-      if(m==='recall') makeChoice(host,'Formula '+(i+1)+' · '+(topicById(f.t)||{}).title,{q:'What is the formula for '+f.n.toLowerCase()+'?',o:[f.f].concat(f.w),a:0,why:f.n+' = '+f.f},'Recall');
+      if(m==='recall') makeChoice(host,(HUB.terms?'Term ':'Formula ')+(i+1)+' · '+(topicById(f.t)||{}).title,{q:HUB.terms?'What does “'+f.n+'” mean?':'What is the formula for '+f.n.toLowerCase()+'?',o:[f.f].concat(f.w),a:0,why:f.n+(HUB.terms?': ':' = ')+f.f},'Recall');
+      else if(HUB.terms){ var ot=shuffle(FORMULAS.filter(function(x){return x!==f;})).slice(0,3); makeChoice(host,'Meaning '+(i+1),{q:f.f+' Which term is this?',o:[f.n].concat(ot.map(function(x){return x.n;})),a:0,why:f.n+': '+f.f},'Select'); }
       else { var others=shuffle(FORMULAS.filter(function(x){return x!==f;})).slice(0,3);
         makeChoice(host,'Situation '+(i+1),{q:f.use+' Which formula do you need?',o:[f.n+': '+f.f].concat(others.map(function(x){return x.n+': '+x.f;})),a:0,why:'You need '+f.n.toLowerCase()+' — '+f.f+'.'},'Select'); }
     });
@@ -723,7 +732,7 @@ function toolTiles(){
   return '<h2 style="margin-top:2rem">Start here</h2><div class="tiles" style="margin-bottom:1.2rem">'
    +'<button class="tile" onclick="location.hash=\'#/diagnostic\'"><span class="icon">🩺</span><h3>Diagnostic check</h3><p>Two questions per topic. Find your weakest topics and get told which activity to do next.</p>'+(last?'<span class="prog-label">Last taken '+new Date(last.ts).toLocaleDateString('en-GB')+'</span>':'')+'</button>'
    +'<button class="tile" onclick="location.hash=\'#/review\'"><span class="icon">🔁</span><h3>Spaced review'+(c.due?' <span class="chip r">'+c.due+' due</span>':'')+'</h3><p>Questions you got wrong come back after 1, 3, 7 and 21 days until you’ve nailed them.</p><span class="prog-label">'+c.all+' question'+(c.all===1?'':'s')+' in your review queue</span></button>'
-   +'<button class="tile" onclick="location.hash=\'#/formulas\'"><span class="icon">🧠</span><h3>Formula recall</h3><p>'+HUB.recall+'</p></button>'
+   +'<button class="tile" onclick="location.hash=\'#/formulas\'"><span class="icon">🧠</span><h3>'+(HUB.terms?'Key terms':'Formula recall')+'</h3><p>'+HUB.recall+'</p></button>'
    +'</div><h2>Topics</h2>';
 }
 
