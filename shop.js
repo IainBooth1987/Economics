@@ -30,7 +30,8 @@
   // ---- Bought resources are remembered on this device ----
   var key = function (it) { return 'biz-omics-unlocked:' + it.u.split('/').pop(); };
   function owned(it) { try { return !!it.pw && localStorage.getItem(key(it)) === '1'; } catch (e) { return false; } }
-  function remember(it) { try { localStorage.setItem(key(it), '1'); } catch (e) {} }
+  // v: 1 marks an assessment. Its page needs the password itself to unscramble the files, then deletes it.
+  function remember(it, val) { try { localStorage.setItem(key(it), '1'); if (it.v) localStorage.setItem('biz-omics-pw:' + it.u.split('/').pop(), val); } catch (e) {} }
   function opens(it, val) { return !!it.pw && it.pw.some(function (p) { return p.toUpperCase() === val.toUpperCase(); }); }
 
   // ---- Pieces of the page ----
@@ -143,7 +144,7 @@
     var f = e.target, val = $('input', f).value.trim(), msg = $('.s-msg', f), one = f.classList.contains('it-pw') ? ALL[+f.closest('.it').dataset.n] : null;
     var hits = val ? (one ? [one] : ALL).filter(function (i) { return opens(i, val); }) : [];
     if (!hits.length) { msg.className = 's-msg no'; msg.textContent = val ? 'That password doesn\u2019t match. Check for missing letters, or the right shop at the top of this page.' : 'Type your password first.'; return; }
-    hits.forEach(remember);
+    hits.forEach(function (i) { remember(i, val); });
     msg.className = 's-msg ok';
     if (hits.length === 1) { msg.textContent = 'Opening ' + hits[0].t + '\u2026'; (window.SHOP_GO || function (u) { setTimeout(function () { location.href = u; }, 400); })(hits[0].u); return; }
     msg.textContent = 'Done. ' + plural(hits.length) + ' unlocked on this device.';
