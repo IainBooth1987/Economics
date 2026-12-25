@@ -486,16 +486,16 @@ const TOPICS = [
     keys:'innovation r&d research development intrapreneurship cross-functional teams patents copyright intellectual property', status:'live' },
   { id:'project', num:'10', icon:'🕸️', title:'Project management',
     desc:'Network analysis: drawing on diagrams, the critical path and float times.',
-    keys:'project management network analysis critical path float earliest start latest finish', status:'soon' },
+    keys:'project management network analysis critical path float earliest start latest finish', status:'live' },
   { id:'scale', num:'11', icon:'📈', title:'Scale of operations',
     desc:'Technical, purchasing and financial economies of scale; control, communication and coordination problems.',
-    keys:'economies of scale diseconomies technical purchasing financial control communication coordination', status:'soon' },
+    keys:'economies of scale diseconomies technical purchasing financial control communication coordination', status:'live' },
   { id:'technology', num:'12', icon:'🤖', title:'Technology in operations',
     desc:'How technology and AI can improve inventory management, supply chains and automation.',
-    keys:'technology ai artificial intelligence automation robotics inventory supply chain', status:'soon' },
+    keys:'technology ai artificial intelligence automation robotics inventory supply chain', status:'live' },
   { id:'ethics', num:'13', icon:'⚖️', title:'Ethics in operations',
     desc:'A-level only: supplier codes of conduct and audits, sourcing, product safety and the environment.',
-    keys:'ethics supplier code of conduct audits sourcing product safety environment a-level', status:'soon' }
+    keys:'ethics supplier code of conduct audits sourcing product safety environment a-level', status:'live' }
 ];
 
 /* Activity tiles shown inside a topic (only if the topic has that content) */
@@ -511,6 +511,10 @@ const ACTIVITIES = [
   { id:'makebuy', icon:'⚒️', title:'Make or buy lab',      desc:'Should a firm make a part or buy it in? Change the volume and the supplier’s price to find out.' },
   { id:'buffer',  icon:'🛡️', title:'Buffer lab',           desc:'Just in time or just in case? Find the cheapest amount of extra inventory for three kinds of year.' },
   { id:'rdlab',   icon:'🎲', title:'Innovation lab',       desc:'Spend £10m on new ideas, then run the year and see what luck does to your plan.' },
+  { id:'netlab',  icon:'🕸️', title:'Network lab',          desc:'Complete a network diagram, find the critical path and float, then change the plan. New durations every time.' },
+  { id:'scalelab',icon:'📈', title:'Scale lab',            desc:'Grow a mug maker and watch each part of unit cost. When does being bigger stop helping?' },
+  { id:'autolab', icon:'🤖', title:'Automation lab',       desc:'People, some machines or full automation? See how the best choice changes with demand.' },
+  { id:'leader',  icon:'🎮', title:'Sourcing simulator',   desc:'Take charge of 60 suppliers through four situations. Each choice helps something and costs something else.' },
   { id:'sort',    icon:'🗂️', title:'Sorting lab',          desc:'Sort workplace examples into the right idea, theory or term.' },
   { id:'dashboard',icon:'🖥️', title:'Operations dashboard',  desc:'Work out a firm’s operations measures, then judge its performance against last year. A new firm every time.' },
   { id:'dash',    icon:'📉', title:'KPI charts',            desc:'Read delivery, defect and energy charts — and decide what they do and don’t prove.' },
@@ -1790,7 +1794,7 @@ CONTENT.supply = {
     ]
   },
   calc: [
-    function(){ var f=pick([20000,36000,60000]), d=pick([2,3,4,5]), v=pick([4,6,9]);
+    function(){ var f=pick([24000,36000,60000]), d=pick([2,3,4,5]), v=pick([4,6,9]);
       return { label:'Make or buy: break-even volume', q:`Making a part has fixed costs of ${gbp(f)} a year and costs ${gbp(v)} a unit. A supplier charges ${gbp(v+d)} a unit. At what yearly volume do the two cost the same?`, ans:f/d, unit:'units', dp:0, hint:'Fixed costs ÷ the saving on each unit from making it.', method:`Saving: ${gbp(v+d)} − ${gbp(v)} = ${gbp(d)}<br>${gbp(f)} ÷ ${gbp(d)} = <b>${num(f/d)} units</b>` }; },
     function(){ var q=pick([5000,8000,10000]), p=pick([5,8,10]), d=pick([2,3,4]), c=pick([15,20,30]);
       return { label:'Total cost of a supplier', q:`A supplier charges ${gbp(p)} a unit. On average, ${d}% of units are faulty, and each faulty one costs an extra ${gbp(c)} to deal with. What is the total cost of ${num(q)} units?`, ans:q*p+q*d/100*c, unit:'£', dp:2, hint:'Price × quantity, plus the cost of dealing with faulty units.', method:`${num(q)} × ${gbp(p)} = ${gbp(q*p)}<br>${num(q)} × ${d}% × ${gbp(c)} = ${gbp(q*d/100*c)}<br><b>${gbp(q*p+q*d/100*c)}</b>` }; },
@@ -2258,6 +2262,744 @@ CONTENT.innovation = {
 };
 
 /* ============================================================
+   TOPIC 10 — PROJECT MANAGEMENT & NETWORK ANALYSIS
+   Spec 3.2.2: purpose and value of project management; network analysis (understanding,
+   interpreting and amending diagrams); float times and the critical path (Annex item 38)
+   Facts: Department for Transport / HS2 reset, May 2026
+   ============================================================ */
+const NET_EX = {nodes:[[1,35,150],[2,165,150],[3,300,55],[4,300,245],[5,440,110],[6,595,170]], acts:[['A',1,2,3],['B',2,3,5],['C',2,4,4,-1],['D',3,5,4],['E',4,5,2],['F',4,6,6,-1],['G',5,6,3]]};
+const NET_EXAM = {nodes:[[1,35,150],[2,165,150],[3,300,55],[4,300,245],[5,440,110],[6,595,170]], acts:[['A',1,2,2],['B',2,3,4],['C',2,4,3,-1],['D',3,5,6],['E',4,5,4],['F',4,6,5,-1],['G',5,6,3]]};
+CONTENT.project = {
+  title:'Project management',
+  spec:'AQA 7138 · 3.2.2 Operations management',
+  theory: `
+<div class="toc">
+  <a href="#p-what">What it is</a><a href="#p-val">Purpose and value</a><a href="#p-net">Network analysis</a><a href="#p-read">Reading a diagram</a><a href="#p-est">Earliest start times</a><a href="#p-lft">Latest finish times</a><a href="#p-cp">The critical path</a><a href="#p-fl">Float</a><a href="#p-am">Amending a diagram</a><a href="#p-judge">Strengths and limits</a><a href="#p-exam">Exam tips</a>
+</div>
+<h2 id="p-what">1. What is project management?</h2>
+<p>A <strong>project</strong> is a one-off piece of work with a clear goal, a start and an end, such as opening a shop or launching an app. <strong>Project management</strong> means planning, organising and checking the work so that it is finished on time, within budget and to the right standard.</p>
+<h2 id="p-val">2. Purpose and value</h2>
+<ul style="margin-left:1.1rem">
+<li>Everyone knows what has to be done, by whom and when.</li>
+<li>Materials and people arrive when they are needed.</li>
+<li>Problems are noticed early.</li>
+<li>Customers can be given a realistic date.</li>
+</ul>
+<div class="spotlight"><strong>HS2: when a project goes wrong.</strong> The high-speed railway between London and Birmingham was once due to open between 2029 and 2033. After a full review, the government said in May 2026 that the first trains would run between 2036 and 2039 and that it would cost £87.7bn to £102.7bn. Only part of the increase was caused by inflation. Work had also been underestimated, added to and carried out inefficiently.</div>
+<h2 id="p-net">3. What is network analysis?</h2>
+<p><strong>Network analysis</strong> shows the activities in a project, the order in which they must happen and how long each one takes. It finds the shortest time in which the whole project can be completed. It is also called <strong>critical path analysis</strong>.</p>
+<h2 id="p-read">4. Reading a diagram</h2>
+<ul style="margin-left:1.1rem">
+<li>Each <strong>arrow</strong> is an activity. The number in brackets is how long it takes.</li>
+<li>Each <strong>circle</strong> is a <strong>node</strong>. It marks the end of some activities and the start of others.</li>
+<li><strong>Left half:</strong> the number of the node.</li>
+<li><strong>Top right:</strong> the earliest start time (EST).</li>
+<li><strong>Bottom right:</strong> the latest finish time (LFT).</li>
+</ul>
+<p>This project, for opening a small café, is measured in weeks. Thick lines show the critical path.</p>
+${netFigure(NET_EX,true)}
+<h2 id="p-est">5. Earliest start times (EST)</h2>
+<p>Work from <strong>left to right</strong>. Start at 0 and add the duration of each activity. Where two or more arrows meet, choose the <strong>highest</strong> number, because every activity before the node has to be finished.</p>
+<p><strong>Example, node 5.</strong> D ends at 8 + 4 = 12. E ends at 7 + 2 = 9. The EST is <strong>12</strong>.</p>
+<details class="reveal"><summary>Tell me why you choose the highest and not the lowest.</summary><div>Think of a meal. You cannot serve it until the slowest dish is ready. If the rice takes 10 minutes and the curry takes 40, you serve after 40.</div></details>
+<h2 id="p-lft">6. Latest finish times (LFT)</h2>
+<p>Work from <strong>right to left</strong>. In the last node, the LFT is the same as the EST. Subtract the duration of each activity. Where two or more arrows <em>leave</em> a node, choose the <strong>lowest</strong> number.</p>
+<p><strong>Example, node 4.</strong> E gives 12 − 2 = 10. F gives 15 − 6 = 9. The LFT is <strong>9</strong>.</p>
+<h2 id="p-cp">7. The critical path</h2>
+<p>The <strong>critical path</strong> is the longest route through the network. It decides the minimum length of the project. In this example it is <strong>A, B, D, G</strong>: 3 + 5 + 4 + 3 = <strong>15 weeks</strong>.</p>
+<p>Activities on it have <strong>no float</strong>. If one of them is a week late, the whole project is a week late.</p>
+<details class="reveal"><summary>Tell me why the longest path gives the shortest time.</summary><div>All of the paths have to be completed, and they can happen at the same time. The project cannot finish until the longest of them is done. So the longest path sets the least time in which everything can be finished.</div></details>
+<h2 id="p-fl">8. Float time</h2>
+<p><strong>Float</strong> is how long an activity can be delayed without delaying the whole project.</p>
+<div class="formula">Float = latest finish time for the activity − duration − earliest start time for the activity</div>
+<p>Use the LFT from the node at the <strong>end</strong> of the arrow and the EST from the node at its <strong>start</strong>.</p>
+<p><strong>Example, E.</strong> 12 − 2 − 7 = <strong>3 weeks</strong>. <strong>Example, F.</strong> 15 − 6 − 7 = <strong>2 weeks</strong>.</p>
+<h2 id="p-am">9. Amending a diagram</h2>
+<p>Plans change. If an activity takes longer or shorter, change its duration and work through the times again. The critical path may move.</p>
+<p><strong>Example.</strong> F now takes 9 weeks instead of 6. A, C, F takes 3 + 4 + 9 = 16 weeks, which is longer than 15. The project will take <strong>16 weeks</strong>, and A, C, F is the new critical path. F was delayed by 3 weeks, but it had 2 weeks of float, so the project is only 1 week later.</p>
+<h2 id="p-judge">10. Strengths and limits</h2>
+<div class="two">
+<div class="card"><h3>Strengths</h3><ul style="margin-left:1.1rem"><li>Shows where a delay matters most</li><li>People can be moved from activities with float to critical ones</li><li>Helps with ordering materials just in time</li><li>Shows what can be done at the same time</li></ul></div>
+<div class="card"><h3>Limits</h3><ul style="margin-left:1.1rem"><li>Durations are only estimates</li><li>Does not show cost or quality</li><li>Large projects have very complex diagrams</li><li>Has to be updated and managed</li></ul></div>
+</div>
+<details class="reveal"><summary>Tell me why activities with float still need attention.</summary><div>Float can be used up. If an activity with 2 weeks of float is 3 weeks late, it becomes critical. Two activities on the same path may also share the same float, so using it on the first leaves none for the second.</div></details>
+<h2 id="p-exam">11. Exam tips</h2>
+<ul style="margin-left:1.1rem">
+<li>Highest number going forward, lowest number going back.</li>
+<li>Compare a delay with the float before you say that the project will be late.</li>
+<li>Explain what a delay means for this business: lost sales, penalties or reputation.</li>
+<li>Say how reliable the estimates are likely to be.</li>
+</ul>
+`,
+  mcq: [
+    { q:'What does the critical path show?', o:['The longest route through the network','The cheapest way to complete the project','The activities that have the most float','The order in which people will be paid'], a:0, why:'It sets the minimum time in which the project can be completed.' },
+    { q:'How do you find the EST when two activities end at the same node?', o:['Choose the highest number','Choose the lowest number','Add the two numbers together','Find the average of the numbers'], a:0, why:'All of the activities before the node have to be finished.' },
+    { q:'How do you find the LFT when two activities start from the same node?', o:['Choose the lowest number','Choose the highest number','Add the two numbers together','Use the number of the node'], a:0, why:'The LFT must allow both of the following activities to finish in time.' },
+    { q:'What is the float on an activity on the critical path?', o:['Zero','One day','The same as its duration','The length of the project'], a:0, why:'Any delay would delay the whole project.' },
+    { q:'An activity has an EST of 4, a duration of 5 and an LFT of 12. What is its float?', o:['3','7','8','21'], a:0, why:'12 − 5 − 4 = 3.' },
+    { q:'An activity has 2 days of float and is 5 days late. What happens to the project?', o:['It is 3 days late','It is 5 days late','It is 7 days late','It is not late'], a:0, why:'5 − 2 = 3 days, if nothing else changes.' },
+    { q:'Where is the EST shown in a node?', o:['Top right','Bottom right','On the left','On the arrow'], a:0, why:'The LFT is in the bottom right, and the node number is on the left.' },
+    { q:'Which is a limit of network analysis?', o:['The durations are only estimates','It cannot show the order of activities','It cannot be changed after it is drawn','It works only for building projects'], a:0, why:'If the estimates are wrong, so is the critical path.' },
+    { q:'How might a manager use the information about float?', o:['Move people from an activity with float to a critical one','Move people from a critical activity to one with float','Cancel every activity that has any float','Start the activities with float before the project begins'], a:0, why:'This may shorten the critical path without delaying the rest.' },
+    { q:'A firm shortens an activity that is not on the critical path by a week. What happens to the length of the project?', o:['It does not change','It falls by a week','It rises by a week','It falls by two weeks'], a:0, why:'Only a change to the longest path can shorten the project.' }
+  ],
+  netlab:{ intro:'Complete the network, then use it. Work out the earliest start times from left to right and the latest finish times from right to left. If you get a box wrong, it turns purple for a second go. Press “New set” for different durations.' },
+  scenario: {
+    intro:'Think about which activities are critical and what a delay would cost.',
+    groups:[
+      { title:'What should the manager do?', items:[
+        { q:'Plumbing is on the critical path and is running late. Painting has 6 days of float.', o:['Move some of the budget and people from painting to plumbing','Move some of the budget and people from plumbing to painting','Start the painting again, so that it uses all of its float','Wait, because painting has enough float to cover the plumbing'], a:0, why:'Painting can wait. Each day saved on plumbing could bring the finish date closer.' },
+        { q:'A festival has a fixed date. The licence usually takes 8 weeks to arrive, but it once took 13.', o:['Apply early enough to allow for 13 weeks','Apply 8 weeks before the festival begins','Sell the tickets first and then apply','Move the festival if the licence is late'], a:0, why:'The date cannot move, so the plan has to allow for a longer wait.' },
+        { q:'A supplier offers to deliver tiles 4 days sooner for £900. Tiling has 5 days of float.', o:['Refuse, because it would not shorten the project','Accept, because the project would finish 4 days sooner','Accept, because it would increase the float on all activities','Refuse, because tiles should always be delivered late'], a:0, why:'Speeding up an activity with float does not change the finish date.' }
+      ]},
+      { title:'What went wrong?', items:[
+        { q:'A shop opened three weeks late. The network was correct on the first day but was never looked at again.', o:['The plan was not updated as things changed','The plan should not have included durations','The plan had too much detail about the shop','The plan should have been made by a customer'], a:0, why:'A network is useful only if it is checked and amended.' },
+        { q:'An app was finished on time but crashed every hour, because testing had been cut from 15 days to 2.', o:['Finishing on time was put ahead of quality','Testing had more float than any other activity','The network showed the quality of the app','Testing should have been done before design'], a:0, why:'Network analysis shows time. Managers also have to protect quality and cost.' }
+      ]},
+      { title:'Is it useful here?', items:[
+        { q:'A bakery makes the same 400 loaves every morning.', o:['Not very, because this is routine work and not a project','Very, because each loaf needs its own network diagram','Very, because baking has more activities than building','Not very, because bread cannot be planned in advance'], a:0, why:'Network analysis is designed for one-off projects with several linked activities.' },
+        { q:'A film studio plans a shoot with 60 activities in four countries.', o:['Very, because it shows what can overlap and what must not be late','Not very, because a film has too many activities to be planned','Very, because it guarantees that the film will be a success','Not very, because the actors will already know what to do'], a:0, why:'A complex project with many links gains the most from it.' }
+      ]}
+    ]
+  },
+  calc: [
+    function(){ var e=ri(2,12), d=ri(3,9), f=ri(0,6);
+      return { label:'Float time', q:`An activity has an earliest start time of ${e}, a duration of ${d} days and a latest finish time of ${e+d+f}. What is its float?`, ans:f, unit:'days', dp:0, hint:'Latest finish time − duration − earliest start time.', method:`${e+d+f} − ${d} − ${e} = <b>${f} day${f===1?'':'s'}</b>${f?'':'. It is on the critical path.'}` }; },
+    function(){ var a=ri(3,14), x=ri(2,8), b=ri(3,14), y=ri(2,8); if(a+x===b+y) y++;
+      return { label:'Earliest start time', q:`Two activities end at the same node. The first starts on day ${a} and takes ${x} days. The second starts on day ${b} and takes ${y} days. What is the earliest start time at this node?`, ans:Math.max(a+x,b+y), unit:'index', dp:0, hint:'Find when each activity ends. Then choose the highest.', method:`${a} + ${x} = ${a+x}<br>${b} + ${y} = ${b+y}<br>Highest: <b>${Math.max(a+x,b+y)}</b>` }; },
+    function(){ var a=ri(18,30), x=ri(3,8), b=ri(18,30), y=ri(3,8); if(a-x===b-y) y++;
+      return { label:'Latest finish time', q:`Two activities leave the same node. The first has to end by day ${a} and takes ${x} days. The second has to end by day ${b} and takes ${y} days. What is the latest finish time at this node?`, ans:Math.min(a-x,b-y), unit:'index', dp:0, hint:'Subtract each duration from its end date. Then choose the lowest.', method:`${a} − ${x} = ${a-x}<br>${b} − ${y} = ${b-y}<br>Lowest: <b>${Math.min(a-x,b-y)}</b>` }; },
+    function(){ var L=ri(20,40), f=ri(1,5), k=f+ri(1,5);
+      return { label:'Effect of a delay', q:`A project should take ${L} days. An activity with ${f} day${f===1?'':'s'} of float is delayed by ${k} days. Nothing else changes. How long will the project take?`, ans:L+k-f, unit:'days', dp:0, hint:'Only the part of the delay that is greater than the float makes the project late.', method:`${k} − ${f} = ${k-f} day${k-f===1?'':'s'} late<br>${L} + ${k-f} = <b>${L+k-f} days</b>` }; }
+  ],
+  missing: [
+    function(){ var e=ri(2,12), d=ri(3,9), f=ri(1,6);
+      return { label:'Find the latest finish time', q:`An activity has ${f} day${f===1?'':'s'} of float, a duration of ${d} days and an earliest start time of ${e}. What is its latest finish time?`, ans:e+d+f, unit:'index', dp:0, hint:'Float + duration + earliest start time.', method:`${f} + ${d} + ${e} = <b>${e+d+f}</b>` }; },
+    function(){ var e=ri(2,12), d=ri(3,9), f=ri(1,6);
+      return { label:'Find the duration', q:`An activity has an earliest start time of ${e}, a latest finish time of ${e+d+f} and ${f} day${f===1?'':'s'} of float. How long does it take?`, ans:d, unit:'days', dp:0, hint:'Latest finish time − earliest start time − float.', method:`${e+d+f} − ${e} − ${f} = <b>${d} days</b>` }; }
+  ],
+  matrix: [
+    { id:'a', mark:9, cmd:'Assess',
+      title:'Assess the value of network analysis to Swinton Sound Festival',
+      context:'Swinton Sound Festival takes place on a fixed weekend in July and expects 18,000 people. Planning involves 35 activities, from booking bands to building stages. Last year the water supply was connected on the morning of the first day. The builders had been waiting for a stage to be finished, and nobody had noticed the problem. Overtime cost £60,000. This year’s manager, Priya, wants to use network analysis. Many durations are hard to predict, because they depend on the weather and the local council. The team of six is already busy.',
+      question:'Assess the value of network analysis to Swinton Sound Festival. (9 marks)',
+      cards:[
+        { t:'It would show which of the 35 activities depend on others, such as the water supply and the stage.', z:'a' },
+        { t:'The date is fixed, so knowing which activities are critical is very valuable.', z:'a' },
+        { t:'Seeing problems early could avoid overtime, which cost £60,000 last year.', z:'a' },
+        { t:'Durations depend on the weather and the council, so the critical path could be wrong.', z:'e' },
+        { t:'The team of six is busy, and the diagram has to be drawn and updated.', z:'e' },
+        { t:'It does not show cost or quality, such as whether the stages are safe.', z:'e' },
+        { t:'Network analysis guarantees that nothing will be late.', z:'x' },
+        { t:'July is a good month for music.', z:'x' }
+      ],
+      weigh:{ q:'Which point carries MOST weight?', o:['With a fixed date, Priya has to know in advance which delays would put the festival at risk','Durations depend on the weather, so there is no reason to make any kind of plan for the festival','There are 35 activities to complete','The festival expects 18,000 people'], a:0, why:'The festival cannot open late. Even imperfect estimates show where to focus.' },
+      chain:{ title:'Order this chain — how network analysis could save money.', links:['Priya draws a network of the 35 activities.','She sees that the water supply cannot be connected until a stage is built.','She moves people so that this stage is finished first.','The water is connected several days before the festival.','Less overtime is needed — as long as she keeps the network up to date.'] },
+      vbeu:[
+        { k:'V — Verdict', o:['Network analysis would be valuable, if Priya uses it for the main activities and updates it each week…','Network analysis would be valuable, so nothing else needs to be managed…','Network analysis would be a waste of time for any festival…'], a:0 },
+        { k:'B — Because', o:['…because the date is fixed, and last year’s problem came from not seeing how activities were linked.','…because 35 is a large number of things to remember.','…because music festivals have become more popular.'], a:0 },
+        { k:'E — Even though', o:['…even though the weather and the council make some of the estimates unreliable.','…even though some people prefer to listen to music at home.','…even though the festival lasts for only one weekend.'], a:0 },
+        { k:'U — Unless', o:['…unless nobody has time to update it, in which case it could give false confidence.','…unless the bands decided to play their songs in a different order.','…unless the festival moved to a field with fewer trees.'], a:0 }
+      ] },
+    { id:'b', mark:15, cmd:'Evaluate',
+      title:'Evaluate whether Clifton Clinics should pay to finish its project sooner',
+      context:'Clifton Clinics is building a new clinic. The project should take 40 weeks. A rival plans to open nearby in 38 weeks. The contractor offers to shorten the critical path by six weeks for £240,000, by working at night and at weekends. Clifton expects the clinic to make a profit of £30,000 a week once it is open. People who live nearby have already complained about noise. The path that has the next longest duration takes 36 weeks. Clifton has £300,000 left in its budget for the project. Research suggests that 70% of patients stay with the first clinic that they join.',
+      question:'Evaluate whether Clifton Clinics should pay £240,000 to shorten the project. (15 marks)',
+      cards:[
+        { t:'It could open before its rival, and 70% of patients stay with the first clinic they join.', z:'a' },
+        { t:'Opening sooner brings in £30,000 of profit for each week saved.', z:'a' },
+        { t:'It has £300,000 left in the budget, so it can afford the cost.', z:'a' },
+        { t:'The next longest path takes 36 weeks, so the project would finish only four weeks sooner, not six.', z:'e' },
+        { t:'Four weeks at £30,000 is £120,000, which is only half of the £240,000 cost.', z:'e' },
+        { t:'Work at night would upset local people, who are its future patients.', z:'e' },
+        { t:'Finishing early is always worth the money.', z:'x' },
+        { t:'Clinics should be painted white.', z:'x' },
+        { t:'The rival will not mind which clinic opens first.', z:'x' }
+      ],
+      weigh:{ q:'Which point should MOST influence the decision?', o:['A second path of 36 weeks limits the saving to four weeks, so the gain has to come from beating the rival','Each week saved earns £30,000, so six weeks would bring in £180,000 and make the plan worthwhile','Clifton has £300,000 left in its budget','The project should take 40 weeks'], a:0, why:'Shortening one path makes another path critical. The offer is worth far less than it seems.' },
+      chain:{ title:'Order this chain — why the project is not six weeks shorter.', links:['The contractor cuts six weeks from the critical path of 40 weeks.','That path now takes 34 weeks.','Another path still takes 36 weeks.','It becomes the new critical path.','The clinic opens after 36 weeks — a saving of only four weeks.'] },
+      vbeu:[
+        { k:'V — Verdict', o:['Clifton should not accept this offer. It should ask for a cheaper price to save three or four weeks…','Clifton should accept the offer, as it will open six weeks sooner…','Clifton should stop the project now that a rival has a plan…'], a:0 },
+        { k:'B — Because', o:['…because it would pay for six weeks but gain four, and it needs only three to open before its rival.','…because contractors prefer to work during the day.','…because £240,000 is a large number for any business.'], a:0 },
+        { k:'E — Even though', o:['…even though being first matters, as most patients stay with the first clinic they join.','…even though some patients prefer to telephone a doctor.','…even though the building will have a number of rooms.'], a:0 },
+        { k:'U — Unless', o:['…unless the long-term value of patients won from the rival is clearly greater than the cost.','…unless local people decided that they enjoyed the noise.','…unless the rival chose to change the name of its clinic.'], a:0 }
+      ] }
+  ],
+  exam: {
+    title:'Kettlewell Kitchen',
+    context:'Kettlewell Kitchen is a restaurant that has closed so that it can be refurbished. The diagram shows the project in weeks. A is removing the old fittings, B is new wiring, C is building a bar, D is fitting the kitchen, E is making furniture, F is training staff and G is decorating. The owner, Tom, expects to make a profit of £6,000 a week once it reopens. The company that is fitting the kitchen has offered to do the work two weeks faster for an extra £9,000. The furniture is made by a small business that Tom has not used before.',
+    fig:NET_EXAM,
+    data:[['Normal time for activity D','6 weeks'],['Faster time for activity D','4 weeks'],['Extra cost of the faster time','£9,000'],['Expected profit each week once open','£6,000']],
+    calcs:[
+      { label:'Working 1', q:'What is the minimum length of the project at normal speed? Give the number of weeks.', ans:15, unit:'index', dp:0, hint:'Find the longest path through the diagram.', method:'A, B, D, G: 2 + 4 + 6 + 3 = <b>15 weeks</b><br>A, C, E, G: 2 + 3 + 4 + 3 = 12 weeks<br>A, C, F: 2 + 3 + 5 = 10 weeks' },
+      { label:'Working 2', q:'What is the float on activity E at normal speed? Give the number of weeks.', ans:3, unit:'index', dp:0, hint:'LFT at the end of E − duration − EST at the start of E.', method:'12 − 4 − 5 = <b>3 weeks</b><br>If D takes 4 weeks, node 5 becomes 10, so the float on E falls to 10 − 4 − 5 = 1 week' },
+      { label:'Working 3', q:'What is the net financial gain from the faster kitchen?', ans:3000, unit:'£', dp:2, hint:'Check how many weeks the whole project is shortened by. Then multiply by weekly profit and subtract the cost.', method:'New length: 2 + 4 + 4 + 3 = 13 weeks, which is 2 weeks sooner<br>(2 × £6,000) − £9,000 = <b>£3,000</b>' }
+    ],
+    writes:[ { label:'Q1 · 6 marks · Analyse', q:'Analyse one benefit to Kettlewell Kitchen of using network analysis.',
+      checklist:['I explained network analysis.','I chose one benefit and stayed with it.','I used evidence from the diagram or the case.','I developed the benefit through linked steps.','I finished with the effect on the business.'],
+      model:'Network analysis shows the activities in a project, their order and how long they take, so that the critical path can be found. One benefit to Kettlewell Kitchen is that Tom can see which activities must not be late. The critical path is A, B, D and G, which takes 15 weeks. New wiring is on this path, so if it is a week late, the restaurant will reopen a week late. Staff training is not, and it has five weeks of float. Tom can therefore spend his time checking the wiring and the kitchen, and worry less about training. This makes it more likely that the restaurant will open on time. Each week of delay would cost him about £6,000 in lost profit.' } ],
+    assess:{ label:'Q2 · 9 marks · Assess', q:'Assess whether Tom should pay an extra £9,000 to have the kitchen fitted more quickly. Use the diagram and relevant calculations to support your answer.', checklist:ASSESS9,
+      model:'The critical path is the longest route through a network and sets the minimum length of the project. At normal speed this is A, B, D, G, which takes 15 weeks.\n\nThere is a case for paying. Fitting the kitchen is on the critical path, so making it two weeks faster shortens the whole project to 13 weeks. Opening two weeks sooner would bring in £12,000 of profit, which is £3,000 more than the extra cost. Regular customers would also have less time to get used to eating somewhere else.\n\nHowever, the gain is small and not certain. The profit of £6,000 a week is only a forecast, and a new restaurant may take time to become busy. The faster plan also has less room for error. The float on making the furniture would fall from three weeks to one. This is done by a business that Tom has not used before. If the furniture were two weeks late, the restaurant would open only one week sooner, and he would have paid £9,000 to gain £6,000. Rushed work might also reduce the quality of the kitchen.\n\nOverall, I do not think that Tom should pay the full £9,000. A likely gain of £3,000 is not enough for the extra risk. He could try to negotiate a lower price or order the furniture earlier. The decision would be different if opening two weeks sooner meant that he did not miss a busy period, such as Christmas. In that case, each week could be worth far more than £6,000.' }
+  }
+};
+
+/* ============================================================
+   TOPIC 11 — SCALE OF OPERATIONS
+   Spec 3.2.2: economies of scale (technical, purchasing, financial);
+   diseconomies of scale (control, communication, coordination)
+   Facts: Aldi UK results for 2025, published September 2026
+   ============================================================ */
+CONTENT.scale = {
+  title:'Scale of operations',
+  spec:'AQA 7138 · 3.2.2 Operations management',
+  theory: `
+<div class="toc">
+  <a href="#c-what">What scale means</a><a href="#c-eco">Economies of scale</a><a href="#c-dis">Diseconomies of scale</a><a href="#c-curve">The shape of unit cost</a><a href="#c-red">Reducing diseconomies</a><a href="#c-small">Why small firms survive</a><a href="#c-real">In the real world</a><a href="#c-exam">Exam tips</a>
+</div>
+<h2 id="c-what">1. What does scale mean?</h2>
+<p>The <strong>scale</strong> of a business is its size, usually measured by its output or capacity. When a business grows, its <strong>unit cost</strong> (average cost) can change.</p>
+<h2 id="c-eco">2. Economies of scale</h2>
+<p><strong>Economies of scale</strong> are reductions in unit cost that happen because a business has become larger.</p>
+<table class="tbl">
+<tr><th>Type</th><th>How it works</th><th>Example</th></tr>
+<tr><td><strong>Technical</strong></td><td>Larger or better machines cost less for each unit when output is high</td><td>A brewery replaces 20 small tanks with one large tank</td></tr>
+<tr><td><strong>Purchasing</strong></td><td>Suppliers offer lower prices for large orders</td><td>A hotel chain buys 200,000 towels at a discount</td></tr>
+<tr><td><strong>Financial</strong></td><td>Lenders see a large firm as less risky, so it can borrow more cheaply</td><td>A plc pays 5% interest when a small shop pays 11%</td></tr>
+</table>
+<details class="reveal"><summary>Tell me how this differs from higher capacity utilisation.</summary><div>Capacity utilisation is about using what a business already has more fully. Economies of scale come from the business becoming larger. If a half-empty factory gets busier, unit cost falls through utilisation. If the firm builds a bigger factory with better machines, it falls through scale.</div></details>
+<p>Lower unit costs let a business cut its price, earn a higher margin or invest more. They can also make it hard for new firms to enter the market.</p>
+<h2 id="c-dis">3. Diseconomies of scale</h2>
+<p><strong>Diseconomies of scale</strong> are increases in unit cost that happen because a business has become too large.</p>
+<table class="tbl">
+<tr><th>Problem</th><th>What happens</th><th>Effect on unit cost</th></tr>
+<tr><td><strong>Control</strong></td><td>Managers find it harder to check work and standards</td><td>More waste, mistakes and theft</td></tr>
+<tr><td><strong>Communication</strong></td><td>Messages pass through many people and may be late or wrong</td><td>Slow decisions and repeated work</td></tr>
+<tr><td><strong>Coordination</strong></td><td>Departments or sites do not work well together</td><td>Delays, and the same job may be done twice</td></tr>
+</table>
+<p>Employees may also feel that they are only a number. This can reduce motivation and productivity.</p>
+<details class="reveal"><summary>Tell me an example of poor coordination.</summary><div>A bank’s marketing team promises a new account from 1 June. The IT team thinks that the date is 1 July. Customers call to complain, more staff have to be found for the phones, and the adverts have to be run again. Each team did its own job, but nobody joined them together.</div></details>
+<h2 id="c-curve">4. The shape of unit cost</h2>
+<p>As a business grows, unit cost often <strong>falls</strong> at first because of economies of scale. It may then <strong>rise</strong> if diseconomies become greater. Growth is worthwhile while the savings are larger than the new problems. Try it in the Scale lab.</p>
+<p>It is important to use <strong>unit</strong> cost. <em>Total</em> cost almost always rises when output rises.</p>
+<h2 id="c-red">5. Reducing diseconomies of scale</h2>
+<ul style="margin-left:1.1rem">
+<li><strong>Decentralise</strong> — let local managers make decisions.</li>
+<li><strong>Smaller teams</strong> with clear goals.</li>
+<li><strong>Better systems</strong> — shared data that everyone can see.</li>
+<li><strong>Delayering</strong> — fewer levels for a message to pass through.</li>
+<li><strong>Listening</strong> — forums and other forms of employee voice.</li>
+</ul>
+<details class="reveal"><summary>Tell me whether diseconomies always happen to large firms.</summary><div>No. Growth makes them more likely, but good management and technology can delay or avoid them. Some very large firms have low unit costs. In an exam, look for evidence that they are happening, such as slow decisions or rising unit costs.</div></details>
+<h2 id="c-small">6. Why do small businesses survive?</h2>
+<p>If large firms have lower unit costs, why are there so many small ones? They can offer a <strong>personal service</strong>, be <strong>flexible</strong>, serve a <strong>niche</strong> market or simply be <strong>close</strong> to their customers. Many people will pay more for these.</p>
+<h2 id="c-real">7. In the real world</h2>
+<div class="spotlight"><strong>Aldi: large orders for a small range.</strong> Aldi UK had sales of £19bn in 2025 from about 2,000 core products. Large supermarkets stock many times more. This means that it buys a very large amount of each one, which gives it strong purchasing economies of scale. It uses them to keep prices low, not to earn a high margin. Its operating profit was £432.9m, or about 2.3p for each £1 of sales.</div>
+<h2 id="c-exam">8. Exam tips</h2>
+<ul style="margin-left:1.1rem">
+<li>Name the type of economy of scale and link it to something in the case.</li>
+<li>Always finish with the effect on <strong>unit</strong> cost, then on price or profit.</li>
+<li>Do not say that a large firm “will” have diseconomies. Say what might cause them here.</li>
+<li>Ask whether customers in this market choose by price. If they do not, scale matters less.</li>
+</ul>
+`,
+  mcq: [
+    { q:'What are economies of scale?', o:['Falls in unit cost as a business grows','Falls in total cost as a business grows','Rises in price as a business grows','Rises in output as a business grows'], a:0, why:'Total cost usually rises with output. It is the average that falls.' },
+    { q:'A chain of gyms gets 25% off equipment by ordering 900 machines. What type is this?', o:['Purchasing','Technical','Financial','Coordination'], a:0, why:'The lower price comes from buying in bulk.' },
+    { q:'A large firm can borrow at a lower interest rate than a small one. What type is this?', o:['Financial','Purchasing','Technical','Control'], a:0, why:'Lenders see the larger firm as less risky.' },
+    { q:'Which is a technical economy of scale?', o:['A larger oven bakes each loaf at a lower cost','A larger order of flour costs less for each kilo','A larger loan has a lower rate of interest','A larger team needs more managers'], a:0, why:'The saving comes from using larger or better equipment.' },
+    { q:'What are diseconomies of scale?', o:['Rises in unit cost because a business is too large','Rises in unit cost because materials cost more','Falls in total cost because a business is smaller','Falls in output because demand has decreased'], a:0, why:'The cause has to be the size of the business.' },
+    { q:'Two departments of a large firm buy the same software without knowing it. What is this?', o:['Poor coordination','A purchasing economy','A technical economy','Low capacity'], a:0, why:'The parts of the business are not working together.' },
+    { q:'Why might communication become a problem in a large firm?', o:['Messages have to pass through more people','Messages are sent more cheaply','There are fewer people to talk to','There are too few levels of managers'], a:0, why:'A message can be delayed or changed at each stage.' },
+    { q:'Which could reduce diseconomies of scale?', o:['Giving local managers more power to decide','Adding three more levels of management','Sending every decision to head office','Stopping all meetings between departments'], a:0, why:'Decisions are quicker when they are made closer to the work.' },
+    { q:'Total cost rises from £50,000 to £90,000 when output rises from 10,000 to 20,000. What has happened to unit cost?', o:['It has fallen from £5.00 to £4.50','It has risen from £5.00 to £9.00','It has fallen from £9.00 to £5.00','It has risen from £4.50 to £5.00'], a:0, why:'£50,000 ÷ 10,000 = £5. £90,000 ÷ 20,000 = £4.50.' },
+    { q:'Why might a small wedding photographer compete well with a large firm?', o:['Customers value a personal service','Its unit costs are always the lowest','It can buy cameras in bulk','It pays less interest on loans'], a:0, why:'Price is not the only thing that matters to customers.' }
+  ],
+  scalelab: {
+    intro:'Malton Mugs could make between 10,000 and 100,000 mugs a year (illustrative). Move the slider to see how each part of unit cost changes as it grows.',
+    qs:[
+      { q:'At which output is unit cost lowest?', o:['70,000','50,000','100,000','10,000'], a:0, why:'It is about £6.92. After that, extra problems cost more than the savings.' },
+      { q:'Clay costs £5.00 a mug at 10,000 and £4.20 at 50,000. What is this?', o:['A purchasing economy of scale','A financial economy of scale','A technical economy of scale','A diseconomy of scale'], a:0, why:'The supplier gives a discount for larger orders.' },
+      { q:'The interest rate falls when output reaches 50,000. What is this?', o:['A financial economy of scale','A purchasing economy of scale','A technical economy of scale','A coordination problem'], a:0, why:'The bank sees a larger business as less risky.' },
+      { q:'What causes unit cost to rise above 70,000?', o:['Problems with control, communication and coordination','A rise in the price that suppliers charge for clay','A rise in the interest rate that the bank charges','A fall in the number of mugs that each kiln can hold'], a:0, why:'These are diseconomies of scale. The other costs per mug keep falling or stay the same.' },
+      { q:'Malton now makes 90,000 mugs. What should it try before it reduces its size?', o:['Smaller teams and better systems to improve coordination','A second loan so that its total interest cost is higher','A smaller order of clay so that it loses its discount','A longer chain of command with more levels of managers'], a:0, why:'If it can reduce the cause of the problem, it can keep the savings from its size.' }
+    ]
+  },
+  sort: {
+    intro:'Tap a card, then tap where it belongs. Check your sort, and have a second go at any that come back in purple.',
+    tasks:[ { title:'Which economy or diseconomy of scale is it?',
+      zones:[{id:'t',cls:'z-a',h:'Technical',d:'Better or larger equipment.'},{id:'p',cls:'z-e',h:'Purchasing',d:'Buying in bulk.'},{id:'f',cls:'z-a',h:'Financial',d:'Cheaper or easier finance.'},{id:'c',cls:'z-x',h:'Control',d:'Harder to check work.'},{id:'m',cls:'z-x',h:'Communication',d:'Messages slow or unclear.'},{id:'o',cls:'z-x',h:'Coordination',d:'Parts do not work together.'}],
+      cards:[{t:'A container ship carries 20,000 containers, so each one costs less to move',z:'t'},{t:'A packing machine is worth buying only for over a million boxes',z:'t'},{t:'A supermarket pays 30% less for beans than a corner shop',z:'p'},{t:'A school trust buys laptops for 40 schools in one order',z:'p'},{t:'A bank lends to a national chain at half the rate that a café pays',z:'f'},{t:'A large plc can raise £500m by selling shares',z:'f'},{t:'Managers cannot visit all 900 sites, and standards slip',z:'c'},{t:'Stock goes missing, and nobody notices for months',z:'c'},{t:'An instruction takes nine days to reach the shop floor',z:'m'},{t:'Staff in one country misunderstand an email from another',z:'m'},{t:'The factory makes blue chairs while marketing advertises red ones',z:'o'},{t:'Three offices prepare the same report',z:'o'}] } ]
+  },
+  scenario: {
+    intro:'Decide how size is affecting unit cost, and what the business should do.',
+    groups:[
+      { title:'What is happening?', items:[
+        { q:'A bakery doubles its output and buys a machine that slices 9,000 loaves an hour. Unit cost falls by 6p.', o:['A technical economy of scale','A financial economy of scale','A control problem','A purchasing economy of scale'], a:0, why:'The machine is worthwhile only at a high level of output.' },
+        { q:'After buying six rivals, a care company has six different computer systems. Rotas clash every week.', o:['A coordination problem','A purchasing economy','A financial economy','A technical economy'], a:0, why:'The parts of the business cannot work together smoothly.' },
+        { q:'A café’s unit cost falls when more customers come in the afternoon. It has not grown or bought anything new.', o:['Better capacity utilisation, not economies of scale','Technical economies of scale, not better utilisation','Purchasing economies of scale, not better utilisation','Diseconomies of scale, not economies of scale'], a:0, why:'It is using the same resources more fully. Its scale has not changed.' }
+      ]},
+      { title:'What should it do?', items:[
+        { q:'A retailer with 600 shops takes 11 weeks to approve a change to a window display.', o:['Let shop managers decide within clear limits','Send every decision to the chief executive','Close 300 of its shops before the end of the year','Add a new level of managers to check displays'], a:0, why:'Local decisions reduce delays in communication and control.' },
+        { q:'A small jam maker cannot match a supermarket’s price of 80p.', o:['Offer something different, such as local fruit and unusual flavours','Sell its jam for 70p so that it can win customers from the supermarket','Make ten times as much jam before it has found any new customers','Close, because a small firm can never compete with a larger one'], a:0, why:'Without the same economies of scale, it needs to compete on something other than price.' },
+        { q:'Two village shops each buy too little to earn a discount.', o:['Order together to reach the discount','Compete to see which can order less','Raise their prices by the same amount','Borrow money from the same bank'], a:0, why:'Joint buying can give small firms some purchasing economies.' }
+      ]},
+      { title:'Judge the claim', items:[
+        { q:'“We are the largest firm in the market, so we must have the lowest unit cost.”', o:['Not always, because diseconomies may have increased its costs','Yes, because a larger firm always has the lowest unit cost','Yes, because a larger firm always has the lowest total cost','Not always, because unit cost has nothing to do with size'], a:0, why:'It depends on how well the firm is managed and on whether it has grown too large.' },
+        { q:'“Our total costs rose by 20% after we expanded, so growth was a mistake.” Output rose by 35%.', o:['Unit cost has fallen, so the claim is wrong','Unit cost has risen, so the claim is right','Unit cost has not changed, so growth had no effect','Total cost should have fallen as output rose'], a:0, why:'1.20 ÷ 1.35 = 0.89, so unit cost is about 11% lower.' }
+      ]}
+    ]
+  },
+  calc: [
+    function(){ var a=pick([10000,20000]), k=pick([2,3,4]), u=pick([6,8,10]), d=pick([0.5,1,1.5]);
+      return { label:'Fall in unit cost', q:`A firm makes ${num(a)} units at a total cost of ${gbp(a*u)}. It expands to ${num(a*k)} units at a total cost of ${gbp(a*k*(u-d))}. By how much does unit cost fall?`, ans:d, unit:'£', dp:2, hint:'Find total cost ÷ output before and after. Then compare them.', method:`Before: ${gbp(a*u)} ÷ ${num(a)} = ${gbp(u)}<br>After: ${gbp(a*k*(u-d))} ÷ ${num(a*k)} = ${gbp(u-d)}<br>Fall: <b>${gbp(d)}</b>` }; },
+    function(){ var q=pick([5000,8000,20000]), p=pick([4,5,10,20]), d=pick([10,15,20,25]);
+      return { label:'Purchasing economies of scale', q:`A business buys ${num(q)} items that normally cost ${gbp(p)} each. A larger order earns a ${d}% discount. How much does it save?`, ans:q*p*d/100, unit:'£', dp:2, hint:'Normal total cost × discount ÷ 100.', method:`${num(q)} × ${gbp(p)} = ${gbp(q*p)}<br>${gbp(q*p)} × ${d}% = <b>${gbp(q*p*d/100)}</b>` }; },
+    function(){ var l=pick([200000,500000,800000]), a=pick([9,10,12]), b=pick([5,6,7]);
+      return { label:'Financial economies of scale', q:`A small firm would pay ${a}% interest a year on a loan of ${gbp(l)}. A large firm pays ${b}%. How much less interest does the large firm pay each year?`, ans:l*(a-b)/100, unit:'£', dp:2, hint:'Find the difference between the rates. Then take that percentage of the loan.', method:`${a}% − ${b}% = ${a-b}%<br>${gbp(l)} × ${a-b}% = <b>${gbp(l*(a-b)/100)}</b>` }; }
+  ],
+  matrix: [
+    { id:'a', mark:9, cmd:'Assess',
+      title:'Assess whether Pateley Pies should double in size',
+      context:'Pateley Pies makes hand-crimped pies and sells 300,000 a year to delicatessens at £3.20 each. Unit cost is £2.45. A supermarket would buy another 300,000 a year at £2.60. To supply them, Pateley would need a £700,000 machine, which would crimp the pies. Unit cost for all 600,000 pies would fall to £2.10. The founder knows each of her 26 employees by name. Delicatessen owners say that they buy the pies because they are “made by hand and not found in supermarkets”.',
+      question:'Assess whether Pateley Pies should double its scale of operations. (9 marks)',
+      cards:[
+        { t:'Unit cost would fall by 35p, which is a technical economy of scale from the new machine.', z:'a' },
+        { t:'Profit would rise from £225,000 to £480,000 a year if the delicatessens keep buying.', z:'a' },
+        { t:'Larger orders of flour and meat could also earn discounts.', z:'a' },
+        { t:'Delicatessens buy the pies because they are made by hand and are not in supermarkets.', z:'e' },
+        { t:'Without the delicatessens, output would halve, so the low unit cost and most of the profit could be lost.', z:'e' },
+        { t:'The founder would find it harder to control quality with a larger team and a new process.', z:'e' },
+        { t:'Larger businesses are always more successful.', z:'x' },
+        { t:'Pies can be eaten hot or cold.', z:'x' }
+      ],
+      weigh:{ q:'Which point carries MOST weight?', o:['Its present customers value exactly what the expansion would take away','Unit cost would fall by 35p, which proves that the expansion would increase the profit it makes','The machine would cost £700,000','Pateley has 26 employees'], a:0, why:'Lower costs do not help if the change removes the reason why people pay £3.20.' },
+      chain:{ title:'Order this chain — how growth could reduce profit.', links:['Pateley sells machine-made pies in supermarkets.','Delicatessens no longer have something special to offer.','They stop buying pies at £3.20.','Pateley depends on one supermarket that pays £2.60.','Profit falls below its present level — unless the two can be kept separate.'] },
+      vbeu:[
+        { k:'V — Verdict', o:['Pateley should not put its present pie in supermarkets. It could grow with a different brand…','Pateley should buy the machine and use it for every pie…','Pateley should refuse to grow in any way at all…'], a:0 },
+        { k:'B — Because', o:['…because its higher price depends on being hand-made and hard to find.','…because supermarkets sell many other kinds of food.','…because 600,000 pies would be difficult to count.'], a:0 },
+        { k:'E — Even though', o:['…even though a larger scale would cut unit cost from £2.45 to £2.10.','…even though the founder knows the name of each employee.','…even though pies have been popular for hundreds of years.'], a:0 },
+        { k:'U — Unless', o:['…unless research showed that delicatessens would keep buying, in which case profit could double.','…unless customers began to eat more pies in the summer.','…unless the machine were painted in the company’s colours.'], a:0 }
+      ] },
+    { id:'b', mark:15, cmd:'Evaluate',
+      title:'Evaluate whether Northern Nurseries should stop growing',
+      context:'Northern Nurseries has grown from 12 to 140 nurseries in seven years by buying rivals. It buys food, toys and insurance centrally, which has cut costs by £1.9m a year. However, administration costs have doubled to £5.2m. Nurseries wait up to six weeks for repairs to be approved. Inspectors rated 92% of its nurseries good or better three years ago, but only 78% this year. Employee turnover has risen from 21% to 34%. The chief executive wants to buy another 60 nurseries, which would save a further £600,000 a year. The operations director wants to stop buying for two years, set up ten regional teams and improve the nurseries it already has.',
+      question:'Evaluate whether Northern Nurseries should stop growing for two years. (15 marks)',
+      cards:[
+        { t:'Six-week waits for repairs suggest that communication and control are already failing.', z:'a' },
+        { t:'Ratings have fallen from 92% to 78%. Parents choose a nursery by safety and quality.', z:'a' },
+        { t:'Administration costs have risen by £2.6m, more than the £1.9m saved by buying centrally.', z:'a' },
+        { t:'Another 60 nurseries would save a further £600,000 a year through purchasing economies.', z:'e' },
+        { t:'If it waits for two years, rivals could buy the best nurseries.', z:'e' },
+        { t:'Regional teams could be set up while it grows more slowly, so it may not have to stop completely.', z:'e' },
+        { t:'Every business has diseconomies of scale above 100 sites.', z:'x' },
+        { t:'Children enjoy playing with toys.', z:'x' },
+        { t:'Growth always leads to lower total costs.', z:'x' }
+      ],
+      weigh:{ q:'Which point should MOST influence the decision?', o:['Quality is falling in a business that looks after children, so its problems must be put right first','Buying 60 more nurseries would save £600,000 a year, which proves that growth still reduces its costs','It has grown from 12 to 140 nurseries','Employee turnover is now 34%'], a:0, why:'A further saving of £600,000 is small compared with the risk to children and to its reputation.' },
+      chain:{ title:'Order this chain — how regional teams could help.', links:['Ten regional teams are set up with power to approve repairs.','Decisions are made close to the nurseries.','Problems are put right in days, not weeks.','Employees feel supported, so fewer of them leave.','Ratings recover, and it can grow again from a stronger base.'] },
+      vbeu:[
+        { k:'V — Verdict', o:['It should pause growth, at least until regional teams are working and ratings improve…','It should buy the 60 nurseries now and deal with its problems later…','It should sell 100 of its nurseries as soon as possible…'], a:0 },
+        { k:'B — Because', o:['…because the extra cost of managing its size is already greater than the saving from buying in bulk.','…because two years is a normal length of time for a plan.','…because nurseries are often found close to schools.'], a:0 },
+        { k:'E — Even though', o:['…even though it would give up £600,000 of savings, and rivals may buy good nurseries.','…even though ten is an easy number of teams to remember.','…even though toys can be bought in many different shops.'], a:0 },
+        { k:'U — Unless', o:['…unless a few excellent nurseries came up for sale near regions that were already well managed.','…unless parents stopped reading reports about nurseries.','…unless the chief executive moved to a different building.'], a:0 }
+      ] }
+  ],
+  exam: {
+    title:'Hawes Hotels',
+    context:'Hawes Hotels owned 10 hotels five years ago. It now owns 50. It buys food, bedding and energy for all of them through one head office. It also has its own large laundry, which was too expensive when it had only 10 hotels. Some managers complain that head office is slow to answer and that they receive different instructions from different departments. One said, “I waited a month to replace a broken boiler.” Hotel guests can compare reviews online.',
+    data:[['','Five years ago → now'],['Rooms sold per year','200,000 → 1,000,000'],['Total costs per year','£12,000,000 → £52,000,000'],['Head office cost per year (included in total costs)','£800,000 → £7,000,000'],['Interest rate on loans','9% → 6%'],['Average review score (out of 10)','8.9 → 8.1'],['Average price of a room','£72 → £66']],
+    calcs:[
+      { label:'Working 1', q:'What is the unit cost of a room sold now?', ans:52, unit:'£', dp:2, hint:'Total costs ÷ rooms sold.', method:'£52,000,000 ÷ 1,000,000 = <b>£52</b><br>Five years ago: £12,000,000 ÷ 200,000 = £60' },
+      { label:'Working 2', q:'What is the head office cost for each room sold now?', ans:7, unit:'£', dp:2, hint:'Head office cost ÷ rooms sold.', method:'£7,000,000 ÷ 1,000,000 = <b>£7</b><br>Five years ago: £800,000 ÷ 200,000 = £4' },
+      { label:'Working 3', q:'What is the profit on each room sold now?', ans:14, unit:'£', dp:2, hint:'Average price − unit cost.', method:'£66 − £52 = <b>£14</b><br>Five years ago: £72 − £60 = £12' }
+    ],
+    writes:[ { label:'Q1 · 6 marks · Analyse', q:'Analyse one economy of scale that Hawes Hotels has gained from its growth.',
+      checklist:['I defined economies of scale.','I named one type and stayed with it.','I used evidence from the case.','I developed linked steps to unit cost.','I finished with the effect on the business.'],
+      model:'Economies of scale are falls in unit cost that happen because a business has grown. One type that Hawes Hotels has gained is a technical economy of scale. It now has its own large laundry, which was too expensive when it had only 10 hotels. A laundry needs machines and a building, and these cost the same however many sheets are washed. With 50 hotels, the cost is shared between one million rooms instead of 200,000. The machines are also likely to wash more sheets an hour than small ones. As a result, the cost of clean bedding for each room falls. This helps to explain why its unit cost has fallen from £60 to £52, which allows it to charge guests less and still make a higher profit on each room.' } ],
+    assess:{ label:'Q2 · 9 marks · Assess', q:'Assess whether Hawes Hotels has benefited from growing to 50 hotels. Use the data and relevant calculations to support your answer.', checklist:ASSESS9,
+      model:'When a business grows, it may gain economies of scale, which reduce unit cost, or suffer diseconomies of scale, which increase it.\n\nHawes Hotels has clearly gained economies of scale. The unit cost of a room has fallen from £60 to £52. Buying for 50 hotels should earn larger discounts, its interest rate has fallen from 9% to 6%, and it now has its own laundry. It has been able to cut its average price from £72 to £66 and still raise profit on each room from £12 to £14. With five times as many rooms sold, total profit has grown from £2.4m to £14m.\n\nHowever, there are signs of diseconomies of scale. Head office now costs £7 for each room, compared with £4. Managers receive different instructions from different departments, which shows poor coordination, and one waited a month for a new boiler. The average review score has fallen from 8.9 to 8.1. Guests compare reviews online, so this could reduce bookings in the future.\n\nOverall, Hawes Hotels has benefited so far, because the savings have been much larger than the extra cost of head office. The warning signs matter, though. If reviews continue to fall, it may have to cut its price again, and the gain in profit could disappear. It should give hotel managers more power to make decisions, such as replacing a boiler, before it grows any further. The judgement depends on whether the fall in reviews is caused by its size or by something else, such as older buildings.' }
+  }
+};
+
+/* ============================================================
+   TOPIC 12 — IMPACT OF TECHNOLOGY ON OPERATIONS
+   Spec 3.2.2: technology, including AI, in inventory management,
+   supply chain management and automation, to improve competitiveness
+   Facts: Ocado Group half-year results, July 2026; Greggs interim results, July 2026
+   ============================================================ */
+CONTENT.technology = {
+  title:'Technology in operations',
+  spec:'AQA 7138 · 3.2.2 Operations management',
+  theory: `
+<div class="toc">
+  <a href="#h-what">Why use technology?</a><a href="#h-inv">Inventory</a><a href="#h-sup">Supply chain</a><a href="#h-aut">Automation</a><a href="#h-ai">What AI adds</a><a href="#h-chal">Challenges</a><a href="#h-comp">Competitiveness</a><a href="#h-real">In the real world</a><a href="#h-exam">Exam tips</a>
+</div>
+<h2 id="h-what">1. Why use technology in operations?</h2>
+<p>Technology can help a business to work faster, make fewer mistakes, cut costs and offer customers something better. <strong>Artificial intelligence (AI)</strong> is software that can find patterns in data, make predictions and carry out tasks that would normally need human judgement.</p>
+<h2 id="h-inv">2. Technology in inventory management</h2>
+<table class="tbl">
+<tr><th>Technology</th><th>What it does</th><th>Value</th></tr>
+<tr><td><strong>Scanners and tags</strong></td><td>Record each item as it arrives and is sold</td><td>The business knows what it has</td></tr>
+<tr><td><strong>Automatic ordering</strong></td><td>Places an order when inventory falls to a set level</td><td>Fewer empty shelves; saves time</td></tr>
+<tr><td><strong>AI forecasting</strong></td><td>Uses past sales, weather and events to predict demand</td><td>Less waste and fewer lost sales</td></tr>
+</table>
+<h2 id="h-sup">3. Technology in the supply chain</h2>
+<table class="tbl">
+<tr><th>Technology</th><th>What it does</th><th>Value</th></tr>
+<tr><td><strong>Tracking</strong></td><td>Shows where each delivery is</td><td>Delays are noticed early; customers are kept informed</td></tr>
+<tr><td><strong>Shared data</strong></td><td>Suppliers can see sales as they happen</td><td>They can plan what to make</td></tr>
+<tr><td><strong>AI route planning</strong></td><td>Finds the best route for each van</td><td>Less fuel, time and emissions</td></tr>
+<tr><td><strong>AI risk alerts</strong></td><td>Search news and data for possible problems</td><td>More time to find another supplier</td></tr>
+</table>
+<h2 id="h-aut">4. Automation</h2>
+<p><strong>Automation</strong> means using machines or software to do tasks with little human help. Examples are robots that weld cars, machines that pack orders and software that answers simple questions.</p>
+<div class="two">
+<div class="card"><h3>Advantages</h3><ul style="margin-left:1.1rem"><li>Higher output and productivity</li><li>Consistent quality</li><li>Can work at any hour</li><li>Can do dangerous or dull tasks</li></ul></div>
+<div class="card"><h3>Disadvantages</h3><ul style="margin-left:1.1rem"><li>High cost at the start</li><li>Fixed costs even when demand falls</li><li>Less flexible with unusual tasks</li><li>Job losses and worry among employees</li></ul></div>
+</div>
+<details class="reveal"><summary>Tell me why automation suits some businesses better than others.</summary><div>It works best when there is a large amount of similar work, because its high fixed cost can be spread over many units. A crisp factory is a good example. A business that repairs antique clocks has few jobs, and each is different, so a robot would be costly and of little use.</div></details>
+<h2 id="h-ai">5. What does AI add?</h2>
+<p>Ordinary automation follows fixed rules. AI can learn from data and adapt. A normal robot repeats one movement. A robot with AI can recognise a bag of apples it has not seen before and work out how to pick it up.</p>
+<details class="reveal"><summary>Tell me what can go wrong with AI forecasts.</summary><div>AI learns from the past. If something new happens, such as a sudden trend or a shortage, its forecast may be poor. It also depends on good data. If the records are wrong, the prediction will be wrong too. People should check important decisions and be able to overrule the system.</div></details>
+<h2 id="h-chal">6. Challenges</h2>
+<ul style="margin-left:1.1rem">
+<li><strong>Cost</strong> — equipment, software, repairs and updates.</li>
+<li><strong>People</strong> — training, resistance and possible redundancies.</li>
+<li><strong>Dependence</strong> — if the system fails, work may stop.</li>
+<li><strong>Security</strong> — cyber attacks and loss of data.</li>
+<li><strong>Speed of change</strong> — it may soon be out of date.</li>
+</ul>
+<h2 id="h-comp">7. How technology affects competitiveness</h2>
+<p>Technology can improve <strong>cost</strong>, <strong>speed</strong>, <strong>quality</strong> or <strong>choice</strong>. The advantage lasts only if rivals cannot copy it easily. If everyone buys the same system, it becomes something that a business needs to keep up, not a way to get ahead.</p>
+<details class="reveal"><summary>Tell me how a small business can use technology.</summary><div>It does not have to buy a robot. A café can use a tablet that records sales and shows which cakes sell best on each day. Many systems are paid for by the month, so there is no large cost at the start.</div></details>
+<h2 id="h-real">8. In the real world</h2>
+<div class="spotlight"><strong>Ocado: robots that pick groceries.</strong> Ocado runs highly automated warehouses for online groceries. In the UK, the average number of items picked for each hour of labour rose from 240 to 267 in the half-year to May 2026, an increase of 11%. Newer robots, some of which use AI to pick up items, were part of the reason. These warehouses are very expensive, so they need a high level of orders to pay for themselves.</div>
+<div class="spotlight blue"><strong>Greggs: robots in the freezer.</strong> Greggs is introducing robots to pick frozen goods at its new site in Derby. Working at below-freezing temperatures is unpleasant for people, so this may improve conditions as well as efficiency. The cost makes sense only because the site will supply so many shops.</div>
+<h2 id="h-exam">9. Exam tips</h2>
+<ul style="margin-left:1.1rem">
+<li>Say exactly what the technology does. “AI makes it more efficient” is not enough.</li>
+<li>Link the benefit to what customers in the case value.</li>
+<li>Compare the cost with the level of output.</li>
+<li>Consider employees, and whether rivals could soon do the same.</li>
+</ul>
+`,
+  mcq: [
+    { q:'What is automation?', o:['Using machines or software to do tasks with little human help','Using people to check the work that has been done by machines','Using the internet to sell products to customers abroad','Using cars and lorries to deliver products more quickly'], a:0, why:'It covers both physical machines and software.' },
+    { q:'How could AI improve inventory management?', o:['By predicting demand from sales and weather data','By making every product last for longer','By removing the need for suppliers','By increasing the size of the warehouse'], a:0, why:'A better forecast reduces both waste and empty shelves.' },
+    { q:'Which business is most likely to benefit from a fully automated production line?', o:['A maker of 40 million toothbrushes a year','A maker of ten hand-built guitars a year','A restorer of old paintings and picture frames','A designer of one-off garden sculptures'], a:0, why:'High, steady volume spreads the fixed cost over many units.' },
+    { q:'What is the main financial risk of automation if demand falls?', o:['The high fixed costs still have to be paid','The machines will refuse to make fewer units','The variable cost of each unit becomes higher','The machines will increase in value too quickly'], a:0, why:'With fewer units, each one has to carry more of the fixed cost.' },
+    { q:'What is a benefit of sharing live sales data with suppliers?', o:['They can plan deliveries before a shortage occurs','They can charge different prices at different times','They no longer have to check the quality of goods','They can sell the data to the firm’s customers'], a:0, why:'Better information makes the whole supply chain quicker to respond.' },
+    { q:'Why might technology fail to give a lasting advantage?', o:['Rivals can buy the same system','Customers never notice technology','Technology always becomes cheaper','Employees always refuse to use it'], a:0, why:'If everyone has it, it no longer sets a business apart.' },
+    { q:'How does AI differ from ordinary automation?', o:['It can learn from data and adapt','It can work only when a person is present','It can follow only one fixed set of rules','It can be used only in a factory'], a:0, why:'Ordinary automation repeats what it has been set to do.' },
+    { q:'AI route planning cuts a courier’s mileage by 12%. What is the most direct benefit?', o:['Lower fuel costs and emissions','More parcels ordered by customers','A higher price for each delivery','Fewer competitors in the market'], a:0, why:'Shorter routes use less fuel and time.' },
+    { q:'An AI system orders 3,000 umbrellas for a dry week, because last year’s data was entered wrongly. What does this show?', o:['Its predictions depend on the quality of its data','AI should never be used for ordering inventory','The weather is not linked to sales of umbrellas','Orders should always be the same each week'], a:0, why:'Poor data leads to poor decisions, so people need to check.' },
+    { q:'Which would most help employees to accept a new robot?', o:['Explaining the reasons early and offering training','Introducing it at night without telling anyone','Saying that the decision is none of their business','Asking the robot’s supplier to speak to the press'], a:0, why:'People are less likely to resist a change that they understand.' }
+  ],
+  autolab: {
+    intro:'Settle Sorting packs online orders. It can use people, some machines or full automation. More automation means higher fixed costs but a lower cost for each order (illustrative). Move the slider to change the number of orders a year.',
+    opts:[['People','No fixed cost, £1.00 an order',0,1,'var(--blue)'],['Some machines','£120,000 a year, £0.70 an order',120000,.7,'var(--green)'],['Full automation','£480,000 a year, £0.30 an order',480000,.3,'var(--amber)']],
+    start:600000,
+    qs:[
+      { q:'At 600,000 orders a year, which method costs least?', o:['Some machines','People','Full automation','All three cost the same'], a:0, why:'£540,000, compared with £600,000 for people and £660,000 for full automation.' },
+      { q:'Above how many orders does full automation become the cheapest?', o:['900,000','400,000','600,000','1,500,000'], a:0, why:'It costs £360,000 more in fixed costs than some machines and saves 40p an order. £360,000 ÷ £0.40 = 900,000.' },
+      { q:'Settle expects 1,000,000 orders and chooses full automation. Demand is 40% lower than expected. What is the result?', o:['It pays £120,000 a year more than with some machines','It pays £120,000 a year less than with some machines','It pays the same, because fixed costs fall with demand','It pays £60,000 a year less than it would for people'], a:0, why:'At 600,000 orders, full automation costs £660,000 and some machines cost £540,000.' },
+      { q:'What does this suggest about deciding when to automate?', o:['High, steady demand matters more than having the newest system','The method with the lowest cost for each order is always best','The method with no fixed costs is always the safest choice','Demand does not matter once the machines have been bought'], a:0, why:'Automation swaps a variable cost for a fixed one, so it depends on volume.' }
+    ]
+  },
+  sort: {
+    intro:'Tap a card, then tap where it belongs. Check your sort, and have a second go at any that come back in purple.',
+    tasks:[ { title:'Where is the technology being used?',
+      zones:[{id:'i',cls:'z-a',h:'Inventory management',d:'Knowing and controlling what is held.'},{id:'s',cls:'z-e',h:'Supply chain management',d:'Working with suppliers and moving goods.'},{id:'a',cls:'z-x',h:'Automation',d:'Machines or software doing the task.'}],
+      cards:[{t:'A shop’s screen warns the manager when only 40 bottles of milk are left',z:'i'},{t:'AI predicts how many sandwiches each shop will sell tomorrow',z:'i'},{t:'Tags show how many of each size are in the store',z:'i'},{t:'A map shows where every container ship is',z:'s'},{t:'Suppliers can log in to see today’s sales',z:'s'},{t:'AI warns that a storm may close a supplier’s port',z:'s'},{t:'Robots weld car doors 24 hours a day',z:'a'},{t:'A machine fills and seals 300 jars a minute',z:'a'},{t:'Software reads invoices and pays them',z:'a'}] } ]
+  },
+  scenario: {
+    intro:'Decide whether the technology suits the business, its customers and its people.',
+    groups:[
+      { title:'Is it a good fit?', items:[
+        { q:'A shop that repairs saddles for 200 customers a year is offered a £90,000 robot.', o:['No, as there are few jobs and each is different','Yes, as robots always reduce the cost of work','Yes, as customers would enjoy watching the robot','No, as robots cannot be used with leather'], a:0, why:'The fixed cost would be spread over very few, varied jobs.' },
+        { q:'A supermarket throws away £4m of fresh food a year because its orders are based on guesses.', o:['Use AI to forecast demand for each shop','Buy a robot to throw the food away faster','Order the same amount for every shop','Track where its delivery vans are at night'], a:0, why:'The cause is poor forecasting, so the technology should improve the forecast.' },
+        { q:'A hotel famous for its personal welcome plans to replace reception staff with screens.', o:['Keep people for the welcome and use technology for the paperwork','Replace all of the staff, because screens cost less each year','Replace the staff, because guests never speak to reception','Keep everything as it is, because hotels cannot use technology'], a:0, why:'Technology should support what customers value, not remove it.' }
+      ]},
+      { title:'What is the risk?', items:[
+        { q:'A warehouse runs on one computer system. It fails on the busiest day of the year.', o:['Orders stop because there is no other way to work','Orders are packed more quickly than on other days','Orders cost less because the system is not in use','Orders are not affected because machines do the work'], a:0, why:'Dependence on one system needs a backup plan.' },
+        { q:'All five firms in a market buy the same AI pricing software.', o:['It is unlikely to give any of them a lasting advantage','It will give all of them an advantage over each other','It will make every one of them the market leader','It is certain to reduce the demand for their products'], a:0, why:'An advantage needs to be something that rivals do not have.' }
+      ]},
+      { title:'People and technology', items:[
+        { q:'A factory will automate its packing. It could retrain its 30 packers to run the new machines.', o:['Retraining keeps their knowledge and may reduce resistance','Retraining is a waste, because machines need no people','Retraining always costs more than the machines themselves','Retraining means that the machines will not be needed'], a:0, why:'New machines need people to set, check and repair them.' },
+        { q:'A manager follows an AI forecast that says ice cream sales will double in January. Her experience says that this is wrong.', o:['Check the data and be ready to overrule it','Follow it, because AI does not make mistakes','Ignore every AI forecast from now on','Double the order and hide the forecast'], a:0, why:'AI supports human judgement. It should not replace it.' }
+      ]}
+    ]
+  },
+  calc: [
+    function(){ var a=pick([120,160,200,240]), p=pick([10,15,20,25,30]);
+      return { label:'Rise in productivity', q:`Items packed per hour of labour rose from ${a} to ${num(a*(100+p)/100)} after new robots were introduced. What was the percentage increase?`, ans:p, unit:'%', dp:1, hint:'(New − old) ÷ old × 100.', method:`(${num(a*(100+p)/100)} − ${a}) ÷ ${a} × 100 = <b>${p}%</b>` }; },
+    function(){ var s=pick([25000,40000,60000,80000]), y=pick([2,2.5,3,4,5]);
+      return { label:'Payback on automation', q:`A machine costs ${gbp(s*y)} and saves ${gbp(s)} a year in costs. How many years will it take to pay for itself?`, ans:y, unit:'years', dp:1, hint:'Cost ÷ yearly saving.', method:`${gbp(s*y)} ÷ ${gbp(s)} = <b>${y} years</b>` }; },
+    function(){ var d=pick([20,30,40,50]), u=pick([100000,200000,300000,500000]);
+      return { label:'Volume needed for automation', q:`A machine adds ${gbp(u*d/100)} a year to fixed costs and saves ${d}p on each unit. How many units a year must be made before it reduces total cost?`, ans:u, unit:'units', dp:0, hint:'Extra fixed cost ÷ saving on each unit.', method:`${gbp(u*d/100)} ÷ £${(d/100).toFixed(2)} = <b>${num(u)} units</b>` }; },
+    function(){ var w=pick([80000,120000,200000]), p=pick([15,25,30,40]);
+      return { label:'Saving from better forecasts', q:`A shop wastes ${gbp(w)} of food a year. An AI forecasting system would cut this by ${p}% and costs ${gbp(w/10)} a year. What is the net yearly saving?`, ans:w*p/100-w/10, unit:'£', dp:2, hint:'Find the fall in waste. Then subtract the cost of the system.', method:`${gbp(w)} × ${p}% = ${gbp(w*p/100)}<br>${gbp(w*p/100)} − ${gbp(w/10)} = <b>${gbp(w*p/100-w/10)}</b>` }; }
+  ],
+  matrix: [
+    { id:'a', mark:9, cmd:'Assess',
+      title:'Assess whether Grassington Greengrocers should use AI to order its inventory',
+      context:'Grassington Greengrocers has 22 shops. Each manager decides what to order. The business throws away 13% of its fruit and vegetables, worth £520,000 a year, and customers often find that popular items have sold out. An AI system would use sales, weather and local events to place orders. It costs £110,000 a year. In a trial in three shops, waste fell to 8%. However, the system did not know about a village festival, and one shop ran out of strawberries by 10am. Several managers say that choosing what to buy is the best part of their job.',
+      question:'Assess whether Grassington Greengrocers should use AI to order inventory in all of its shops. (9 marks)',
+      cards:[
+        { t:'If waste fell from 13% to 8% everywhere, it would save about £200,000 a year, more than the cost.', z:'a' },
+        { t:'It could reduce the number of times that popular items sell out, which would increase sales.', z:'a' },
+        { t:'It saves managers time, which they could spend with customers.', z:'a' },
+        { t:'It missed a village festival, so it does not have the local knowledge that managers have.', z:'e' },
+        { t:'Managers enjoy choosing what to buy. Losing this could reduce their motivation.', z:'e' },
+        { t:'The trial covered only three shops, so the results may not be the same in all 22.', z:'e' },
+        { t:'AI never makes a mistake.', z:'x' },
+        { t:'Strawberries are red.', z:'x' }
+      ],
+      weigh:{ q:'Which point carries MOST weight?', o:['Fresh food loses its value in days, so better forecasts deal with its most costly problem','The system missed one festival, which proves that AI should not be used to place any orders','The business has 22 shops','The system costs £110,000 a year'], a:0, why:'The saving is large. The weakness can be reduced by letting managers adjust the order.' },
+      chain:{ title:'Order this chain — how AI could increase profit.', links:['The system predicts tomorrow’s sales in each shop.','It orders an amount that is closer to demand.','Less food is thrown away, and fewer items sell out.','Costs fall and sales rise.','Profit increases — as long as managers can correct it when they know more.'] },
+      vbeu:[
+        { k:'V — Verdict', o:['It should use the system in all shops, but let managers change its orders…','It should use the system and stop managers from changing anything…','It should end the trial and go back to guessing…'], a:0 },
+        { k:'B — Because', o:['…because less waste would pay for the system, and managers’ local knowledge fills its gaps.','…because fruit and vegetables are an important part of a diet.','…because AI is mentioned in the news almost every day.'], a:0 },
+        { k:'E — Even though', o:['…even though a trial in three shops cannot prove what will happen in 22.','…even though some customers grow vegetables in their gardens.','…even though the festival was held in only one village.'], a:0 },
+        { k:'U — Unless', o:['…unless a longer trial showed that managers’ changes made its forecasts worse.','…unless people began to buy strawberries only in winter.','…unless the shops decided to paint their doors green.'], a:0 }
+      ] },
+    { id:'b', mark:15, cmd:'Evaluate',
+      title:'Evaluate whether Humber Homeware should automate its warehouse',
+      context:'Humber Homeware sells furniture and kitchenware online. Its warehouse in Hull employs 260 people. Orders take three days to leave, but a large rival sends them the same day. Automation would cost £11m and allow next-day delivery. It would cut labour costs by £2.6m a year but would need only 110 people. Humber made a profit of £3.4m last year and would need to borrow £9m. Orders have grown by 6% a year, but 45% of them are large items, such as sofas, which the robots cannot move. In a survey, 41% of customers said that faster delivery would make them buy more often. Hull has high unemployment, and Humber is one of its best-known employers.',
+      question:'Evaluate whether Humber Homeware should automate its warehouse. (15 marks)',
+      cards:[
+        { t:'It would cut labour costs by £2.6m a year, so the £11m could be paid back in a little over four years.', z:'a' },
+        { t:'Next-day delivery would close much of the gap with its large rival.', z:'a' },
+        { t:'41% of customers said that they would buy more often if delivery were faster.', z:'a' },
+        { t:'45% of orders are large items that the robots cannot move, so much of the work would not change.', z:'e' },
+        { t:'It would have to borrow £9m, more than two and a half times its yearly profit.', z:'e' },
+        { t:'150 people would lose their jobs in a city with high unemployment, which could harm its reputation.', z:'e' },
+        { t:'Robots do not cost anything once they have been bought.', z:'x' },
+        { t:'Sofas are comfortable.', z:'x' },
+        { t:'Every customer wants same-day delivery.', z:'x' }
+      ],
+      weigh:{ q:'Which point should MOST influence the decision?', o:['Almost half of its orders cannot be automated, so a full system may not suit what it sells','Labour costs would fall by £2.6m a year, which proves that it can afford to borrow the £9m','The warehouse employs 260 people','Orders have grown by 6% a year'], a:0, why:'The technology has to match the products. A smaller system for small items could give much of the benefit.' },
+      chain:{ title:'Order this chain — how part-automation could help.', links:['Humber automates the picking of small kitchen items only.','These orders leave the next day.','Customers who want speed are more likely to buy again.','Sales of small items grow, and some workers are retrained for large ones.','It gains part of the benefit with less debt and fewer job losses.'] },
+      vbeu:[
+        { k:'V — Verdict', o:['Humber should automate only small items first, and retrain as many people as it can…','Humber should automate the whole warehouse as soon as possible…','Humber should never use any technology in its warehouse…'], a:0 },
+        { k:'B — Because', o:['…because robots cannot move 45% of its orders, and borrowing £9m would be a serious risk.','…because Hull is a port with links to many countries.','…because kitchenware is usually lighter than a sofa.'], a:0 },
+        { k:'E — Even though', o:['…even though a smaller system would save less than £2.6m a year.','…even though some customers like to collect their furniture.','…even though 260 is more than double the number 110.'], a:0 },
+        { k:'U — Unless', o:['…unless it is losing customers to its rival so quickly that a slower change would come too late.','…unless its customers began to prefer blue plates to white ones.','…unless the robots were given names by the employees.'], a:0 }
+      ] }
+  ],
+  exam: {
+    title:'Leyburn Labels',
+    context:'Leyburn Labels prints labels for food companies. It introduced robots and an AI system that checks each label with a camera. Before this, employees checked labels by eye. The company borrowed £900,000 to pay for the system. Its food customers have to recall products if a label is wrong, for example if an allergy warning is missing. Leyburn did not make anyone redundant, but it retrained 12 employees and did not replace 10 people who left. In March the system failed, and no labels were printed for two days.',
+    data:[['Per year','Before → after the new system'],['Labels printed','60 million → 80 million'],['Total costs','£3,000,000 → £3,600,000'],['Employees','60 → 50'],['Labels with an error','90 per million → 15 per million'],['Days lost through breakdowns','2 → 5'],['Interest on the loan (included in total costs)','£0 → £63,000']],
+    calcs:[
+      { label:'Working 1', q:'What is the cost of 1,000 labels after the new system?', ans:45, unit:'£', dp:2, hint:'80 million labels is 80,000 groups of 1,000. Divide total costs by 80,000.', method:'£3,600,000 ÷ 80,000 = <b>£45</b><br>Before: £3,000,000 ÷ 60,000 = £50' },
+      { label:'Working 2', q:'By what percentage did labels printed per employee rise?', ans:60, unit:'%', dp:1, hint:'Find millions of labels ÷ employees before and after. Then find the percentage change.', method:'Before: 60 ÷ 60 = 1 million. After: 80 ÷ 50 = 1.6 million<br>(1.6 − 1) ÷ 1 × 100 = <b>60%</b>' },
+      { label:'Working 3', q:'How many labels a year have an error after the new system?', ans:1200, unit:'units', dp:0, hint:'Errors per million × number of millions printed.', method:'15 × 80 = <b>1,200 labels</b><br>Before: 90 × 60 = 5,400 labels' }
+    ],
+    writes:[ { label:'Q1 · 6 marks · Analyse', q:'Analyse one way in which AI might improve the competitiveness of Leyburn Labels.',
+      checklist:['I explained what the AI does.','I chose one effect and stayed with it.','I used evidence from the case.','I developed the effect through linked steps.','I finished with the effect on competitiveness.'],
+      model:'Artificial intelligence is software that can recognise patterns and make decisions that would normally need a person. Leyburn uses it to check each label with a camera. This improves quality, because errors have fallen from 90 per million to 15. For food companies, a wrong label is very serious. If an allergy warning is missing, a customer could become ill, and the food company would have to recall its product. This costs money and damages trust. Food companies are therefore likely to choose the printer with the fewest errors, even if another is slightly cheaper. Leyburn can use its low error rate to win new contracts and to keep the customers it has. It becomes more competitive on quality, which is what its customers value most.' } ],
+    assess:{ label:'Q2 · 9 marks · Assess', q:'Assess whether the new technology has been a success for Leyburn Labels. Use the data and relevant calculations to support your answer.', checklist:ASSESS9,
+      model:'Leyburn Labels has used automation and AI to print and check labels. Its success can be judged by cost, productivity and quality.\n\nMost of the evidence is positive. The cost of 1,000 labels has fallen from £50 to £45, even after interest on the loan is included. Labels printed per employee have risen by 60%, from 1 million to 1.6 million. Quality has improved most of all. The number of labels with an error has fallen from 5,400 a year to 1,200, although the company prints a third more. This matters, because a missing allergy warning could harm someone and lead to a recall.\n\nHowever, the company now depends on the system. Days lost through breakdowns have risen from two to five, and in March nothing was printed for two days. Food companies need labels every day, so a longer failure could stop their production and lose Leyburn a contract. The company has also borrowed £900,000, which has to be repaid even if demand falls. Ten people who left were not replaced, so there may be fewer people with the skills to work without the system.\n\nOverall, the technology has been a success. Lower costs and far fewer errors make Leyburn more competitive, and it avoided redundancies by retraining. The main weakness is reliability, which it could reduce with a backup system and a faster repair contract. The judgement depends on what happens to demand. The system is worthwhile at 80 million labels, but if a large customer left, the fixed cost of the loan would be spread over far fewer.' }
+  }
+};
+
+/* ============================================================
+   TOPIC 13 — ETHICS IN OPERATIONS (A-level only)
+   Spec 3.2.2: supplier code of conduct and audits; ethical issues in sourcing,
+   product safety and the environmental impact of operations
+   Facts: Primark Sustainability and Ethics Progress Report 2025/26; GOV.UK / FSA, 2026
+   ============================================================ */
+CONTENT.ethics = {
+  title:'Ethics in operations',
+  spec:'AQA 7138 · 3.2.2 Operations management · A-level only',
+  theory: `
+<div class="toc">
+  <a href="#o-what">What it means</a><a href="#o-code">Supplier code of conduct</a><a href="#o-aud">Supplier audits</a><a href="#o-src">Sourcing</a><a href="#o-safe">Product safety</a><a href="#o-env">Environment</a><a href="#o-why">Does ethics pay?</a><a href="#o-real">In the real world</a><a href="#o-exam">Exam tips</a>
+</div>
+<h2 id="o-what">1. What does ethics mean in operations?</h2>
+<p><strong>Ethics</strong> is about what is morally right or wrong. In operations it covers how products are made, who makes them, whether they are safe and what they do to the environment. Something can be <strong>legal</strong> and still seem <strong>unethical</strong>. Laws also differ between countries.</p>
+<h2 id="o-code">2. A supplier code of conduct</h2>
+<p>A <strong>supplier code of conduct</strong> sets out the standards that a business expects its suppliers to meet. It may cover safe working conditions, fair pay, working hours, child and forced labour, and the environment.</p>
+<div class="two">
+<div class="card"><h3>Purpose and value</h3><ul style="margin-left:1.1rem"><li>Makes expectations clear from the start</li><li>Protects workers</li><li>Protects the reputation of the business</li><li>Gives a reason to end a contract</li></ul></div>
+<div class="card"><h3>Limits</h3><ul style="margin-left:1.1rem"><li>It is only words unless someone checks</li><li>Suppliers may use others without saying so</li><li>Meeting it costs money, and the buyer may not want to pay more</li></ul></div>
+</div>
+<h2 id="o-aud">3. Supplier audits</h2>
+<p>A <strong>supplier audit</strong> is a check on whether a supplier meets the standards. Someone visits the site, looks at records and talks to workers. An audit can be done by the business itself or by an independent organisation.</p>
+<table class="tbl">
+<tr><th>Value</th><th>Limits</th></tr>
+<tr><td>Finds problems that would stay hidden</td><td>Shows only what is happening on that day</td></tr>
+<tr><td>Gives evidence for claims</td><td>Records can be false, and workers may be afraid to speak</td></tr>
+<tr><td>Encourages suppliers to improve</td><td>Costs time and money</td></tr>
+</table>
+<details class="reveal"><summary>Tell me why unannounced audits can be more useful.</summary><div>If a factory knows the date, it can clean up, hide records or send some workers home. A surprise visit shows a more normal day. Talking to workers away from their managers also helps them to be honest.</div></details>
+<h2 id="o-src">4. Ethical issues in sourcing</h2>
+<ul style="margin-left:1.1rem">
+<li><strong>Pay and hours</strong> — do workers earn enough to live on?</li>
+<li><strong>Safety</strong> — are buildings and machines safe?</li>
+<li><strong>Child and forced labour</strong> — how would the business know?</li>
+<li><strong>The buyer’s own behaviour</strong> — very low prices, late changes and slow payment can force suppliers to cut corners.</li>
+</ul>
+<details class="reveal"><summary>Tell me why leaving a supplier at once is not always the most ethical choice.</summary><div>If a business simply leaves, workers may lose their jobs and conditions may not improve. It may do more good by insisting on change, helping to pay for it and checking again. If the abuse is serious or the supplier refuses, it should protect the workers and then leave.</div></details>
+<h2 id="o-safe">5. Ethical issues in product safety</h2>
+<p>A business has a legal and an ethical duty to sell products that are safe. Difficult questions include:</p>
+<ul style="margin-left:1.1rem">
+<li>How much testing is enough?</li>
+<li>When should a possible fault be made public?</li>
+<li>Should a product be recalled as a precaution, before harm is proved?</li>
+</ul>
+<p>A <strong>recall</strong> means asking customers to stop using a product and to return it. It is expensive, but hiding a danger can cost lives and destroy trust.</p>
+<div class="spotlight"><strong>Baby formula: acting on a possible risk.</strong> In January 2026 Nestlé recalled batches of its SMA baby formula in the UK because they might contain a toxin that can cause vomiting. The toxin was linked to an oil used as an ingredient. Danone later recalled a batch of Aptamil because the same toxin was found. One ingredient can affect several products. When customers are babies, waiting for complete certainty would be hard to defend.</div>
+<h2 id="o-env">6. Ethical issues in environmental impact</h2>
+<ul style="margin-left:1.1rem">
+<li>Is it right to pollute if the law allows it?</li>
+<li>Is it fair to move a dirty process to a country with weaker rules?</li>
+<li>Should customers be told about the full impact of a product?</li>
+<li>Who should pay for the damage: the business, its customers or everyone?</li>
+</ul>
+<h2 id="o-why">7. Does it pay to be ethical?</h2>
+<table class="tbl">
+<tr><th>Possible benefits</th><th>Possible costs</th></tr>
+<tr><td>Loyal customers and a stronger brand</td><td>Higher prices from suppliers</td></tr>
+<tr><td>Lower risk of scandal, recalls and legal action</td><td>Cost of audits and testing</td></tr>
+<tr><td>Better, longer relationships with suppliers</td><td>Rivals with lower standards may be cheaper</td></tr>
+<tr><td>Employees are proud to work there</td><td>Benefits may be slow and hard to measure</td></tr>
+</table>
+<p>Some people say that a business should be ethical because it is good for profit in the long run. Others say that it should do what is right even when it is not.</p>
+<h2 id="o-real">8. In the real world</h2>
+<div class="spotlight blue"><strong>Primark: checking its suppliers.</strong> Primark sells low-priced clothes made by suppliers. It says that every factory approved to make its products is audited at least once a year against its supplier code of conduct. It reported over 2,300 of these audits in 2025/26. This shows real effort. It is also the company’s own account, and an audit cannot show what happens on every other day of the year. Ask who checked, how, and what changed as a result.</div>
+<h2 id="o-exam">9. Exam tips</h2>
+<ul style="margin-left:1.1rem">
+<li>Separate what is legal from what is ethical.</li>
+<li>Consider everyone affected: workers, customers, communities, owners.</li>
+<li>Say what a code or an audit can and cannot do.</li>
+<li>Give more than one view, then explain your own judgement.</li>
+</ul>
+`,
+  mcq: [
+    { q:'What is a supplier code of conduct?', o:['The standards that a business expects its suppliers to meet','The prices that a business has agreed to pay its suppliers','The times when suppliers have to deliver their goods','The list of businesses that a supplier sells its goods to'], a:0, why:'It may cover pay, safety, hours, child labour and the environment.' },
+    { q:'What is the purpose of a supplier audit?', o:['To check whether a supplier meets agreed standards','To decide how much tax a supplier has to pay','To find out how much profit a supplier makes','To help a supplier to find more customers'], a:0, why:'A code has little effect if nobody checks.' },
+    { q:'Why might an announced audit give a false picture?', o:['The supplier has time to hide problems','The auditor will arrive on the wrong day','The workers will all refuse to speak','The standards change before the visit'], a:0, why:'A surprise visit is more likely to show a normal day.' },
+    { q:'Which statement is correct?', o:['Something can be legal and still be unethical','Something that is legal is always ethical','Ethics is the same as the law in every country','Ethics applies only to very large businesses'], a:0, why:'The law sets a minimum standard, and it differs between countries.' },
+    { q:'How might a buyer’s own behaviour harm workers in a supplier’s factory?', o:['By demanding very low prices and sudden changes','By paying on time and giving accurate forecasts','By visiting the factory and talking to the workers','By agreeing to a contract for several years'], a:0, why:'Pressure on price and time may lead to low pay and long hours.' },
+    { q:'What is a product recall?', o:['Asking customers to stop using a product and return it','Asking customers to remember the name of a product','Bringing an old product back because it was popular','Reducing the price of a product that is not selling'], a:0, why:'It is used when a product may be unsafe.' },
+    { q:'A firm knows that a toy has a small risk of choking young children. What is the most ethical response?', o:['Stop sales and warn customers straight away','Wait to see whether any child is harmed','Mention it in small print on next year’s box','Sell the toy only in countries with weak rules'], a:0, why:'Safety should come before the cost of a recall.' },
+    { q:'Why is an independent audit often more convincing than one by the buyer?', o:['The auditor has less reason to hide a problem','The auditor always finds more problems','The auditor does not need to visit the factory','The auditor is paid by the workers’ families'], a:0, why:'People are more likely to trust a check by an outside organisation.' },
+    { q:'A firm moves its polluting process to a country with weaker laws. Why might this be seen as unethical?', o:['It moves the harm to other people instead of reducing it','It means that the firm has to pay more tax at home','It breaks the law in the country that it moves to','It always increases the price that customers pay'], a:0, why:'It may be legal, but the damage still happens.' },
+    { q:'Which is a business benefit of ethical sourcing?', o:['A lower risk of a scandal that damages the brand','A lower price from every supplier that it uses','A guarantee that no supplier will ever have a problem','A smaller number of checks that need to be made'], a:0, why:'Knowing its suppliers helps a business to avoid or deal with problems early.' }
+  ],
+  leader: {
+    name:'Wharfedale Wear',
+    intro:'You are head of sourcing at Wharfedale Wear, which sells low-priced clothes made by 60 suppliers (illustrative). Decide what to do in each situation and watch the effect on workers’ welfare, control of costs and reputation. Reasonable people may disagree about some of these.',
+    start:{wel:50,cost:50,rep:50},
+    meters:[['Welfare','wel','var(--green)'],['Cost control','cost','var(--amber)'],['Reputation','rep','var(--blue)']],
+    order:['cost','work','leave'], names:{cost:'Put cost first',work:'Work with the supplier',leave:'End the contract'},
+    how:{cost:'Keep prices and delivery on track',work:'Agree changes, help to pay for them and check again',leave:'Stop buying from this supplier now'},
+    log:'Sourcing simulator', title:'your approach',
+    events:[
+      { t:'A surprise audit. It finds that a factory’s fire exits are blocked. Your order is due in ten days.', cost:[-18,6,-12,'Your order arrives on time. A small fire breaks out two weeks later, and workers are hurt.'], work:[16,-6,8,'The exits are cleared that day, and you accept a short delay. A second visit confirms that they stay clear.'], leave:[-4,-8,2,'You are no longer involved, but the exits are still blocked, and other brands keep buying there.'] },
+      { t:'Two workers aged 14. They are found at a supplier that you have used for nine years. Its owner says that they lied about their age.', cost:[-20,4,-18,'You say nothing. A charity publishes the story a month later and asks what you knew.'], work:[14,-8,4,'The children stop work, and you help to pay for them to return to school. The supplier must now check every worker’s age.'], leave:[-6,-10,4,'Your brand is protected, but the children lose their income with no support, and 300 adults lose work.'] },
+      { t:'A supplier that lies. It has given you false pay records three times and will not let auditors speak to workers.', cost:[-14,8,-12,'Deliveries continue, but underpaid workers go on strike, and the press reports why.'], work:[-4,-6,-4,'You offer a fourth chance. The next set of records is false as well.'], leave:[4,-8,10,'You leave, explain why, and agree that unpaid wages must be settled first. Other suppliers take your code more seriously.'] },
+      { t:'A cheaper offer. Your best supplier, which treats people well, has had to raise its price by 6%. A rival factory offers to match the old price but refuses an audit.', cost:[-12,10,-8,'You move to the rival factory and save 6% this year. Nobody knows how it keeps its prices so low.'], work:[12,-8,8,'You agree to a two-year contract at 4% more. The supplier can plan ahead and keep its standards.'], leave:[-8,-4,-4,'You leave your best supplier without another in place. Its workers lose hours, and your shelves are half empty.'] }
+    ],
+    qs:[
+      { q:'Ending the contract was the best choice only for the supplier that lied. Why?', o:['It had refused to change, so staying would not have helped workers','It was the cheapest supplier, so it was the easiest to replace','It was the only supplier that had ever broken the code of conduct','It had fewer workers than any of the other suppliers'], a:0, why:'Leaving is a last resort, for when a supplier will not improve.' },
+      { q:'What does the fourth situation show about ethical sourcing?', o:['A buyer’s decision about price affects how workers are treated','A higher price always means that workers are treated well','A supplier that refuses an audit is always breaking the law','A long contract always gives the buyer the lowest price'], a:0, why:'If buyers always choose the cheapest, suppliers with good standards cannot survive.' },
+      { q:'Someone says, “Customers want cheap clothes, so this is not our responsibility.” What is the strongest reply?', o:['The business chooses its suppliers and benefits from their work','Customers never think about the price of the clothes that they buy','Every customer checks how each piece of clothing was made','The law says that a business has to own all of its factories'], a:0, why:'Customers share some responsibility, but they cannot see what the business can.' }
+    ]
+  },
+  scenario: {
+    intro:'These situations do not always have easy answers. Choose the most defensible one, then read why.',
+    groups:[
+      { title:'Sourcing', items:[
+        { q:'A coffee chain’s advert says “ethically sourced”. It has a code of conduct but has never visited a farm.', o:['Check its suppliers before it makes the claim','Make the advert larger so that more people see it','Ask the farms to promise that all is well','Remove the code, as it is not being used'], a:0, why:'A claim needs evidence. Otherwise it could mislead customers.' },
+        { q:'An auditor finds that workers do 78 hours a week before Christmas because the buyer changed its order late.', o:['The buyer should also change how it places its orders','The factory is the only business that is responsible','The workers should be blamed for working too long','The auditor should not have reported the problem'], a:0, why:'The buyer’s own decision helped to cause the problem.' }
+      ]},
+      { title:'Product safety', items:[
+        { q:'Three of 90,000 heaters have overheated. Nobody has been hurt. A recall would cost £2m.', o:['Warn customers, stop sales and investigate at once','Wait until there have been at least ten more cases','Offer the three customers a free gift to say nothing','Sell the remaining heaters quickly at half price'], a:0, why:'A fire could kill. Acting early limits harm and protects trust.' },
+        { q:'A marketplace website finds that a seller’s helmets fail a safety test. The seller is based abroad.', o:['Remove them and tell the people who bought them','Leave them, because the seller is responsible','Hide them from people who write bad reviews','Move them to the clothing part of the website'], a:0, why:'The website profits from the sale and is able to prevent harm.' },
+        { q:'Which question best tests whether a decision about safety is ethical?', o:['Would we be happy for customers to know what we know?','Would it cost less than the fine if we were caught?','Would our rivals have made the same amount of money?','Would the product look better in a different colour?'], a:0, why:'If a business would want to hide it, something is probably wrong.' }
+      ]},
+      { title:'Environment', items:[
+        { q:'A dye factory’s waste is within the legal limit, but fish are dying in the river next to it.', o:['It should look into the cause and reduce the harm','It has no duty to act, as it is obeying the law','It should ask for the legal limit to be raised','It should move its waste to a different river'], a:0, why:'Obeying the law is a minimum. The ethical question is about the harm.' },
+        { q:'“Our product is carbon neutral.” In small print, this covers only the office and not the factory.', o:['It is misleading, because the largest impact is left out','It is fair, because the small print can be read','It is fair, because offices use a lot of energy','It is misleading, because no office can be neutral'], a:0, why:'A claim can be true in part and still give a false impression.' }
+      ]}
+    ]
+  },
+  calc: [
+    function(){ var n=pick([40,60,80,120,200]), p=pick([5,10,15,20,25]);
+      return { label:'Suppliers that failed an audit', q:`A company audited ${n} suppliers, and ${num(n*p/100)} of them failed to meet its code of conduct. What percentage failed?`, ans:p, unit:'%', dp:1, hint:'Suppliers that failed ÷ suppliers audited × 100.', method:`${num(n*p/100)} ÷ ${n} × 100 = <b>${p}%</b>` }; },
+    function(){ var q=pick([20000,50000,80000]), r=pick([40,50,60,75]), c=pick([12,20,25]), f=pick([30000,50000]);
+      return { label:'Cost of a recall', q:`A company sold ${num(q)} unsafe toasters. ${r}% are returned, and each costs ${gbp(c)} to replace. Adverts to warn customers cost ${gbp(f)}. What is the total cost of the recall?`, ans:q*r/100*c+f, unit:'£', dp:2, hint:'Number returned × cost of each. Then add the cost of the adverts.', method:`${num(q)} × ${r}% = ${num(q*r/100)}<br>${num(q*r/100)} × ${gbp(c)} = ${gbp(q*r/100*c)}<br>Plus ${gbp(f)} = <b>${gbp(q*r/100*c+f)}</b>` }; },
+    function(){ var p=pick([8,10,12,20]), e=pick([20,25,40,50]);
+      return { label:'Effect of paying workers more', q:`A T-shirt sells for ${gbp(p)}. Paying workers a better wage would add ${e}p to its cost. What percentage of the selling price is this? Round to one decimal place.`, ans:Math.round(e/p*10)/10, unit:'%', dp:1, hint:'Change pounds into pence. Then divide the extra cost by the price and multiply by 100.', method:`${e}p ÷ ${num(p*100)}p × 100 = <b>${num(Math.round(e/p*10)/10)}%</b>` }; }
+  ],
+  matrix: [
+    { id:'a', mark:9, cmd:'Assess',
+      title:'Assess the value of supplier audits to Aireside Athletics',
+      context:'Aireside Athletics sells sports clothing made by 45 suppliers in seven countries. Last year a newspaper reported that workers at one supplier were locked in at night. Sales fell by 9%, or £2.7m. Aireside had a code of conduct, but it had never checked whether suppliers followed it. Auditing all of its suppliers once a year would cost £270,000. An expert has warned that some factories keep two sets of records, and that many pass work to smaller workshops without telling the buyer. Aireside’s profit was £1.8m.',
+      question:'Assess the value to Aireside Athletics of carrying out supplier audits. (9 marks)',
+      cards:[
+        { t:'The scandal cut sales by £2.7m, ten times the yearly cost of audits.', z:'a' },
+        { t:'A code that is never checked did not protect workers. Audits would give it force.', z:'a' },
+        { t:'Results could be published to rebuild customers’ trust.', z:'a' },
+        { t:'Some factories keep two sets of records, so an audit could miss serious problems.', z:'e' },
+        { t:'Work is passed to small workshops that Aireside does not know about, so it cannot audit them.', z:'e' },
+        { t:'£270,000 is 15% of its profit, and the cost would be repeated every year.', z:'e' },
+        { t:'An audit proves that a factory is perfect.', z:'x' },
+        { t:'Sport is good for you.', z:'x' }
+      ],
+      weigh:{ q:'Which point carries MOST weight?', o:['Workers were in danger, and Aireside had no way of knowing because it never checked','Some factories keep false records, so there is no reason to visit any of the suppliers','Aireside has 45 suppliers','It works in seven countries'], a:0, why:'Audits are imperfect, but without them the company is blind to serious harm.' },
+      chain:{ title:'Order this chain — how audits could protect the business.', links:['An unannounced audit finds locked doors at a factory.','Aireside insists that they are opened and checks again.','Workers are safer.','There is no scandal for a newspaper to report.','Customers keep buying — as long as hidden workshops are found as well.'] },
+      vbeu:[
+        { k:'V — Verdict', o:['Audits would be valuable, if they are unannounced and suppliers must name every workshop they use…','Audits would be valuable, so no other checks would ever be needed…','Audits would have no value, because some records are false…'], a:0 },
+        { k:'B — Because', o:['…because they protect workers and cost far less than another loss of £2.7m in sales.','…because seven countries is too many for one person to visit.','…because sports clothing has to be washed very often.'], a:0 },
+        { k:'E — Even though', o:['…even though they cost 15% of profit and cannot find every problem.','…even though some customers wear the clothes only at home.','…even though the newspaper wrote about just one supplier.'], a:0 },
+        { k:'U — Unless', o:['…unless problems that are found are ignored, in which case they would be only for show.','…unless the price of cotton fell in the following year.','…unless rivals began to sell clothes in more colours.'], a:0 }
+      ] },
+    { id:'b', mark:15, cmd:'Evaluate',
+      title:'Evaluate whether Dalesway Chocolate should pay farmers more',
+      context:'Dalesway Chocolate sells bars for £1.50 in UK supermarkets, where shoppers often choose by price. It buys cocoa through a trader and does not know which farms it comes from. A television programme has shown children working on cocoa farms in the same region. Dalesway could buy directly from farms that are paid 30% more and are checked by an independent organisation. This would add 6p to the cost of each bar. It sells 40 million bars a year and makes a profit of £5m. In a survey, 72% of customers said that they would pay 10p more for ethical chocolate. When a rival tried this, its sales fell by 7% in the first year but were 4% higher after three years.',
+      question:'Evaluate whether Dalesway Chocolate should buy cocoa from farms that are paid more and independently checked. (15 marks)',
+      cards:[
+        { t:'It does not know where its cocoa comes from, so children may be working on farms that supply it.', z:'a' },
+        { t:'72% of customers said that they would pay 10p more, which would cover the extra 6p.', z:'a' },
+        { t:'A rival’s sales were 4% higher after three years, so there may be a long-term benefit.', z:'a' },
+        { t:'The extra cost is £2.4m a year, almost half of its profit, if the price cannot rise.', z:'e' },
+        { t:'What people say in a survey may not be what they do in a shop where they choose by price.', z:'e' },
+        { t:'The rival’s sales fell by 7% in the first year, and Dalesway may not be able to wait three years.', z:'e' },
+        { t:'Ethical chocolate always tastes better.', z:'x' },
+        { t:'Chocolate melts in the sun.', z:'x' },
+        { t:'Farmers do not care how much they are paid.', z:'x' }
+      ],
+      weigh:{ q:'Which point should MOST influence the decision?', o:['Children may be harmed by the way it buys cocoa, and it cannot show that they are not','The extra cost is £2.4m a year, which is too much for a business that wants to make a profit','Its bars are sold for £1.50 in supermarkets','A television programme was made about cocoa'], a:0, why:'This is first an ethical question. The financial points help to decide how to act and how quickly, not whether it matters.' },
+      chain:{ title:'Order this chain — how the change could help farmers and Dalesway.', links:['Dalesway buys directly from checked farms at a price 30% higher.','Families earn more, so they depend less on children’s work.','Dalesway can show where its cocoa comes from.','Customers trust the brand and are more willing to pay a little extra.','Sales recover and grow — if it can manage the cost in the first years.'] },
+      vbeu:[
+        { k:'V — Verdict', o:['Dalesway should make the change, in stages, with a small rise in price and a clear date to finish…','Dalesway should make the change to one bar and advertise it as if it covered them all…','Dalesway should do nothing, because the farms are in another country…'], a:0 },
+        { k:'B — Because', o:['…because it shares responsibility for how its cocoa is grown, and it cannot go on not knowing.','…because chocolate is one of the most popular presents.','…because 30% is a fair amount for any kind of increase.'], a:0 },
+        { k:'E — Even though', o:['…even though it could reduce profit by up to £2.4m a year, and sales may fall at first.','…even though the television programme was shown in the evening.','…even though some people prefer sweets to chocolate.'], a:0 },
+        { k:'U — Unless', o:['…unless the checks turned out not to be reliable, when it would need a better way to protect children.','…unless supermarkets moved chocolate to a different shelf.','…unless the weather made it difficult to eat chocolate.'], a:0 }
+      ] }
+  ],
+  exam: {
+    title:'Beckside Bikes',
+    context:'Beckside Bikes sells children’s bikes. In May, two parents reported that a brake had failed. Nobody was hurt. The brake was made by a new supplier that Beckside had chosen because it was 20% cheaper. The supplier had signed Beckside’s code of conduct but had not been audited. Beckside’s engineers think that about 3% of the brakes may be faulty. The managing director could recall all 30,000 bikes that have this brake. The sales director wants to write only to the two parents and “wait and see”.',
+    data:[['Bikes sold with the brake','30,000'],['Expected percentage returned in a recall','60%'],['Cost of replacing each brake','£15'],['Cost of warning customers','£40,000'],['Saving so far from using the cheaper supplier','£90,000'],['Beckside’s yearly profit','£1,200,000']],
+    calcs:[
+      { label:'Working 1', q:'How many bikes might have a faulty brake?', ans:900, unit:'units', dp:0, hint:'Bikes sold × percentage that may be faulty.', method:'30,000 × 3% = <b>900 bikes</b>' },
+      { label:'Working 2', q:'What would the total cost of the recall be?', ans:310000, unit:'£', dp:2, hint:'Bikes returned × £15, plus the cost of warning customers.', method:'30,000 × 60% = 18,000 bikes<br>(18,000 × £15) + £40,000 = <b>£310,000</b>' },
+      { label:'Working 3', q:'What percentage of yearly profit would the recall cost? Round to one decimal place.', ans:25.8, unit:'%', dp:1, hint:'Cost of the recall ÷ yearly profit × 100.', method:'£310,000 ÷ £1,200,000 × 100 = <b>25.8%</b>' }
+    ],
+    writes:[ { label:'Q1 · 6 marks · Analyse', q:'Analyse how a supplier audit might have helped Beckside Bikes.',
+      checklist:['I explained what a supplier audit is.','I chose one benefit and stayed with it.','I used evidence from the case.','I developed the benefit through linked steps.','I finished with the effect on the business.'],
+      model:'A supplier audit is a check on whether a supplier meets the standards that a business has set. Beckside’s new supplier had signed its code of conduct, but nobody had visited to see whether it was being followed. An audit might have shown how the brakes were made and tested. If testing was poor, Beckside could have asked the supplier to improve it or chosen another one before any brakes were fitted. Up to 900 bikes might then not have been sold with a faulty brake, and children would not have been put at risk. Beckside would also have avoided a recall that could cost £310,000. This is more than three times the £90,000 that it has saved by using the cheaper supplier.' } ],
+    assess:{ label:'Q2 · 9 marks · Assess', q:'Assess whether Beckside Bikes should recall all 30,000 bikes. Use the data and relevant calculations to support your answer.', checklist:ASSESS9,
+      model:'A product recall means asking customers to stop using a product and return it because it may be unsafe. Businesses have a legal and an ethical duty to sell safe products.\n\nThe case for a recall is very strong. If 3% of the brakes are faulty, about 900 children could be riding a bike that may not stop. A brake that fails near a road could kill. Two failures have already been reported, so Beckside now knows about the danger. If a child were hurt and the public learned that it had waited, it would lose the trust of parents, probably for good. It could also face legal action.\n\nHowever, a recall is expensive. It would cost about £310,000, or 25.8% of a year’s profit. It might also worry parents whose bikes are safe, as about 97% of the brakes are expected to work. The estimate of 3% comes from the company’s own engineers and may be too high. If it is, a smaller recall of one batch could be enough.\n\nOverall, Beckside should recall all 30,000 bikes. The cost is high, but the company can afford it, and it cannot be compared with the life of a child. The plan to “wait and see” depends on someone being hurt before action is taken, which is not ethical. A smaller recall would be right only if tests could prove that the fault is limited to certain bikes. Beckside should also learn from its mistake. It chose a supplier because of its price and did not check it, so audits should be carried out before any new supplier is used.' }
+  }
+};
+
+/* ============================================================
    FORMULA RECALL & SELECTION — 3.2.2 formulas in the open topics.
    Wording follows the annex of the AQA 7138 specification where the
    formula is on it.
@@ -2268,6 +3010,7 @@ const FORMULAS = [
   {t:'opsdata',n:'Capacity utilisation',f:'Actual output ÷ maximum possible output × 100',w:['Maximum possible output ÷ actual output × 100','Actual output ÷ number of employees × 100','(Maximum output − actual output) ÷ maximum output × 100'],use:'You want to know how much of a factory is being used.'},
   {t:'opsdata',n:'Percentage change',f:'(New figure − old figure) ÷ old figure × 100',w:['(New figure − old figure) ÷ new figure × 100','New figure ÷ old figure × 100','(Old figure − new figure) ÷ new figure × 100'],use:'Complaints rose from 200 to 230 and you want the rate of increase.'},
   {t:'opsdata',n:'Index number',f:'Figure in the year ÷ figure in the base year × 100',w:['Figure in the base year ÷ figure in the year × 100','Figure in the year − figure in the base year','(Figure in the year − base year) ÷ figure in the year × 100'],use:'You want to compare the growth of output and energy use since 2023 on the same scale.'},
+  {t:'project',n:'Float time',f:'Latest finish time for the activity − duration − earliest start time for the activity',w:['Latest finish time − earliest start time','Earliest start time + duration − latest finish time','Duration − latest finish time + earliest start time'],use:'You want to know how long an activity can be delayed without making the whole project late.'},
   {t:'inventory',n:'Inventory turnover',f:'Cost of sales ÷ average inventories held',w:['Revenue ÷ average inventories held','Average inventories held ÷ cost of sales','Cost of sales ÷ number of employees'],use:'You want to know how many times a shoe shop sells and replaces its goods in a year.'},
   {t:'managing',n:'Added value',f:'Selling price − cost of bought-in materials and services',w:['Selling price − total costs','Selling price − fixed costs','Cost of bought-in materials ÷ selling price'],use:'You want to know how much more a café charges for a brownie than it paid for the ingredients.'},
   {t:'managing',n:'Break-even output',f:'Fixed costs ÷ contribution per unit',w:['Contribution per unit ÷ fixed costs','Total costs ÷ selling price','Fixed costs ÷ selling price'],use:'You want to know how much a new site must sell before it makes a profit.'}
@@ -2406,7 +3149,7 @@ function renderActivity(tid,aid){
   var tools = aid==='theory'
     ? '<button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print notes</button>'
     : '<button class="btn btn-sm" onclick="copyWork()">📋 Copy my work</button><button class="btn btn-ghost btn-sm" onclick="downloadWord()">⬇ Download for Word</button>'
-      +((aid==='calc'||aid==='missing'||aid==='mcq'||aid==='variance'||aid==='forecast'||aid==='amend'||aid==='dashboard')?'<button class="btn btn-ghost btn-sm" onclick="renderActivity(CUR.topic,CUR.act)">↻ New set</button>':'');
+      +((aid==='calc'||aid==='missing'||aid==='mcq'||aid==='variance'||aid==='forecast'||aid==='amend'||aid==='netlab'||aid==='dashboard')?'<button class="btn btn-ghost btn-sm" onclick="renderActivity(CUR.topic,CUR.act)">↻ New set</button>':'');
   APP.innerHTML=crumbs([['Operations Hub','#/'],[t.title,'#/t/'+tid],[a.title]])
   +'<div class="print-header"><strong>BIZ-OMICS</strong><span>'+esc(t.title)+' — '+esc(a.title)+'</span></div>'
   +'<div class="act-head"><div><span class="eyebrow">'+esc(c.spec)+' · '+esc(t.title)+'</span><h1>'+a.icon+' '+esc(title)+'</h1></div><div class="act-tools">'+tools+'</div></div>'
@@ -2414,7 +3157,7 @@ function renderActivity(tid,aid){
   +'<div id="act-body"></div><div id="done-host"></div>'
   +(aid==='theory'?'':'<div class="act-tools" style="margin-top:1.2rem"><button class="btn btn-sm" onclick="copyWork()">📋 Copy my work</button><button class="btn btn-ghost btn-sm" onclick="downloadWord()">⬇ Download for Word</button><a class="btn btn-ghost btn-sm" href="#/t/'+tid+'">← Back to activities</a></div>');
   var body=document.getElementById('act-body');
-  ({theory:actTheory,mcq:actMCQ,scenario:actScenario,variance:actVariance,forecast:actForecast,amend:actAmend,dashboard:actDashboard,calc:actCalc,missing:actCalc,chart:actChart,map:actMap,bcg:function(b,c){ actMap(b,{map:c.bcg}); },corr:actCorr,pedlab:actPedLab,pricesim:actPriceSim,channel:actChannel,campaign:actCampaign,pattern:actPattern,plc:function(b,c){ actPattern(b,{pattern:c.plc}); },dash:function(b,c){ actPattern(b,{pattern:c.dash}); },locate:actLocate,caplab:actCapLab,qcost:actQCost,carbon:actCarbon,season:actSeason,makebuy:actMakeBuy,buffer:actBuffer,rdlab:actRD,sort:actSort,matrix:actMatrix,exam:actExam})[aid](body,c,aid);
+  ({theory:actTheory,mcq:actMCQ,scenario:actScenario,variance:actVariance,forecast:actForecast,amend:actAmend,dashboard:actDashboard,calc:actCalc,missing:actCalc,chart:actChart,map:actMap,bcg:function(b,c){ actMap(b,{map:c.bcg}); },corr:actCorr,pedlab:actPedLab,pricesim:actPriceSim,channel:actChannel,campaign:actCampaign,pattern:actPattern,plc:function(b,c){ actPattern(b,{pattern:c.plc}); },dash:function(b,c){ actPattern(b,{pattern:c.dash}); },locate:actLocate,caplab:actCapLab,qcost:actQCost,carbon:actCarbon,season:actSeason,makebuy:actMakeBuy,buffer:actBuffer,rdlab:actRD,netlab:actNet,scalelab:actScale,autolab:actAuto,leader:actLeader,sort:actSort,matrix:actMatrix,exam:actExam})[aid](body,c,aid);
   updatePill();
   window.scrollTo(0,0);
 }
@@ -3076,6 +3819,127 @@ function actRD(body,c){
   L.querySelectorAll('input').forEach(function(x){ x.onchange=draw; }); draw();
   var qh=document.getElementById('rd-qs'); S.qs.forEach(function(x,i){ makeChoice(qh,'Innovation lab · Q'+(i+1),x,'Innovation lab'); });
 }
+/* ───────────── DECISION SIMULATOR ───────────── */
+function actLeader(body,c){
+  var S=c.leader, st=Object.assign({},S.start), i=0, log=[], names=S.names||{auto:'Autocratic',demo:'Democratic',trans:'Transformational'}, how=S.how||{auto:'Decide and tell people what to do',demo:'Discuss it with the team, then decide',trans:'Inspire people with a vision'}, M=S.meters||[['Speed','speed','var(--blue)'],['Morale','morale','var(--green)'],['New ideas','ideas','var(--amber)']], ORD=S.order||['auto','demo','trans'], LOG=S.log||'Leadership simulator'; CUR.total=S.qs.length;
+  body.innerHTML='<p class="note" style="margin-bottom:1rem">'+esc(S.intro)+'</p><div class="card" style="margin-bottom:1.2rem"><h3 style="margin-top:0">'+esc(S.name)+'</h3><div id="ld-m"></div><div id="ld-e" aria-live="polite"></div></div><div id="ld-qs"></div>';
+  function meters(){ document.getElementById('ld-m').innerHTML=M.map(function(m){ return '<div style="display:flex;align-items:center;gap:.6rem;margin:.35rem 0"><span style="width:96px;font-size:.9rem">'+m[0]+'</span><div style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:6px"><div style="width:'+st[m[1]]+'%;background:'+m[2]+';height:16px;border-radius:5px;transition:width .4s"></div></div><b style="font-family:var(--ff-mono);width:2.2em;text-align:right">'+st[m[1]]+'</b></div>'; }).join(''); }
+  function ev(){
+    var h=document.getElementById('ld-e');
+    if(i>=S.events.length){
+      h.innerHTML='<h4 style="margin-top:1rem">Your record</h4><table class="tbl"><tr><th>Situation</th><th>'+(S.title?'Your approach':'Your style')+'</th></tr>'+log.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+x[1]+'</td></tr>';}).join('')+'</table><button class="btn btn-ghost btn-sm" id="ld-again">↻ Try again</button>';
+      document.getElementById('ld-again').onclick=function(){ st=Object.assign({},S.start); i=0; log=[]; meters(); ev(); };
+      ITEMS=ITEMS.filter(function(x){return x.group!==LOG+' · my decisions';});
+      ITEMS.push({kind:'text',group:LOG+' · my decisions',label:'Decisions',q:log.map(function(x){return x[0]+': '+x[1];}).join(' | ')+' — final scores: '+M.map(function(m){return m[0].toLowerCase()+' '+st[m[1]];}).join(', '),rows:[],outcome:null,scored:false}); return; }
+    var e=S.events[i];
+    h.innerHTML='<p class="qtext" style="margin:1rem 0 .7rem"><b>'+esc(e.t)+'</b></p><div class="opts">'+ORD.map(function(k){return '<button class="opt" data-k="'+k+'"><span><b>'+names[k]+'</b><br>'+how[k]+'</span></button>';}).join('')+'</div><div id="ld-f"></div>';
+    h.querySelectorAll('.opt').forEach(function(b){ b.onclick=function(){
+      var r=e[b.dataset.k], cl=function(x){return Math.max(0,Math.min(100,x));}, f=function(x){return (x>0?'+':x<0?'−':'')+Math.abs(x);};
+      M.forEach(function(m,j){ st[m[1]]=cl(st[m[1]]+r[j]); }); log.push([e.t.split('.')[0],names[b.dataset.k]]); meters();
+      h.querySelectorAll('.opt').forEach(function(x){x.disabled=true;}); b.classList.add('right'); i++;
+      document.getElementById('ld-f').innerHTML='<div class="fb ok">'+esc(r[3])+'<br><b>'+M.map(function(m,j){return m[0]+' '+f(r[j]);}).join(' · ')+'</b></div><button class="btn btn-sm" id="ld-n" style="margin-top:.7rem">'+(i<S.events.length?'Next situation →':'See my record →')+'</button>';
+      document.getElementById('ld-n').onclick=ev; }; });
+  }
+  meters(); ev();
+  var qh=document.getElementById('ld-qs'); S.qs.forEach(function(q,n){ makeChoice(qh,'Reflect · Q'+(n+1),q,LOG); });
+}
+
+/* ───────────── NETWORK ANALYSIS ───────────── */
+function netTimes(N,dur){ // nodes are numbered so that every arrow goes from a lower number to a higher one
+  var E={},L={},n=N.nodes.map(function(x){return x[0];}), D=dur||N.acts.map(function(a){return a[3];});
+  n.forEach(function(k){ E[k]=0; N.acts.forEach(function(a,i){ if(a[2]===k) E[k]=Math.max(E[k],E[a[1]]+D[i]); }); });
+  var end=n[n.length-1];
+  n.slice().reverse().forEach(function(k){ L[k]=k===end?E[end]:Infinity; N.acts.forEach(function(a,i){ if(a[1]===k) L[k]=Math.min(L[k],L[a[2]]-D[i]); }); });
+  return {E:E,L:L,T:E[end],D:D,fl:N.acts.map(function(a,i){ return L[a[2]]-D[i]-E[a[1]]; })};
+}
+function netPaths(N){ var end=N.nodes[N.nodes.length-1][0], out=[]; (function go(k,p){ if(k===end){ out.push(p); return; } N.acts.forEach(function(a,i){ if(a[1]===k) go(a[2],p.concat(i)); }); })(1,[]); return out; }
+function netSVG(N,t,show,crit){ // show(node,'E'|'L') returns the text for a box; a[4]===-1 puts the label below the arrow
+  var P={}, R=28, id='na'+(netSVG.c=(netSVG.c||0)+1); N.nodes.forEach(function(x){ P[x[0]]=x; });
+  var s='<svg viewBox="0 0 640 300" style="width:100%;min-width:560px;max-width:760px;display:block;color:var(--text)" role="img" aria-label="Network diagram"><defs><marker id="'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+  N.acts.forEach(function(a,i){ var p=P[a[1]],q=P[a[2]],dx=q[1]-p[1],dy=q[2]-p[2],l=Math.sqrt(dx*dx+dy*dy),ux=dx/l,uy=dy/l,c=crit&&t.fl[i]===0, sg=a[4]===-1?-1:1, nx=uy*sg, ny=-ux*sg;
+    s+='<line x1="'+(p[1]+ux*R).toFixed(1)+'" y1="'+(p[2]+uy*R).toFixed(1)+'" x2="'+(q[1]-ux*(R+1)).toFixed(1)+'" y2="'+(q[2]-uy*(R+1)).toFixed(1)+'" stroke="currentColor" stroke-width="'+(c?4.5:1.6)+'" marker-end="url(#'+id+')"/>'
+     +'<text x="'+((p[1]+q[1])/2+nx*26).toFixed(1)+'" y="'+((p[2]+q[2])/2+ny*17+5).toFixed(1)+'" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">'+a[0]+' ('+t.D[i]+')</text>'; });
+  N.nodes.forEach(function(x){ var X=x[1],Y=x[2];
+    s+='<circle cx="'+X+'" cy="'+Y+'" r="'+R+'" fill="var(--surface)" stroke="currentColor" stroke-width="1.6"/><path d="M'+X+' '+(Y-R)+'V'+(Y+R)+'M'+X+' '+Y+'H'+(X+R)+'" stroke="currentColor" stroke-width="1.2" fill="none"/>'
+     +'<text x="'+(X-13)+'" y="'+(Y+6)+'" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">'+x[0]+'</text><text x="'+(X+12)+'" y="'+(Y-6)+'" text-anchor="middle" font-size="14" fill="currentColor">'+show(x[0],'E')+'</text><text x="'+(X+12)+'" y="'+(Y+17)+'" text-anchor="middle" font-size="14" fill="currentColor">'+show(x[0],'L')+'</text>'; });
+  return s+'</svg>';
+}
+function netFigure(N,crit){ var t=netTimes(N); return '<div style="overflow-x:auto;margin:1rem 0">'+netSVG(N,t,function(k,w){return t[w][k];},crit)+'</div><p class="note">On a phone, swipe the diagram sideways to see all of it.</p>'; }
+var NET_T=[
+ {n:'Opening a gym',u:'weeks',nodes:[[1,35,150],[2,165,150],[3,300,55],[4,300,245],[5,440,110],[6,595,170]],acts:[['A',1,2],['B',2,3],['C',2,4,0,-1],['D',3,5],['E',4,5],['F',4,6,0,-1],['G',5,6]],w:['prepare the building','fit the equipment','install the showers','test the equipment','decorate','train the staff','final inspection']},
+ {n:'Launching an app',u:'days',nodes:[[1,35,150],[2,190,55],[3,190,245],[4,390,110],[5,595,160]],acts:[['A',1,2],['B',1,3,0,-1],['C',2,4],['D',3,4],['E',3,5,0,-1],['F',4,5]],w:['design the screens','set the budget','write the code','link the payment system','prepare the adverts','test and release']},
+ {n:'Moving a factory',u:'weeks',nodes:[[1,35,150],[2,180,55],[3,180,245],[4,350,175],[5,450,55],[6,595,150]],acts:[['A',1,2],['B',1,3,0,-1],['C',2,4],['D',3,4,0,-1],['E',2,5],['F',4,6,0,-1],['G',5,6]],w:['prepare the new site','pack the machines','lay the floor','move the machines','connect the power','install the machines','check safety']}];
+function netMake(){ // random durations with one critical path and at least two activities that have some float
+  for(;;){ var T=pick(NET_T), N={n:T.n,u:T.u,w:T.w,nodes:T.nodes,acts:T.acts.map(function(a){ return [a[0],a[1],a[2],ri(2,9),a[4]]; })};
+    var t=netTimes(N), top=netPaths(N).filter(function(p){ return p.reduce(function(x,i){return x+t.D[i];},0)===t.T; }).length;
+    if(top===1 && t.fl.filter(function(x){return x>0;}).length>=2 && t.fl.every(function(x){return x<9;})) return N; } }
+function actNet(body,c){
+  var N=netMake(), t=netTimes(N), P=netPaths(N), ks=N.nodes.map(function(x){return x[0];}), done={'1E':1}, tries={}, U=N.u, U1=U.slice(0,-1), PU='var(--purple,#a855f7)', G='Network diagram · '+N.n;
+  var boxes=[]; ks.forEach(function(k){ if(k!==1) boxes.push([k,'E']); }); ks.slice().reverse().forEach(function(k){ boxes.push([k,'L']); });
+  CUR.total=boxes.length+4;
+  function nm(k,w){ return 'Node '+k+' '+(w==='E'?'EST':'LFT'); }
+  function pre(a){ var p=N.acts.filter(function(b){return b[2]===a[1];}).map(function(b){return b[0];}); return p.length?p.join(', '):'—'; }
+  function grid(w,title,note){ return '<h4 style="margin:1rem 0 .3rem">'+title+'</h4><p class="note" style="margin-bottom:.5rem">'+note+'</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:.6rem">'+boxes.filter(function(b){return b[1]===w;}).map(function(b){ return '<label style="font-size:.9rem">Node '+b[0]+'<input inputmode="numeric" autocomplete="off" data-k="'+b[0]+'" data-w="'+w+'" aria-label="'+nm(b[0],w)+'" style="display:block;width:100%;margin-top:.2rem;padding:.5rem;border-radius:8px;border:2px solid var(--border);background:var(--surface);color:var(--text);font:600 1rem var(--ff-mono)"></label>'; }).join('')+'</div>'; }
+  body.innerHTML='<p class="note" style="margin-bottom:1rem">'+esc(c.netlab.intro)+'</p><div class="card" style="margin-bottom:1.2rem"><h3 style="margin-top:0">'+esc(N.n)+' ('+U+')</h3><div style="overflow-x:auto"><table class="tbl"><tr><th>Activity</th><th>Follows</th><th>Duration</th></tr>'+N.acts.map(function(a,i){return '<tr><td><b>'+a[0]+'</b> '+esc(N.w[i])+'</td><td>'+pre(a)+'</td><td>'+a[3]+'</td></tr>';}).join('')+'</table></div>'
+   +'<div id="nt-svg" style="overflow-x:auto;margin:1rem 0"></div><p class="note">Top right: earliest start time (EST). Bottom right: latest finish time (LFT). On a phone, swipe the diagram sideways.</p>'
+   +'<h3 style="margin-top:1.2rem">1. Complete the diagram</h3><div id="nt-in">'+grid('E','Earliest start times','Work left to right. Where arrows meet, choose the highest. Node 1 is 0.')+grid('L','Latest finish times','Work right to left. Where arrows leave a node, choose the lowest. The last node has the same LFT as EST.')+'</div><button class="btn btn-sm" id="nt-chk" style="margin-top:.8rem">Check my diagram</button> <span class="note" id="nt-msg" aria-live="polite"></span></div><div id="nt-next"></div>';
+  function draw(){ document.getElementById('nt-svg').innerHTML=netSVG(N,t,function(k,w){ return done[k+w]?t[w][k]:'?'; },false); }
+  function openBoxes(){ return [].slice.call(body.querySelectorAll('#nt-in input')).filter(function(x){return !x.disabled;}); }
+  draw();
+  document.getElementById('nt-chk').onclick=function(){
+    var any=openBoxes().filter(function(x){return x.value.trim()!=='';});
+    if(!any.length){ toast('Fill in at least one box first.'); return; }
+    any.forEach(function(x){ var k=+x.dataset.k,w=x.dataset.w,id=k+w,v=parseNum(x.value),ans=t[w][k],was=x.value.trim();
+      if(v!==ans && !tries[id]){ tries[id]=was; x.value=''; x.placeholder='Try again'; x.style.borderColor=PU; return; }
+      var ok=v===ans, rows=tries[id]?[{t:'First answer: '+tries[id]+' ✗',c:'bad'}]:[];
+      rows.push(ok?{t:(tries[id]?'Second attempt: ':'Answer: ')+v+' ✓',c:tries[id]?'p':'ok'}:{t:'Second attempt: '+was+' ✗ → '+ans,c:'p'});
+      x.value=ans; x.disabled=true; x.style.borderColor=tries[id]?PU:'var(--green)'; if(!ok) x.style.color=PU; done[id]=1;
+      ITEMS.push({kind:'calc',group:G,label:nm(k,w),q:'',rows:rows,outcome:ok?(tries[id]?'second':'first'):'shown',scored:true}); });
+    var left=openBoxes().length; draw(); setProgress();
+    document.getElementById('nt-msg').textContent=left?left+' box'+(left>1?'es':'')+' left. Any that you got wrong are outlined in purple.':'Diagram complete. Now use it below.';
+    if(!left){ this.style.display='none'; next(); }
+  };
+  function next(){
+    var h=document.getElementById('nt-next'), nmp=function(p){return p.map(function(i){return N.acts[i][0];}).join(', ');}, cp=P.filter(function(p){return p.every(function(i){return t.fl[i]===0;});})[0], cn=nmp(cp);
+    var oth=shuffle(P.map(nmp).filter(function(x){return x!==cn;})).slice(0,3), extra=['Every activity in the project','Only the longest single activity']; while(oth.length<3) oth.push(extra.shift());
+    h.innerHTML='<h3 style="margin:1.4rem 0 .8rem">2. Use the diagram</h3>';
+    makeChoice(h,'Critical path',{q:'What is the critical path?',o:[cn].concat(oth),a:0,why:cp.map(function(i){return t.D[i];}).join(' + ')+' = '+t.T+' '+U+'. It is the longest path, and none of its activities has any float.'},'Network lab');
+    var nc=shuffle(N.acts.map(function(a,i){return i;}).filter(function(i){return t.fl[i]>0;})), x=nc[0], y=nc[1], a=N.acts[x], b=N.acts[y];
+    makeCalc(h,'Float',{q:'What is the float on activity '+a[0]+'? Give the number of '+U+'.',ans:t.fl[x],unit:'index',dp:0,hint:'LFT at the end of '+a[0]+' (node '+a[2]+') − duration − EST at the start of '+a[0]+' (node '+a[1]+').',method:t.L[a[2]]+' − '+t.D[x]+' − '+t.E[a[1]]+' = <b>'+t.fl[x]+' '+(t.fl[x]===1?U1:U)+'</b>'},'Network lab');
+    var k=t.fl[y]+ri(1,3), D2=t.D.slice(); D2[y]+=k; var t2=netTimes(N,D2), lt=k-t.fl[y];
+    makeCalc(h,'Amend the diagram',{q:'Activity '+b[0]+' will now take '+D2[y]+' '+U+' instead of '+t.D[y]+'. How long will the whole project take? Give the number of '+U+'.',ans:t2.T,unit:'index',dp:0,hint:'Find the float on '+b[0]+' first. Only a delay greater than its float makes the project longer.',method:'Float on '+b[0]+': '+t.L[b[2]]+' − '+t.D[y]+' − '+t.E[b[1]]+' = '+t.fl[y]+'<br>Delay of '+k+' − float of '+t.fl[y]+' = '+lt+' late<br>'+t.T+' + '+lt+' = <b>'+t2.T+' '+U+'</b>'},'Network lab');
+    var z=N.acts[pick(cp)][0];
+    makeChoice(h,'Interpret',{q:'Activity '+z+' starts one '+U1+' late. What happens if nothing else changes?',o:['The whole project finishes one '+U1+' late','The project finishes on time, because the delay is short','The project finishes one '+U1+' early, because work is rushed','Only activity '+z+' is late, and the rest of the project is not affected'],a:0,why:z+' is on the critical path, so it has no float.'},'Network lab');
+    var w=el('<div class="card" style="margin-top:1.2rem"><h3 style="margin-top:0">3. What if? Change the plan</h3><p class="note">Use the buttons to change any duration. The times, the critical path (thick lines) and the finish date update straight away. It shows the answers, so finish the questions above first.</p><button class="btn btn-sm" id="nt-open">Open the planner</button><div id="nt-w" style="overflow-x:auto;margin:.8rem 0"></div><div id="nt-r" aria-live="polite"></div><div id="nt-b"></div></div>'); h.appendChild(w);
+    var W=t.D.slice();
+    function wd(){ var q=netTimes(N,W), cr=N.acts.filter(function(a,i){return q.fl[i]===0;}).map(function(a){return a[0];}).join(', '), d=q.T-t.T;
+      w.querySelector('#nt-w').innerHTML=netSVG(N,q,function(k,v){return q[v][k];},true);
+      w.querySelector('#nt-r').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem">'+ro('Project takes',q.T+' '+U)+ro('Change from the plan',(d>0?'+':d<0?'−':'')+Math.abs(d))+ro('Critical activities',cr)+'</div>';
+      w.querySelector('#nt-b').innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.6rem;margin-top:.9rem">'+N.acts.map(function(a,i){return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.3rem;border:1px solid var(--border);border-radius:8px;padding:.35rem"><button class="btn btn-ghost btn-sm" data-i="'+i+'" data-d="-1" aria-label="'+a[0]+' shorter">−</button><b>'+a[0]+': '+W[i]+'</b><button class="btn btn-ghost btn-sm" data-i="'+i+'" data-d="1" aria-label="'+a[0]+' longer">+</button></div>';}).join('')+'</div>';
+      w.querySelectorAll('#nt-b button').forEach(function(b){ b.onclick=function(){ var i=+b.dataset.i; W[i]=Math.max(1,Math.min(20,W[i]+(+b.dataset.d))); wd(); }; }); }
+    w.querySelector('#nt-open').onclick=function(){ this.style.display='none'; wd(); };
+  }
+}
+/* ───────────── SCALE LAB ───────────── */
+function actScale(body,c){
+  var S=c.scalelab, q=10000; CUR.total=S.qs.length;
+  body.innerHTML='<p class="note" style="margin-bottom:1rem">'+esc(S.intro)+'</p><div class="card" style="margin-bottom:1.2rem"><div class="sliders"><div class="sl"><label for="sc-q">Mugs made a year <span id="sc-v"></span></label><input type="range" id="sc-q" min="10000" max="100000" step="10000" value="10000"></div></div><div id="sc-out" style="margin-top:1rem" aria-live="polite"></div></div><div id="sc-qs"></div>';
+  function parts(q){ return [['Clay',q<20000?5:q<50000?4.5:4.2,'var(--blue)','Supplier’s discount: 10% from 20,000 mugs, 16% from 50,000'],['Machines',120000/q,'var(--green)','£120,000 a year, shared between all mugs'],['Interest',(q<50000?90000:60000)/q,'var(--amber)','The bank charges '+(q<50000?'9%':'6%')+' on £1m'],['Extra problems',q>60000?1.5e-9*Math.pow(q-60000,2):0,'var(--purple,#a855f7)','Control, communication and coordination']]; }
+  function draw(){ var p=parts(q), T=p.reduce(function(a,x){return a+x[1];},0);
+    document.getElementById('sc-v').textContent=num(q);
+    document.getElementById('sc-out').innerHTML=p.map(function(x){return '<div style="margin:.7rem 0"><b>'+x[0]+'</b> <span style="font-family:var(--ff-mono);font-size:.9rem">'+gbp(Math.round(x[1]*100)/100)+' a mug</span><div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;margin:.25rem 0"><div style="width:'+(x[1]/12*100).toFixed(1)+'%;background:'+x[2]+';height:16px;border-radius:5px"></div></div><span class="note">'+x[3]+'</span></div>';}).join('')+'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem">'+ro('Unit cost',gbp(Math.round(T*100)/100))+ro('Total cost a year',gbp(Math.round(T*q)))+'</div>'; }
+  document.getElementById('sc-q').oninput=function(){ q=+this.value; draw(); }; draw();
+  var qh=document.getElementById('sc-qs'); S.qs.forEach(function(x,i){ makeChoice(qh,'Scale lab · Q'+(i+1),x,'Scale lab'); });
+}
+/* ───────────── AUTOMATION LAB ───────────── */
+function actAuto(body,c){
+  var S=c.autolab, q=S.start; CUR.total=S.qs.length;
+  body.innerHTML='<p class="note" style="margin-bottom:1rem">'+esc(S.intro)+'</p><div class="card" style="margin-bottom:1.2rem"><div class="sliders"><div class="sl"><label for="au-q">Orders a year <span id="au-v"></span></label><input type="range" id="au-q" min="100000" max="1500000" step="100000" value="'+q+'"></div></div><div id="au-out" style="margin-top:1rem" aria-live="polite"></div></div><div id="au-qs"></div>';
+  function draw(){ document.getElementById('au-v').textContent=num(q); var C=S.opts.map(function(o){return Math.round(o[2]+o[3]*q);}), lo=Math.min.apply(0,C);
+    document.getElementById('au-out').innerHTML=S.opts.map(function(o,i){return '<div style="margin:.9rem 0"><b>'+o[0]+(C[i]===lo?' ★':'')+'</b> <span class="note">'+o[1]+'</span><div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;margin:.25rem 0"><div style="width:'+(C[i]/1500000*100).toFixed(1)+'%;background:'+o[4]+';height:18px;border-radius:5px"></div></div><span style="font-family:var(--ff-mono);font-size:.9rem">'+gbp(C[i])+' a year · '+gbp(Math.round(C[i]/q*100)/100)+' an order</span></div>';}).join('')+'<p class="note">★ marks the lowest cost.</p>'; }
+  document.getElementById('au-q').oninput=function(){ q=+this.value; draw(); }; draw();
+  var qh=document.getElementById('au-qs'); S.qs.forEach(function(x,i){ makeChoice(qh,'Automation lab · Q'+(i+1),x,'Automation lab'); });
+}
 /* ───────────── MATRIX (sort → chain → V·B·E·U) ───────────── */
 var ZONES=[{id:'a',cls:'z-a',h:'Analysis — supports the argument',d:'Developed points that explain why/how, using the context.'},
            {id:'e',cls:'z-e',h:'Evaluation — counter-argument',d:'Points that challenge, limit or qualify the argument. You then weigh them in Step 2.'},
@@ -3209,7 +4073,7 @@ function buildChain(host,t,grp){
 /* ───────────── EXAM PRACTICE ───────────── */
 function actExam(body,c){
   var e=c.exam; CUR.total=e.calcs.length;
-  body.innerHTML='<div class="case"><h4>'+esc(e.title)+'</h4><p>'+esc(e.context)+'</p><table class="data-tbl">'+e.data.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>';}).join('')+'</table></div>'
+  body.innerHTML='<div class="case"><h4>'+esc(e.title)+'</h4><p>'+esc(e.context)+'</p>'+(e.fig?netFigure(e.fig,false):'')+'<table class="data-tbl">'+e.data.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>';}).join('')+'</table></div>'
    +'<p class="note">Set out like the AQA 7138 papers: a 6-mark Analyse question, then a 9-mark Assess question that uses the data. In the exam, calculations don’t earn marks on their own — they are evidence inside your 9-mark answer (you get a formulae sheet). The working boxes below are self-marked practice for that step.</p>'
    +'<div id="ex-writes"></div><div id="ex-assess"></div>';
   var wh=document.getElementById('ex-writes'); e.writes.forEach(function(w){ makeWrite(wh,w); });
