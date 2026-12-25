@@ -36,7 +36,7 @@
 
   // ---- Pieces of the page ----
   function bundle(b) {
-    var list = ALL.filter(function (i) { return i.p && (!b.g || i.g === b.g); });
+    var list = ALL.filter(function (i) { return i.p && !i.soon && (!b.g || i.g === b.g); });
     var sum = list.reduce(function (t, i) { return t + parseFloat(i.p.slice(1)); }, 0);
     return '<div class="s-bun' + (b.best ? ' best' : '') + '">' + (b.best ? '<span class="s-tag">Best value</span>' : '') +
       '<h2>' + esc(b.t) + '</h2><p>' + esc(b.d) + '</p><div class="s-pay"><div class="s-price">' + esc(b.p) +
@@ -44,6 +44,7 @@
       (b.buy ? '<a class="s-buy" href="' + GUM + b.buy + '" target="_blank" rel="noopener" aria-label="Buy ' + esc(b.t) + '">Buy bundle</a>' : SOON) + '</div></div>';
   }
   function mainButton(it) {
+    if (it.soon) return (it.p ? '<span class="it-p">' + esc(it.p) + '</span>' : '') + SOON; // not on sale yet
     if (!it.p) {
       var l = it.l[0];
       return '<span class="it-p free">Free</span><a class="s-buy ghost" href="' + esc(l[1]) + '">Open</a>';
@@ -81,7 +82,7 @@
 
   // ---- Topics that fold away ----
   var filter = '', q = $('#shop-q');
-  function allowed(it) { return !filter || (filter === 'free' ? !it.p : filter === 'paid' ? !!it.p : it.g === filter); }
+  function allowed(it) { return !filter || (filter === 'free' ? !it.p && !it.soon : filter === 'paid' ? !!it.p || !!it.soon : it.g === filter); }
   function drawTopics() {
     var h = '';
     D.groups.forEach(function (g) {
