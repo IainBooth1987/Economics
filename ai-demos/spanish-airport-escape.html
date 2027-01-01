@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Última llamada · Spanish airport escape room</title>
+<meta name="claude:search" content="A 3D Spanish-language airport escape room for KS3 and GCSE. Students check in, pass security, read a Spanish departures board and listen to a spoken Spanish gate-change announcement to collect a boarding code and catch their flight to Madrid. Teachers can type in their own check-in questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f4f6f8;--mute:#aab4bf;--panel:rgba(12,18,28,.88);--line:rgba(244,246,248,.14);--sun:#ffc531;--red:#ff5a4f;--ok:#46d98a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0a1018;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.05}
+button{font:600 15px Inter,system-ui,sans-serif;color:var(--ink);min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--sun)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button.go{background:var(--sun);border-color:var(--sun);color:#1a1200}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0a1018;z-index:30;color:var(--mute);transition:opacity 1s}
+#loading.fade{opacity:0;pointer-events:none}
+
+#title{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end;padding:6vh 6vw;background:linear-gradient(0deg,rgba(6,10,16,.95) 0%,rgba(6,10,16,.55) 45%,rgba(6,10,16,0) 75%);overflow:auto}
+#title .back{position:absolute;top:18px;left:22px;color:var(--mute);font-size:13px}
+.kick{display:inline-flex;gap:10px;align-items:center;color:var(--sun);font:700 13px Inter,sans-serif;letter-spacing:.24em;text-transform:uppercase;margin:0 0 12px;animation:rise 1.2s .2s both}
+.kick b{background:var(--red);color:#fff;padding:3px 8px;border-radius:4px;letter-spacing:.1em;animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+#title h1{font-weight:900;font-size:clamp(50px,9vw,128px);letter-spacing:-.02em;animation:rise 1.4s .4s both}
+#title .lede{max-width:640px;font-size:17px;color:#dbe3ea;margin:14px 0 0;animation:rise 1.4s .6s both}
+.levels{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px;animation:rise 1.4s .8s both}
+.lvl{min-width:230px;text-align:left;padding:14px 18px;border-radius:14px;background:rgba(18,26,38,.8);backdrop-filter:blur(6px)}
+.lvl b{display:block;font:800 22px Archivo,sans-serif}
+.lvl small{color:var(--mute);font-weight:400}
+.lvl.main{border-color:var(--sun);box-shadow:0 0 30px rgba(255,197,49,.2)}
+.tlink{margin-top:16px;background:none;border:0;color:var(--mute);min-height:32px;padding:0;text-decoration:underline;align-self:flex-start;animation:rise 1.4s 1s both}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+#top{position:fixed;left:12px;right:12px;top:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:3;pointer-events:none;flex-wrap:wrap}
+#top>*{pointer-events:auto}
+.brand{background:var(--panel);border-radius:12px;padding:8px 14px}
+.brand h1{font-size:19px}
+.brand a{color:var(--sun);font-size:12.5px}
+#pass{display:flex;gap:6px;background:var(--panel);border-radius:12px;padding:6px 10px;align-items:center}
+#pass span{font-size:12px;color:var(--mute);margin-right:4px}
+.st{width:38px;height:38px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);display:grid;place-items:center;font:800 17px Archivo,sans-serif;color:transparent;transition:.4s}
+.st.on{border:2px solid var(--sun);color:#1a1200;background:var(--sun);transform:rotate(-8deg)}
+#clock{background:var(--panel);border-radius:12px;padding:6px 14px;text-align:center;font:800 22px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+#clock small{display:block;font:600 11px Inter,sans-serif;color:var(--mute);letter-spacing:.1em;text-transform:uppercase}
+
+#panel{position:fixed;right:12px;top:84px;bottom:12px;width:440px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;overflow:auto;backdrop-filter:blur(8px);z-index:2}
+#panel .where{display:flex;gap:10px;align-items:center;color:var(--sun);font:700 12px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px}
+#panel .where i{font-style:normal;background:var(--sun);color:#1a1200;border-radius:6px;padding:2px 7px}
+#panel h2{font-size:28px;margin-bottom:8px}
+#panel p{margin:0 0 10px;color:#dbe3ea}
+.say{background:#fff;color:#142033;border-radius:16px 16px 16px 4px;padding:12px 14px;margin:10px 0;font-size:17px;position:relative}
+.say small{display:block;color:#5a6a80;font-size:12px;margin-bottom:2px}
+.say button{position:absolute;right:8px;top:8px;min-height:30px;padding:2px 10px;background:#eef2f6;color:#142033;border:0;font-size:13px}
+.opts{display:grid;gap:8px;margin:10px 0}
+.opts button{text-align:left;width:100%}
+.opts button.right{border-color:var(--ok);background:rgba(70,217,138,.18)}
+.opts button.wrong{border-color:var(--red);background:rgba(255,90,79,.15);animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.fb{min-height:24px;font-weight:600}
+.fb.ok{color:var(--ok)}.fb.no{color:#ff9a92}
+.items{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
+.item{display:flex;gap:8px;align-items:center;text-align:left;font-weight:600;font-size:14px;min-height:54px}
+.item .ic{font-size:24px;flex:none}
+.item.sel{border-color:var(--red);background:rgba(255,90,79,.18)}
+.rule{background:#ffe9a8;color:#2a1d00;border-radius:8px;padding:10px 12px;font-weight:700;margin:10px 0;border-left:6px solid #e0a800}
+.rule small{display:block;font-weight:600;opacity:.75;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+.prog{height:6px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden;margin:8px 0 12px}
+.prog i{display:block;height:100%;background:var(--sun);transition:width .4s}
+.reward{display:flex;gap:12px;align-items:center;background:rgba(255,197,49,.12);border:1px solid rgba(255,197,49,.4);border-radius:12px;padding:12px;margin:12px 0}
+.reward .st{flex:none}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;max-width:280px}
+.keys button{font:800 22px Archivo,sans-serif;min-height:54px}
+.code{display:flex;gap:8px;margin:8px 0}
+.code span{width:52px;height:62px;border-radius:10px;background:#0a0f16;border:1px solid var(--line);display:grid;place-items:center;font:800 30px Archivo,sans-serif;color:var(--sun)}
+.tr{font-size:13px;color:var(--mute);border-left:3px solid var(--line);padding-left:10px;margin:8px 0}
+.voice{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.wave{display:inline-flex;gap:3px;align-items:flex-end;height:22px}
+.wave i{width:4px;background:var(--sun);border-radius:2px;height:4px}
+.wave.on i{animation:wv .9s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.1s}.wave i:nth-child(3){animation-delay:.2s}.wave i:nth-child(4){animation-delay:.3s}.wave i:nth-child(5){animation-delay:.4s}
+@keyframes wv{50%{height:22px}}
+#end{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(6,10,16,.2),rgba(6,10,16,.85));padding:20px}
+#end .box{max-width:520px;text-align:center}
+#end h2{font-size:clamp(44px,7vw,80px);font-weight:900}
+#end p{color:#dbe3ea;font-size:17px}
+#end .big{font:900 56px Archivo,sans-serif;color:var(--sun);margin:10px 0}
+#teach{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.6);padding:16px}
+#teach .box{width:min(720px,100%);max-height:90vh;overflow:auto;background:#121a26;border:1px solid var(--line);border-radius:16px;padding:20px}
+#teach textarea{width:100%;min-height:200px;background:#0a0f16;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.5 ui-monospace,monospace}
+#teach .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#sheet{display:none}
+@media(max-width:760px){
+  .brand{display:none}#top{gap:6px}.st{width:30px;height:30px;font-size:14px}#pass span{display:none}#clock{font-size:18px;padding:4px 10px}
+  #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:52vh;border-radius:18px 18px 0 0;padding:14px 16px}
+  #panel h2{font-size:22px}
+  body.closed #panel{display:none}
+  #sheet{display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:4;background:var(--panel);border-radius:999px;min-height:34px;padding:4px 16px;font-size:13px}
+  #title{padding:20px}.levels{flex-direction:column}.lvl{min-width:0}
+  .items{grid-template-columns:1fr 1fr}.item{font-size:13px}
+}
+body.intro #top,body.intro #panel,body.intro #sheet{display:none}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body class="intro">
+<canvas id="view" aria-label="3D airport terminal"></canvas>
+<div id="loading">Abriendo la terminal…</div>
+
+<section id="title">
+  <a class="back" href="index.html">← All AI demos</a>
+  <p class="kick"><b>Última llamada</b> Vuelo SL3167 · Madrid</p>
+  <h1>Catch your flight<br>to Madrid</h1>
+  <p class="lede">Your flight is boarding. Get through the airport in Spanish: check in, clear security, read the departures board and listen for announcements. Each stage gives you one digit of the boarding code.</p>
+  <div class="levels">
+    <button class="lvl main" data-level="ks3"><b>KS3</b><small>Simple questions, times in figures, a slow announcement</small></button>
+    <button class="lvl" data-level="gcse"><b>GCSE</b><small>Formal Spanish, times in words, a longer announcement</small></button>
+  </div>
+  <button class="tlink" id="teachBtn">Teachers: use your own check-in questions</button>
+</section>
+
+<div id="top">
+  <div class="brand"><h1>Última llamada</h1><a href="index.html">All AI demos</a></div>
+  <div id="pass" aria-label="Boarding code stamps"><span>Código</span><div class="st"></div><div class="st"></div><div class="st"></div><div class="st"></div></div>
+  <div id="clock"><small>Tiempo</small><span id="tm">0:00</span></div>
+</div>
+<div id="panel" aria-live="polite"></div>
+<button id="sheet">Ocultar</button>
+
+<div id="end" class="hide"><div class="box"><h2>¡Buen viaje!</h2><p>You made the flight to Madrid.</p><div class="big" id="endTime">0:00</div><p id="endMsg"></p><button class="go" id="again">Jugar otra vez</button> <a href="index.html" style="color:var(--mute);margin-left:12px">All AI demos</a></div></div>
+
+<div id="teach" class="hide" role="dialog" aria-label="Teacher settings"><div class="box">
+  <h2 style="font-size:24px;margin-bottom:6px">Your own check-in questions</h2>
+  <p style="color:var(--mute);margin:0 0 10px">One question per line: <b>question | correct answer | wrong answer | wrong answer</b>. These replace the check-in desk questions for both levels on this device. Leave it empty to use the built-in questions.</p>
+  <textarea id="tq" spellcheck="false" placeholder="¿Cómo te llamas? | Me llamo Sam. | Tengo trece años. | Vivo en Leeds."></textarea>
+  <div class="row"><button class="go" id="tSave">Save</button><button id="tEx">Fill in an example</button><button id="tClear">Use built-in questions</button><button id="tClose">Close</button></div>
+  <p id="tMsg" style="color:var(--ok);min-height:22px;margin:8px 0 0"></p>
+</div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+if (!window.THREE) { $('loading').textContent = 'This needs an internet connection to load the 3D engine.'; throw new Error('no three'); }
+const T = THREE;
+const C = h => new T.Color(h).convertSRGBToLinear();
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* ============ content ============ */
+const L = {
+  ks3: {
+    checkin: [
+      ['¡Hola! ¿Cómo te llamas?', 'Me llamo Alex.', 'Tengo doce años.', 'Vivo en una casa.'],
+      ['¿De dónde eres?', 'Soy de Inglaterra.', 'Soy alto y simpático.', 'Son las dos.'],
+      ['¿Cuántas maletas tienes?', 'Tengo una maleta.', 'Tengo un perro.', 'Me gustan las maletas.'],
+      ['¿Adónde vas?', 'Voy a Madrid.', 'Voy en avión.', 'Voy a comer.'],
+      ['¿Tienes tu pasaporte?', 'Sí, aquí está.', 'Sí, me gusta.', 'No, tengo hambre.']
+    ],
+    rule: ['Prohibido en el equipaje de mano', 'agua · tijeras · mecheros'],
+    items: [['💧', 'una botella de agua', 1], ['📕', 'un libro', 0], ['✂️', 'unas tijeras', 1], ['🔥', 'un mechero', 1], ['📱', 'un móvil', 0], ['🕶️', 'unas gafas de sol', 0], ['🥪', 'un bocadillo', 0], ['🎧', 'unos auriculares', 0]],
+    board: { time: (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` },
+    boardQ: [['Your boarding pass says <b>SL3167 · Madrid</b>. Find it on the board. ¿Cuál es la puerta?', 'gate']],
+    tannoy: 'Atención, por favor. Pasajeros del vuelo S L tres, uno, seis, siete, con destino a Madrid. La puerta de embarque ha cambiado. Ahora es la puerta siete. Gracias.',
+    tannoyQ: [['¿Cuál es la nueva puerta?', ['la puerta 7', 'la puerta 9', 'la puerta 6', 'la puerta 3'], 0]],
+    rate: .82
+  },
+  gcse: {
+    checkin: [
+      ['Buenos días. ¿Me deja su pasaporte, por favor?', 'Sí, aquí tiene.', 'Sí, me encanta.', 'No, gracias, estoy lleno.'],
+      ['¿Ha hecho usted mismo la maleta?', 'Sí, la hice yo.', 'Sí, la haré mañana.', 'No, la maleta es azul.'],
+      ['¿Prefiere ventanilla o pasillo?', 'Ventanilla, por favor.', 'Prefiero la playa.', 'Prefiero viajar ayer.'],
+      ['¿Lleva algún líquido en el equipaje de mano?', 'No, lo he metido todo en la maleta.', 'Sí, llevo mucha hambre.', 'No, no tengo hermanos.'],
+      ['¿Cuánto tiempo va a quedarse en España?', 'Una semana.', 'Desde las ocho.', 'Con mi hermano.']
+    ],
+    rule: ['Control de seguridad', 'No se permiten líquidos de más de 100 ml, objetos cortantes ni encendedores.'],
+    items: [['🧴', 'un perfume de 50 ml', 0], ['💧', 'una botella de agua de 500 ml', 1], ['🔪', 'una navaja', 1], ['🔥', 'un encendedor', 1], ['💻', 'un ordenador portátil', 0], ['🧴', 'un champú de 250 ml', 1], ['🪥', 'un cepillo de dientes', 0], ['📘', 'una revista', 0]],
+    board: { time: (h, m) => spanishTime(h, m) },
+    boardQ: [['Your boarding pass says <b>SL3167 · Madrid</b>. ¿Por qué puerta se embarca?', 'gate'], ['Son las nueve y cuarto. El embarque cierra veinte minutos antes de la salida. ¿Cuántos minutos te quedan?', 'mins']],
+    tannoy: 'Atención, por favor. Se informa a los pasajeros del vuelo S L tres, uno, seis, siete, con destino a Madrid, de que, debido a un problema técnico, la salida se ha retrasado quince minutos. El embarque tendrá lugar por la puerta siete, y no por la puerta nueve. Rogamos que tengan preparada la tarjeta de embarque. Gracias.',
+    tannoyQ: [['¿Por qué puerta se embarca ahora?', ['la puerta 7', 'la puerta 9', 'la puerta 15', 'la puerta 1'], 0], ['¿Por qué hay un retraso?', ['un problema técnico', 'el mal tiempo', 'una huelga', 'un pasajero enfermo'], 0], ['¿Cuántos minutos de retraso hay?', ['quince', 'cinco', 'cincuenta', 'nueve'], 0]],
+    rate: .95
+  }
+};
+const NUM = ['', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce'];
+function spanishTime(h, m) {
+  let hh = h % 12 || 12, txt;
+  if (m === 0) txt = `${NUM[hh]} en punto`;
+  else if (m <= 30) txt = `${NUM[hh]} y ${m === 15 ? 'cuarto' : m === 30 ? 'media' : ['', '', '', '', '', 'cinco', '', '', '', '', 'diez', '', '', '', '', '', '', '', '', '', 'veinte', '', '', '', '', 'veinticinco'][m]}`;
+  else { const n = (hh % 12) + 1; txt = `${NUM[n]} menos ${m === 45 ? 'cuarto' : ['', '', '', '', '', 'cinco', '', '', '', '', 'diez', '', '', '', '', '', '', '', '', '', 'veinte', '', '', '', '', 'veinticinco'][60 - m]}`; }
+  return (hh === 1 && m <= 30) || ((hh % 12) + 1 === 1 && m > 30) ? 'la ' + txt : 'las ' + txt;
+}
+// departures: [time h, m, destino, vuelo, puerta, estado]
+const FLIGHTS = [[9, 5, 'París', 'SL2204', 3, 'Embarcando'], [9, 20, 'Madrid', 'SL3161', 12, 'Cancelado'], [9, 35, 'Roma', 'SL1882', 6, 'A tiempo'], [9, 45, 'Madrid', 'SL3167', 9, 'Embarcando'], [10, 0, 'Barcelona', 'SL4410', 15, 'Retrasado'], [10, 30, 'Málaga', 'SL5120', 1, 'A tiempo']];
+
+/* ============ renderer ============ */
+const canvas = $('view');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const PR = Math.min(devicePixelRatio, innerWidth < 760 ? 1.5 : 1.75);
+renderer.setPixelRatio(PR); renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(48, 1, .1, 900);
+{ // sky
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#3d7fd0'); gr.addColorStop(.55, '#9cc8ef'); gr.addColorStop(1, '#f4e3c6'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding;
+  scene.add(new T.Mesh(new T.SphereGeometry(700, 32, 16), new T.MeshBasicMaterial({ map: t, side: T.BackSide, fog: false })));
+}
+scene.fog = new T.Fog(0xc8dcef, 120, 520);
+scene.add(new T.HemisphereLight(0xe8f1ff, 0x6b6257, .75));
+const sun = new T.DirectionalLight(0xfff1dc, 1.5); sun.position.set(40, 60, -70); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 40, bottom: -40, near: 10, far: 220 }); sun.shadow.mapSize.set(2048, 1024); sun.shadow.bias = -.0004;
+scene.add(sun, sun.target);
+const amb = new T.PointLight(0xfff3e0, .5, 80); amb.position.set(0, 9, 2); scene.add(amb);
+
+function std(col, o = {}) { return new T.MeshStandardMaterial(Object.assign({ color: C(col), roughness: .7 }, o)); }
+function box(w, h, d, mat, x, y, z, p = scene) { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; }
+function signTex(lines, w, h, bg, fg, opts = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  lines.forEach(([txt, size, y, col, align]) => { g.fillStyle = col || fg; g.font = `800 ${size}px Archivo, Arial, sans-serif`; g.textAlign = align || 'center'; g.textBaseline = 'middle'; g.fillText(txt, align === 'left' ? 30 : w / 2, y); });
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t;
+}
+function sign(lines, w, h, x, y, z, ry = 0, bg = '#13202f', fg = '#ffc531', scale = .01) {
+  const m = new T.Mesh(new T.PlaneGeometry(w * scale, h * scale), new T.MeshBasicMaterial({ map: signTex(lines, w, h, bg, fg) }));
+  m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m;
+}
+
+/* ============ the terminal ============ */
+// floor with tiles
+{
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#d9d4cc'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#d2ccc3' : '#dcd7cf'; g.fillRect(i * 128, j * 128, 128, 128); }
+  g.strokeStyle = 'rgba(120,110,100,.35)'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); }
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(24, 6); t.anisotropy = 8;
+  const f = new T.Mesh(new T.PlaneGeometry(120, 26), new T.MeshStandardMaterial({ map: t, roughness: .22, metalness: .05 })); f.rotation.x = -Math.PI / 2; f.position.set(5, 0, -1); f.receiveShadow = true; scene.add(f);
+}
+const wallMat = std('#eef0f2', { roughness: .9 }), steel = std('#8d98a3', { metalness: .6, roughness: .35 }), dark = std('#27313c', { roughness: .5 });
+box(120, 12, .5, wallMat, 5, 6, 12);                     // back wall
+box(.5, 12, 26, wallMat, -55, 6, -1); box(.5, 12, 26, wallMat, 65, 6, -1);
+// roof: wavy slats
+for (let x = -54; x < 65; x += 3) box(2.6, .25, 26, std('#f6f3ee', { roughness: .8 }), x, 12 + Math.sin(x * .12) * .6, -1);
+for (let x = -52; x < 64; x += 12) { box(.5, 12, .5, std('#cfd6dd', { metalness: .5, roughness: .3 }), x, 6, -13.5); box(.5, 12, .5, std('#cfd6dd', { metalness: .5, roughness: .3 }), x, 6, 11.5); }
+// glass wall onto the apron
+const glass = new T.Mesh(new T.PlaneGeometry(120, 12), new T.MeshPhysicalMaterial({ color: C('#bfe0ff'), transparent: true, opacity: .16, roughness: .05, metalness: .1, depthWrite: false }));
+glass.position.set(5, 6, -14); scene.add(glass);
+for (let x = -55; x < 66; x += 4) box(.15, 12, .15, steel, x, 6, -14);
+for (const y of [.15, 4, 8, 11.9]) box(120, .15, .2, steel, 5, y, -14);
+// apron and runway
+const apron = new T.Mesh(new T.PlaneGeometry(900, 500), std('#8c8f92', { roughness: .95 })); apron.rotation.x = -Math.PI / 2; apron.position.set(0, -.05, -260); apron.receiveShadow = true; scene.add(apron);
+const grass = new T.Mesh(new T.PlaneGeometry(900, 200), std('#7f9a55', { roughness: 1 })); grass.rotation.x = -Math.PI / 2; grass.position.set(0, -.04, -330); scene.add(grass);
+const runway = new T.Mesh(new T.PlaneGeometry(700, 18), std('#3c3f43', { roughness: .9 })); runway.rotation.x = -Math.PI / 2; runway.position.set(0, -.02, -110); runway.receiveShadow = true; scene.add(runway);
+for (let x = -340; x < 340; x += 16) box(8, .02, .5, std('#f2f2f2'), x, 0, -110);
+const taxi = new T.Mesh(new T.PlaneGeometry(12, 90), std('#44474b', { roughness: .9 })); taxi.rotation.x = -Math.PI / 2; taxi.position.set(40, -.03, -65); scene.add(taxi);
+for (let z = -20; z > -104; z -= 6) box(.3, .02, 3, std('#ffc531'), 40, 0, z);
+// distant hills
+for (let i = 0; i < 14; i++) { const h = new T.Mesh(new T.SphereGeometry(40 + Math.random() * 40, 16, 8), std('#7d9560', { roughness: 1 })); h.scale.y = .25; h.position.set(-420 + i * 65, -4, -430 - Math.random() * 40); scene.add(h); }
+
+// people
+function person(shirt, x, z, ry = 0, skin = '#e0b48f', hair = '#3a2a1e') {
+  const g = new T.Group();
+  const legs = new T.Mesh(new T.CylinderGeometry(.22, .2, .9, 10), std('#2b3442')); legs.position.y = .45; g.add(legs);
+  const body = new T.Mesh(new T.CylinderGeometry(.3, .26, .9, 12), std(shirt)); body.position.y = 1.3; g.add(body);
+  const head = new T.Mesh(new T.SphereGeometry(.22, 16, 12), std(skin)); head.position.y = 1.98; g.add(head);
+  const hr = new T.Mesh(new T.SphereGeometry(.23, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), std(hair)); hr.position.y = 2.0; g.add(hr);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); return g;
+}
+function suitcase(x, z, col) { const s = box(.55, .75, .3, std(col, { roughness: .4 }), x, .45, z); box(.05, .4, .05, steel, x, 1.0, z); return s; }
+
+// STATION 1: check-in
+const ST = [
+  { name: 'Facturación', x: -36, cam: [-36, 4.2, -8], look: [-36, 2.4, 7] },
+  { name: 'Control de seguridad', x: -14, cam: [-14, 5, -6.5], look: [-14, 1.6, 5] },
+  { name: 'Salidas', x: 2, cam: [2, 3.6, -1.5], look: [2, 5.3, 11] },
+  { name: 'Megafonía', x: 28, cam: [28, 3.4, 5.5], look: [28, 3.4, -14] },
+  { name: 'Puerta 7', x: 44, cam: [44, 3.2, 4.5], look: [46, 2.8, -20] }
+];
+for (let i = 0; i < 3; i++) {
+  const x = -41 + i * 5;
+  box(3.6, 1.15, 1.2, std('#f4f5f7', { roughness: .4 }), x, .58, 7);
+  box(3.6, .08, 1.4, std('#27313c', { roughness: .3 }), x, 1.18, 7);
+  box(1.2, .2, .9, steel, x - 2.3, .1, 6.6);
+  box(.05, 1, .6, dark, x + .8, 1.7, 7.2);
+  sign([[`Facturación ${i + 1}`, 60, 60], ['SL · Aerolínea Sol', 34, 120, '#ffffff']], 512, 170, x, 3.5, 7.6, Math.PI, '#13202f');
+  person(['#1f5fae', '#1f5fae', '#1f5fae'][i], x + .4, 8.3, Math.PI);
+}
+sign([['FACTURACIÓN · CHECK-IN', 64, 64]], 1400, 128, -36, 7.2, 11.7, Math.PI, '#ffc531', '#13202f', .012);
+for (let i = 0; i < 8; i++) { box(.08, 1, .08, steel, -43 + i * 2, .5, 2); box(.1, .06, .1, steel, -43 + i * 2, 1, 2); }
+box(14, .05, .05, std('#2050a8'), -36, .95, 2);
+[['#c2453b', -39], ['#2d6bb5', -34.5], ['#e0a400', -32]].forEach(([c, x], i) => { person(['#6b8f3a', '#8a4fb0', '#d06a2c'][i], x, 4 + i * .3, Math.PI * .95); suitcase(x + .6, 4.2 + i * .3, c); });
+
+// STATION 2: security
+const arch = new T.Group(); scene.add(arch);
+for (const x of [-15.5, -12]) { box(.35, 2.6, .5, std('#e7e9ec'), x - .9, 1.3, 3); box(.35, 2.6, .5, std('#e7e9ec'), x + .9, 1.3, 3); box(2.15, .4, .6, std('#e7e9ec'), x, 2.75, 3); box(1.2, .12, .05, std('#3ad68a', { emissive: C('#3ad68a'), emissiveIntensity: .8 }), x, 2.75, 2.69); }
+box(8, .9, 1.1, std('#3b4552', { roughness: .5 }), -14, .45, 6.5);
+box(2.6, 1.6, 1.6, std('#d8dde2'), -14, 1.2, 6.5);
+box(2.2, 1.1, .05, std('#0d0f12'), -14, 1.2, 5.68);
+const trays = [];
+for (let i = 0; i < 4; i++) { const t = box(.9, .12, .65, std('#5b6978'), -17.2 + i * 1.6, .97, 6.5); trays.push(t); }
+sign([['CONTROL DE SEGURIDAD', 60, 64]], 1100, 128, -14, 5.2, 8.6, Math.PI, '#13202f', '#ffffff', .011);
+person('#2a2f38', -11.2, 7.3, Math.PI * 1.1); person('#2a2f38', -17, 3.6, Math.PI * .6);
+const secScreen = sign([['Líquidos máx. 100 ml', 44, 50], ['Objetos cortantes: NO', 44, 110], ['Encendedores: NO', 44, 170]], 512, 220, -18.5, 2.2, 3.2, Math.PI, '#ffe9a8', '#2a1d00', .007);
+
+// STATION 3: departures board
+const boardC = document.createElement('canvas'); boardC.width = 1600; boardC.height = 900;
+const boardT = new T.CanvasTexture(boardC); boardT.encoding = T.sRGBEncoding; boardT.anisotropy = 8;
+const boardMesh = new T.Mesh(new T.PlaneGeometry(10.5, 5.9), new T.MeshBasicMaterial({ map: boardT, toneMapped: false })); boardMesh.position.set(2, 5.4, 11.6); boardMesh.rotation.y = Math.PI; scene.add(boardMesh);
+box(11, 6.4, .3, dark, 2, 5.4, 11.9);
+function drawBoard(level, blink) {
+  const g = boardC.getContext('2d'), W = 1600;
+  g.fillStyle = '#0b1420'; g.fillRect(0, 0, W, 900);
+  g.fillStyle = '#ffc531'; g.fillRect(0, 0, W, 110); g.fillStyle = '#13202f'; g.font = '900 64px Archivo, Arial'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText('SALIDAS', 40, 58);
+  g.font = '700 34px Archivo, Arial'; g.textAlign = 'right'; g.fillText('Departures', W - 40, 58);
+  const cols = level === 'gcse' ? [30, 530, 850, 1090, 1240] : [40, 260, 700, 990, 1190];
+  g.textAlign = 'left'; g.fillStyle = '#8fa3b8'; g.font = '700 30px Inter, Arial';
+  ['Hora', 'Destino', 'Vuelo', 'Puerta', 'Estado'].forEach((h, i) => g.fillText(h, cols[i], 150));
+  FLIGHTS.forEach(([h, m, d, f, p, e], i) => {
+    const y = 225 + i * 112; g.fillStyle = i % 2 ? '#0f1b2a' : '#0b1420'; g.fillRect(0, y - 52, W, 112);
+    g.fillStyle = '#ffffff'; g.font = `800 ${level === 'gcse' ? 31 : 50}px Archivo, Arial`; g.fillText(L[level].board.time(h, m), cols[0], y);
+    g.font = '800 50px Archivo, Arial'; g.fillText(d, cols[1], y);
+    g.fillStyle = '#cfe3ff'; g.fillText(f, cols[2], y); g.fillStyle = '#ffffff'; g.fillText(String(p), cols[3], y);
+    const col = { 'Embarcando': '#46d98a', 'Cancelado': '#ff5a4f', 'A tiempo': '#cfe3ff', 'Retrasado': '#ffc531' }[e];
+    if (!(e === 'Embarcando' && blink)) { g.fillStyle = col; g.font = '800 44px Archivo, Arial'; g.fillText(e.toUpperCase(), cols[4], y); }
+  });
+  boardT.needsUpdate = true;
+}
+for (let i = 0; i < 4; i++) { box(5, .45, .7, std('#374454'), 3 + (i % 2) * 10, .55, 1 + Math.floor(i / 2) * 2); }
+person('#c05a7a', 6, 3, Math.PI); person('#4b7a9a', 10.5, 3.4, Math.PI * 1.05); suitcase(7, 3.3, '#2d6bb5');
+
+// STATION 4: tannoy and seating
+const speaker = new T.Group(); scene.add(speaker);
+{ const b = box(.9, .9, .6, std('#ecedef'), 0, 0, 0, speaker); const cone = new T.Mesh(new T.CylinderGeometry(.34, .2, .2, 24), dark); cone.rotation.x = Math.PI / 2; cone.position.z = -.35; speaker.add(cone); speaker.position.set(28, 8.6, -8); speaker.rotation.x = .25; }
+const rings = [];
+for (let i = 0; i < 3; i++) { const r = new T.Mesh(new T.TorusGeometry(.6 + i * .45, .04, 8, 40), new T.MeshBasicMaterial({ color: 0xffc531, transparent: true, opacity: 0 })); r.position.set(28, 8.5, -8.6); scene.add(r); rings.push(r); }
+for (let r = 0; r < 3; r++) for (let s = 0; s < 6; s++) { const x = 24 + s * 1.5, z = -6 + r * 2.3; box(1.2, .12, 1, std('#2b5fa8', { roughness: .5 }), x, .75, z); box(1.2, .9, .12, std('#2b5fa8', { roughness: .5 }), x, 1.2, z + .5); box(.1, .7, .1, steel, x, .35, z); }
+person('#7a5a3a', 25.5, -5.6, Math.PI); person('#e0c04a', 30, -3.3, Math.PI); suitcase(26.6, -5.2, '#c2453b');
+sign([['Puertas 1 – 9', 60, 64, '#13202f'], ['→', 80, 64, '#13202f', 'left']], 700, 128, 28, 7.5, 11.7, Math.PI, '#ffc531', '#13202f', .011);
+
+// STATION 5: gate and the plane
+const gateDoor = box(2.2, 3, .15, std('#5c6a78', { metalness: .4, roughness: .4 }), 44, 1.5, -13.7);
+box(3.4, 1.1, 1.2, std('#f4f5f7', { roughness: .4 }), 41, .55, -9); box(3.4, .08, 1.4, dark, 41, 1.14, -9);
+const gateSign = sign([['Puerta 7', 90, 80], ['SL3167 · MADRID', 46, 170, '#ffffff']], 700, 230, 41, 3.6, -9.6, 0, '#13202f', '#ffc531', .007);
+person('#1f5fae', 41, -9.9, 0);
+// jet bridge
+box(3, 3, 10, std('#cdd3d9', { metalness: .3, roughness: .5 }), 43.5, 4.2, -19);
+box(.5, 4.2, .5, steel, 43.5, 2.1, -22);
+// aeroplane
+const plane = new T.Group(); scene.add(plane);
+{
+  const white = std('#f5f6f8', { roughness: .35, metalness: .1 }), tail = std('#ffb800', { roughness: .4 }), grey = std('#9aa4ae', { metalness: .6, roughness: .3 });
+  const fus = new T.Mesh(new T.CylinderGeometry(2, 2, 26, 32), white); fus.rotation.z = Math.PI / 2; plane.add(fus);
+  const nose = new T.Mesh(new T.SphereGeometry(2, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), white); nose.rotation.z = -Math.PI / 2; nose.scale.set(1, 1.6, 1); nose.position.x = 13; plane.add(nose);
+  const tailc = new T.Mesh(new T.ConeGeometry(2, 7, 32), white); tailc.rotation.z = Math.PI / 2; tailc.position.set(-16.5, .5, 0); tailc.scale.set(1, 1, .9); plane.add(tailc);
+  const stripe = new T.Mesh(new T.CylinderGeometry(2.02, 2.02, 26, 32, 1, true, Math.PI * .35, Math.PI * .3), tail); stripe.rotation.z = Math.PI / 2; plane.add(stripe);
+  const stripe2 = stripe.clone(); stripe2.rotation.x = Math.PI; plane.add(stripe2);
+  const wingS = new T.Shape(); wingS.moveTo(0, 0); wingS.lineTo(-5, 14); wingS.lineTo(-8, 14); wingS.lineTo(-6, 0); wingS.lineTo(0, 0);
+  for (const s of [1, -1]) { const w = new T.Mesh(new T.ExtrudeGeometry(wingS, { depth: .35, bevelEnabled: false }), white); w.rotation.x = Math.PI / 2 * s; w.position.set(2, -.8, 0); plane.add(w);
+    const eng = new T.Mesh(new T.CylinderGeometry(.9, .8, 3.2, 20), grey); eng.rotation.z = Math.PI / 2; eng.position.set(-.5, -1.9, s * 5.5); plane.add(eng);
+    const hs = new T.Mesh(new T.ExtrudeGeometry((() => { const q = new T.Shape(); q.moveTo(0, 0); q.lineTo(-2.5, 5); q.lineTo(-4, 5); q.lineTo(-3.5, 0); return q; })(), { depth: .2, bevelEnabled: false }), white); hs.rotation.x = Math.PI / 2 * s; hs.position.set(-16, 1, 0); plane.add(hs); }
+  const fin = new T.Mesh(new T.ExtrudeGeometry((() => { const q = new T.Shape(); q.moveTo(0, 0); q.lineTo(-4, 6.5); q.lineTo(-6.5, 6.5); q.lineTo(-5, 0); return q; })(), { depth: .3, bevelEnabled: false }), tail); fin.position.set(-14, 1.6, -.15); plane.add(fin);
+  const sunD = new T.Mesh(new T.CircleGeometry(1.2, 32), std('#ffffff', { emissive: C('#ffffff'), emissiveIntensity: .4 })); sunD.position.set(-18.2, 5, .17); plane.add(sunD); const sunD2 = sunD.clone(); sunD2.position.z = -.17; sunD2.rotation.y = Math.PI; plane.add(sunD2);
+  const winM = std('#1d2a38', { roughness: .2 });
+  for (let i = 0; i < 20; i++) for (const s of [1, -1]) { const w = new T.Mesh(new T.BoxGeometry(.35, .45, .05), winM); w.position.set(9 - i * 1.1, .6, s * 1.98); plane.add(w); }
+  const lbl = new T.Mesh(new T.PlaneGeometry(8, 1.2), new T.MeshBasicMaterial({ map: signTex([['Aerolínea Sol', 80, 64, '#13202f']], 700, 128, 'rgba(0,0,0,0)', '#13202f'), transparent: true })); lbl.position.set(2, 1.35, 2.02); plane.add(lbl);
+  const cock = new T.Mesh(new T.BoxGeometry(1.2, .5, 2.6), winM); cock.position.set(13.6, .9, 0); plane.add(cock);
+  for (const [x, z] of [[9, 0], [0, 3], [0, -3]]) { const g = box(.25, 1.6, .25, grey, x, -2.6, z, plane); const wh = new T.Mesh(new T.CylinderGeometry(.45, .45, .35, 16), dark); wh.rotation.x = Math.PI / 2; wh.position.set(x, -3.4, z); plane.add(wh); }
+  plane.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  plane.position.set(47, 3.8, -38); plane.rotation.y = -Math.PI / 2;
+}
+const PLANE0 = plane.position.clone();
+// a second plane taxiing in the distance
+const plane2 = plane.clone(); plane2.scale.setScalar(.9); plane2.position.set(-60, 3.4, -110); plane2.rotation.y = 0; scene.add(plane2);
+
+/* ============ camera ============ */
+const cam = { p: new T.Vector3(-70, 22, -60), l: new T.Vector3(0, 3, 0) }, camT = { p: new T.Vector3(), l: new T.Vector3() };
+function goto(i) { camT.p.set(...ST[i].cam); camT.l.set(...ST[i].look); }
+let orbit = 0;
+
+/* ============ game state ============ */
+const G = { level: 'ks3', stage: -1, digits: [], t0: 0, running: false, done: false, spoken: 0 };
+const panel = $('panel');
+function custom() { try { const v = localStorage.getItem('ult-custom') || ''; const rows = v.split('\n').map(r => r.split('|').map(s => s.trim())).filter(r => r.length >= 3 && r.every(Boolean)); return rows.length ? rows : null; } catch (e) { return null; } }
+function stampSet() { [...document.querySelectorAll('#pass .st')].forEach((s, i) => { s.classList.toggle('on', i < G.digits.length); s.textContent = G.digits[i] ?? ''; }); }
+function head(i, title) { return `<div class="where"><i>${i + 1}/5</i>${ST[i].name}</div><h2>${title}</h2>`; }
+function reward(d, txt) { G.digits.push(d); stampSet(); return `<div class="reward"><div class="st on">${d}</div><div><b>Sello conseguido</b><br><span style="color:var(--mute)">${txt}</span></div></div><button class="go" id="nx">Siguiente →</button>`; }
+function wireNext(i) { const b = $('nx'); if (b) { b.onclick = () => stage(i + 1); b.focus({ preventScroll: true }); } }
+function start(level) {
+  G.level = level; G.digits = []; G.t0 = performance.now(); G.running = true; G.done = false; stampSet();
+  document.body.classList.remove('intro'); $('title').classList.add('hide'); $('end').classList.add('hide');
+  plane.position.copy(PLANE0); plane.rotation.set(0, -Math.PI / 2, 0); gateDoor.position.x = 44; drawBoard(level, false);
+  stage(0);
+}
+function stage(i) {
+  G.stage = i; goto(i); panel.scrollTop = 0; document.body.classList.remove('closed');
+  [checkin, security, board, tannoy, gate][i]();
+}
+
+// 1. check-in
+function checkin() {
+  const qs = shuffle(custom() || L[G.level].checkin).slice(0, 3); let k = 0;
+  const ask = () => {
+    const [q, right, ...wrong] = qs[k];
+    panel.innerHTML = head(0, 'Check in for your flight') + `<p>Answer the agent in Spanish. ${k + 1} of ${qs.length}</p><div class="prog"><i style="width:${k / qs.length * 100}%"></i></div>
+      <div class="say"><small>Agente de facturación</small>${esc(q)}<button id="sayQ" aria-label="Listen">🔊</button></div>
+      <div class="opts">${shuffle([right, ...wrong]).map(o => `<button data-a="${esc(o)}">${esc(o)}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+    $('sayQ').onclick = () => speak(q, L[G.level].rate);
+    panel.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      if (b.dataset.a === right) { b.classList.add('right'); $('fb').className = 'fb ok'; $('fb').textContent = '¡Muy bien!'; panel.querySelectorAll('[data-a]').forEach(x => x.disabled = true); k++; setTimeout(() => k < qs.length ? ask() : done(), 800); }
+      else { b.classList.add('wrong'); b.disabled = true; $('fb').className = 'fb no'; $('fb').textContent = 'No tiene sentido. Inténtalo otra vez.'; }
+    });
+  };
+  const done = () => { panel.innerHTML = head(0, '¡Facturado!') + `<p>Here is your boarding pass.</p>
+    <div class="say" style="border-radius:12px;background:#fffbea"><small>Tarjeta de embarque</small><b>Vuelo SL3167 · Leeds → Madrid</b><br>Asiento <b>4C</b> · Embarque 09:25</div>` + reward(4, 'Your seat is in row 4.'); wireNext(0); };
+  ask();
+}
+// 2. security
+function security() {
+  const items = L[G.level].items, rule = L[G.level].rule, need = items.filter(x => x[2]).length;
+  panel.innerHTML = head(1, 'Pass through security') + `<p>Tap every item you are <b>not</b> allowed to take through. Then press the button.</p>
+    <div class="rule"><small>${esc(rule[0])}</small>${esc(rule[1])}</div>
+    <div class="items">${shuffle(items.map((x, i) => [...x, i])).map(([ic, n, bad, i]) => `<button class="item" data-i="${i}" aria-pressed="false"><span class="ic">${ic}</span>${esc(n)}</button>`).join('')}</div>
+    <button class="go" id="scan" style="width:100%">Pasar por el escáner</button><div class="fb" id="fb"></div>`;
+  panel.querySelectorAll('.item').forEach(b => b.onclick = () => { const on = b.classList.toggle('sel'); b.setAttribute('aria-pressed', on); });
+  $('scan').onclick = () => {
+    const sel = [...panel.querySelectorAll('.item.sel')].map(b => +b.dataset.i), wrongSel = sel.filter(i => !items[i][2]).length, missed = items.filter((x, i) => x[2] && !sel.includes(i)).length;
+    if (!wrongSel && !missed) { panel.innerHTML = head(1, '¡Todo correcto!') + `<p>You removed all <b>${need}</b> banned items. The security officer waves you through.</p>` + reward(need, `There were ${need} banned items.`); wireNext(1); return; }
+    $('fb').className = 'fb no'; $('fb').textContent = missed && wrongSel ? `Something banned is still in your bag, and you took out something allowed.` : missed ? `The scanner beeps: ${missed === 1 ? 'one banned item is' : missed + ' banned items are'} still in your bag.` : `You took out something you are allowed to keep.`;
+    beep();
+  };
+}
+// 3. departures board
+function board() {
+  const qs = L[G.level].boardQ; let k = 0;
+  const ask = () => {
+    const [q, kind] = qs[k];
+    const opts = kind === 'gate' ? [['9', 1], ['12', 0], ['3', 0], ['15', 0]] : [['diez minutos', 1], ['veinte minutos', 0], ['treinta minutos', 0], ['cinco minutos', 0]];
+    panel.innerHTML = head(2, 'Read the departures board') + `<p>Look at the <b>SALIDAS</b> board. ${qs.length > 1 ? `Question ${k + 1} of ${qs.length}.` : ''}</p>
+      <div class="say"><small>Tú</small>${q}</div><div class="opts">${shuffle(opts).map(([o, r]) => `<button data-r="${r}">${o}</button>`).join('')}</div><div class="fb" id="fb"></div>
+      <p class="tr">Tip: one Madrid flight is <i>cancelado</i>. Check the flight number.</p>`;
+    panel.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+      if (b.dataset.r === '1') { b.classList.add('right'); panel.querySelectorAll('[data-r]').forEach(x => x.disabled = true); k++; setTimeout(() => k < qs.length ? ask() : done(), 700); }
+      else { b.classList.add('wrong'); b.disabled = true; $('fb').className = 'fb no'; $('fb').textContent = kind === 'gate' ? 'That is not your flight. Check SL3167.' : 'Departure is at a quarter to ten. Boarding closes 20 minutes before.'; }
+    });
+  };
+  const done = () => { panel.innerHTML = head(2, 'Gate found') + `<p>SL3167 to Madrid is boarding from gate 9. Hurry!</p>` + reward(9, 'Your flight is listed at gate 9.'); wireNext(2); };
+  ask();
+}
+// 4. tannoy
+function tannoy() {
+  const lv = L[G.level]; let k = 0, plays = 0;
+  const ask = () => {
+    const [q, opts, ri] = lv.tannoyQ[k], right = opts[ri];
+    panel.innerHTML = head(3, '¡Atención, por favor!') + `<p>On your way to gate 9, an announcement comes over the speakers. Listen carefully.</p>
+      <div class="voice"><button class="go" id="play">▶ Escuchar el anuncio</button><span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div id="trans"></div>
+      <div class="say"><small>Pregunta ${lv.tannoyQ.length > 1 ? `${k + 1} de ${lv.tannoyQ.length}` : ''}</small>${esc(q)}</div>
+      <div class="opts">${shuffle(opts).map(o => `<button data-a="${esc(o)}">${esc(o)}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+    $('play').onclick = () => { plays++; G.spoken++; speak(lv.tannoy, lv.rate, true); if (plays >= 2 || !hasVoice()) showTrans(); };
+    if (!hasVoice()) showTrans(true);
+    panel.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      if (b.dataset.a === right) { b.classList.add('right'); panel.querySelectorAll('[data-a]').forEach(x => x.disabled = true); k++; setTimeout(() => k < lv.tannoyQ.length ? ask() : done(), 700); }
+      else { b.classList.add('wrong'); b.disabled = true; $('fb').className = 'fb no'; $('fb').textContent = 'Escucha otra vez.'; }
+    });
+  };
+  const showTrans = noVoice => { if ($('trans').innerHTML) return; $('trans').innerHTML = `<details class="tr"${noVoice ? ' open' : ''}><summary>${noVoice ? 'This device has no Spanish voice, so here is the announcement' : 'Show the words'}</summary>${esc(lv.tannoy.replace('S L tres, uno, seis, siete', 'SL3167'))}</details>`; };
+  const done = () => { speechSynthesis && speechSynthesis.cancel(); panel.innerHTML = head(3, 'Change of gate!') + `<p>Good listening. Your flight now boards from <b>gate 7</b>, not gate 9.</p>` + reward(7, 'The new gate is 7.'); wireNext(3); };
+  ask();
+  setTimeout(() => { if (G.stage === 3) $('play') && $('play').click(); }, 1600);
+}
+// 5. gate
+function gate() {
+  let code = '';
+  const draw = msg => {
+    panel.innerHTML = head(4, 'Boarding') + `<p>The gate agent asks for the boarding code. Enter the four digits from your stamps, in order.</p>
+      <div class="code">${[0, 1, 2, 3].map(i => `<span>${code[i] || ''}</span>`).join('')}</div>
+      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="go">OK</button></div><div class="fb ${msg ? 'no' : ''}" id="fb">${msg || ''}</div>`;
+    panel.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === 'del') code = code.slice(0, -1); else if (k === 'ok') { if (code === G.digits.join('')) return board_(); draw('Código incorrecto. Check your stamps at the top of the screen.'); code = ''; return; } else if (code.length < 4) code += k;
+      draw();
+    });
+  };
+  draw();
+}
+function board_() {
+  G.running = false; G.done = true; const secs = Math.round((performance.now() - G.t0) / 1000);
+  panel.innerHTML = head(4, '¡A bordo!') + `<p>Welcome aboard flight SL3167 to Madrid. Fasten your seatbelt…</p>`;
+  speak('Bienvenidos a bordo del vuelo con destino a Madrid. ¡Buen viaje!', .95);
+  takeoff = 0;
+  setTimeout(() => { if (!G.done) return; $('endTime').textContent = fmt(secs); $('endMsg').textContent = secs < 240 ? '¡Increíble! A very quick check-in.' : secs < 480 ? '¡Muy bien! You made it with time to spare.' : 'Just in time. Try again for a faster time.'; document.body.classList.add('closed'); $('end').classList.remove('hide'); }, 9500);
+}
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/* ============ sound ============ */
+let voices = [];
+function loadVoices() { try { voices = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang)); } catch (e) { voices = []; } }
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+const hasVoice = () => 'speechSynthesis' in window && voices.length > 0;
+let talking = 0;
+function speak(txt, rate = 1, tannoy) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'es-ES'; u.rate = rate;
+  const v = voices.find(v => v.lang === 'es-ES') || voices[0]; if (v) u.voice = v;
+  if (tannoy) { chime(); u.onstart = () => { talking = 1; $('wave') && $('wave').classList.add('on'); }; u.onend = u.onerror = () => { talking = 0; $('wave') && $('wave').classList.remove('on'); }; setTimeout(() => speechSynthesis.speak(u), 1100); }
+  else speechSynthesis.speak(u);
+}
+let ac;
+function tone(f, t0, d, vol = .12) { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0, ac.currentTime + t0); g.gain.linearRampToValueAtTime(vol, ac.currentTime + t0 + .03); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + t0 + d); o.connect(g).connect(ac.destination); o.start(ac.currentTime + t0); o.stop(ac.currentTime + t0 + d + .05); }
+function chime() { try { tone(659, 0, .7); tone(523, .35, .7); tone(392, .7, 1); } catch (e) {} }
+function beep() { try { tone(880, 0, .15, .1); tone(880, .2, .15, .1); } catch (e) {} }
+
+/* ============ teacher settings ============ */
+$('teachBtn').onclick = () => { try { $('tq').value = localStorage.getItem('ult-custom') || ''; } catch (e) {} $('tMsg').textContent = ''; $('teach').classList.remove('hide'); };
+$('tClose').onclick = () => $('teach').classList.add('hide');
+$('tEx').onclick = () => { $('tq').value = '¿Cómo te llamas? | Me llamo Sam. | Tengo trece años. | Vivo en Leeds.\n¿Qué te gusta hacer? | Me gusta jugar al fútbol. | Soy de Inglaterra. | Son las tres.\n¿Cuántos años tienes? | Tengo trece años. | Tengo dos hermanos. | Me llamo Sam.'; };
+$('tSave').onclick = () => { const v = $('tq').value.trim(); const ok = v.split('\n').filter(r => r.split('|').length >= 3).length; try { localStorage.setItem('ult-custom', v); $('tMsg').textContent = ok ? `Saved ${ok} question${ok === 1 ? '' : 's'}. The check-in desk will use them.` : 'Saved. No valid lines, so the built-in questions will be used.'; } catch (e) { $('tMsg').textContent = 'This browser will not save settings here.'; } };
+$('tClear').onclick = () => { try { localStorage.removeItem('ult-custom'); } catch (e) {} $('tq').value = ''; $('tMsg').textContent = 'Built-in questions restored.'; };
+document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => start(b.dataset.level));
+$('again').onclick = () => { G.done = false; takeoff = -1; $('end').classList.add('hide'); document.body.classList.add('intro'); $('title').classList.remove('hide'); };
+$('sheet').onclick = () => document.body.classList.toggle('closed');
+
+/* ============ loop ============ */
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 62 : 48; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now(), clk = 0, takeoff = -1, blinkT = 0, VO = { x: 0, y: 0 };
+drawBoard('ks3', false);
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clk += dt;
+  if (document.body.classList.contains('intro')) { orbit += dt * .06; camT.p.set(8 + Math.cos(orbit) * 30, 9 + Math.sin(orbit * .7) * 2, -40 + Math.sin(orbit) * 12); camT.l.set(8, 3, -2); }
+  if (takeoff >= 0) {
+    takeoff += dt; const k = takeoff;
+    gateDoor.position.x = 44 + Math.min(1, k / 1.2) * 2.3;
+    if (k < 3) { plane.position.z = PLANE0.z - k * k * 2; }
+    else { const s = k - 3; plane.rotation.y = -Math.PI / 2 + Math.min(1, s / 1.5) * (Math.PI / 2); plane.position.z = PLANE0.z - 18 - Math.min(s, 1.5) * 8; if (s > 1.5) { const r = s - 1.5; plane.position.x = PLANE0.x + r * r * 9; plane.position.y = PLANE0.y + Math.max(0, r - 2.2) ** 2 * 3; plane.rotation.z = Math.min(.22, Math.max(0, r - 2.2) * .12); } }
+    camT.p.set(24, 10, -6); camT.l.copy(plane.position);
+  }
+  const k = 1 - Math.pow(.03, dt); cam.p.lerp(camT.p, k); cam.l.lerp(camT.l, k);
+  camera.position.copy(cam.p); camera.lookAt(cam.l);
+  // keep the action above the phone panel / left of the desktop panel
+  const mob = innerWidth <= 760, open = !document.body.classList.contains('intro') && !document.body.classList.contains('closed');
+  const tx = !mob && open ? 230 : 0, ty = mob && open ? panel.getBoundingClientRect().height / 2 - 30 : 0, kk = Math.min(1, dt * 4);
+  VO.x += (tx - VO.x) * kk; VO.y += (ty - VO.y) * kk; camera.setViewOffset(innerWidth, innerHeight, VO.x, VO.y, innerWidth, innerHeight);
+  if (mob) $('sheet').textContent = open ? 'Ocultar' : 'Mostrar';
+  blinkT += dt; if (blinkT > .6) { blinkT = 0; drawBoard(G.level, Math.floor(clk / .6) % 2 === 0); }
+  rings.forEach((r, i) => { const p = ((clk * .8 + i / 3) % 1); r.material.opacity = talking ? (1 - p) * .8 : 0; r.scale.setScalar(.6 + p * 1.6); });
+  plane2.position.x = -60 + Math.sin(clk * .05) * 40;
+  if (G.running) $('tm').textContent = fmt(Math.floor((performance.now() - G.t0) / 1000));
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+setTimeout(() => $('loading').classList.add('fade'), 200);
+}
+</script>
+</body>
+</html>
