@@ -40,10 +40,11 @@
     var sum = list.reduce(function (t, i) { return t + parseFloat(i.p.slice(1)); }, 0);
     return '<div class="s-bun' + (b.best ? ' best' : '') + '">' + (b.best ? '<span class="s-tag">Best value</span>' : '') +
       '<h2>' + esc(b.t) + '</h2><p>' + esc(b.d) + '</p><div class="s-pay"><div class="s-price">' + esc(b.p) +
-      '<small>' + (D.subject === 'eco' ? plural(list.length) + ', ' : b.g ? '' : 'This page alone: ') + '£' + sum + ' bought separately</small></div>' +
+      '<small>' + (b.note ? esc(b.note) : (D.subject === 'eco' ? plural(list.length) + ', ' : b.g ? '' : 'This page alone: ') + '£' + sum + ' bought separately') + '</small></div>' +
       (b.buy ? '<a class="s-buy" href="' + GUM + b.buy + '" target="_blank" rel="noopener" aria-label="Buy ' + esc(b.t) + '">Buy bundle</a>' : SOON) + '</div></div>';
   }
   function mainButton(it) {
+    if (it.only) return bun(it).buy ? '<a class="s-buy ghost" href="' + GUM + bun(it).buy + '" target="_blank" rel="noopener">In the bundle</a>' : SOON; // only sold in its bundle
     if (it.soon) return (it.p ? '<span class="it-p">' + esc(it.p) + '</span>' : '') + SOON; // not on sale yet
     if (!it.p) {
       var l = it.l[0];
