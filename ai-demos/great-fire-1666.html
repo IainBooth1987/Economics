@@ -102,6 +102,8 @@ body.title #labels,body.title #top,body.title #panel,body.title #sheet,body.titl
 #info{position:fixed;right:12px;top:92px;width:330px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;backdrop-filter:blur(6px)}
 #info h3{font-size:24px;margin-bottom:6px}
 #info p{margin:0 0 8px;color:#e6dccb}
+.hbtns{display:flex;gap:6px;flex-wrap:wrap}.hbtns button{min-height:36px;padding:4px 12px;border-color:rgba(102,232,255,.5);color:#cdf6ff}.hbtns button.on{background:#66e8ff;color:#04161c}
+.tn{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}.tnrow{display:flex;gap:10px;align-items:center}.tnrow input{flex:1}
 #info .x{position:absolute;right:8px;top:8px;min-height:32px;padding:2px 10px}
 #hint{position:fixed;right:12px;bottom:12px;background:var(--panel);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--mute)}
 body.game #hint{display:none}
@@ -504,10 +506,10 @@ const LABELS = [['pudding', 'Pudding Lane', ORIGIN.x, ORIGIN.z, 'origin', 9], ['
   .map(([id, t, x, z, cls, y]) => ({ id, t, p: new T.Vector3(x, groundH(x, z) + y, z), cls }));
 $('labels').innerHTML = LABELS.map(l => `<button class="lab ${l.cls}" data-id="${l.id}">${l.t}</button>`).join('');
 const labEls = [...$('labels').children];
-labEls.forEach(e => e.onclick = ev => { ev.stopPropagation(); const [h, p] = INFO[e.dataset.id]; $('info').innerHTML = `<button class="x" aria-label="Close">✕</button><h3>${h}</h3><p>${p}</p>`; $('info').classList.remove('hide'); $('info').querySelector('.x').onclick = () => $('info').classList.add('hide'); });
+
 function placeLabels() {
   const w = canvas.clientWidth, h = canvas.clientHeight, v = new T.Vector3();
-  LABELS.forEach((l, i) => { v.copy(l.p).project(camera); const e = labEls[i]; if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.display = 'none'; return; } e.style.display = ''; e.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * w) | 0}px,${((1 - v.y) / 2 * h) | 0}px)`; });
+  LABELS.forEach((l, i) => { v.copy(l.p).project(camera); const e = labEls[i]; if ((typeof TN !== 'undefined' && TN.k > .3) || v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.display = 'none'; return; } e.style.display = ''; e.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * w) | 0}px,${((1 - v.y) / 2 * h) | 0}px)`; });
 }
 
 /* ================= time of day and drawing the fire ================= */
@@ -686,11 +688,14 @@ function explore(fromStart) {
   panel.innerHTML = `<p class="when">Watch it spread</p><h2>The fire, hour by hour</h2>
     <p>Watch the fire spread west on the east wind, burn St Paul’s on Tuesday night and finally stop at the Temple, Holborn Bridge, Pie Corner, Aldersgate, Cripplegate and Tower Street.</p>
     <div class="tl"><button id="play" class="go" style="min-width:80px">Play</button><input id="scrub" type="range" min="0" max="110" step="0.25" value="${S.t}" aria-label="Hours since the fire began"></div>
+    <div class="choices" style="margin-top:12px"><button id="tnBtn">Then and now: 1666 → today</button><button id="holoBtn">◈ St Paul’s as a hologram</button></div><div id="tnBox"></div>
     <p class="refs" style="margin-top:10px">Tip: click the names on the map to find out more.</p>`;
   S.playing = false; S.target = S.t;
   $('scrub').oninput = e => { S.t = S.target = +e.target.value; S.playing = false; $('play').textContent = 'Play'; };
   $('play').onclick = () => { S.playing = !S.playing; if (S.playing && S.t >= 109) S.t = 0; $('play').textContent = S.playing ? 'Pause' : 'Play'; };
-  flyTo([[70, 110, 130], [-8, 0, 2]]);
+  $('tnBtn').onclick = () => thenNow(true); $('holoBtn').onclick = () => { TN.target = 0; if ($('tnR')) $('tnR').value = 0; openInfo('paul'); paulHolo('1666'); };
+  if (TN.open) tnPanel();
+  if (!TN.open) flyTo([[70, 110, 130], [-8, 0, 2]]);
 }
 
 /* ================= Fight the fire ================= */
@@ -883,9 +888,148 @@ function frame(now) {
   stepParticles(smoke, dt, .995, 1.2 * W); stepParticles(embers, dt, .985, 2.4 * W);
   boats.forEach(b => { b.m.position.y = -.35 + Math.sin(clk * 1.5 + b.ph) * .05; b.m.position.x = b.x0 + Math.sin(clk * .05 + b.ph) * 4; });
   ring.material.opacity = .65 + .3 * Math.sin(clk * 6);
+  paulHoloStep(dt); tnStep(dt);
   frameView(dt); controls.update();
   if (POST) { finalPass.uniforms.time.value = clk; composer.render(); } else renderer.render(scene, camera);
   if (S.mode !== 'title') placeLabels();
+}
+/* ================= St Paul's holograms and "then and now" ================= */
+function openInfo(id) {
+  const [h, p] = INFO[id]; $('info').innerHTML = `<button class="x" aria-label="Close">✕</button><h3>${h}</h3><p>${p}</p>` +
+    (id === 'paul' ? `<p style="margin-top:6px;font-size:13.5px;color:#9fe9f5">◈ See St Paul’s as a hologram:</p><div class="hbtns"><button data-era="1561">1561</button><button data-era="1666">1666</button><button data-era="1711">1711</button></div>` : '') +
+    (id === 'paul' || id === 'pudding' ? `<div class="hbtns" style="margin-top:8px"><button id="tnOpen">Then and now: 1666 → today</button></div>` : '');
+  $('info').classList.remove('hide'); $('info').querySelector('.x').onclick = () => { $('info').classList.add('hide'); paulHolo(null); };
+  $('info').querySelectorAll('[data-era]').forEach(b => b.onclick = () => paulHolo(b.dataset.era));
+  const tn = $('tnOpen'); if (tn) tn.onclick = () => thenNow(true);
+}
+labEls.forEach(e => e.onclick = ev => { ev.stopPropagation(); openInfo(e.dataset.id); });
+const holoCol = new T.Color(0x66e8ff);
+function hMat() {
+  return new T.ShaderMaterial({ uniforms: { time: U.time, fade: { value: 0 }, cut: { value: -1e3 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+    vertexShader: 'varying vec3 vN;varying vec3 vV;varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: 'uniform float time,fade,cut;varying vec3 vN;varying vec3 vV;varying vec3 vW;void main(){if(vW.y>cut)discard;float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.);float scan=.7+.3*sin(vW.y*9.-time*6.);float edge=smoothstep(cut-1.2,cut,vW.y);vec3 c=vec3(.35,.85,1.);gl_FragColor=vec4(c*(.35+f*.9+edge*1.6),(.025+f*.32+edge*.6)*scan*fade);}' });
+}
+function hLineMat() { return new T.ShaderMaterial({ uniforms: { time: U.time, fade: { value: 0 }, cut: { value: -1e3 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: 'uniform float time,fade,cut;varying vec3 vW;void main(){if(vW.y>cut)discard;gl_FragColor=vec4(vec3(.45,.9,1.)*1.1,.38*fade);}' }); }
+const GB = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
+const GC = (r1, r2, h, x, y, z, s = 16) => new T.CylinderGeometry(r1, r2, h, s).translate(x, y + h / 2, z);
+function prism(len, w, h, x, y, z, alongZ) { const s = new T.Shape([new T.Vector2(-w / 2, 0), new T.Vector2(w / 2, 0), new T.Vector2(0, h)]); const g = new T.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2); if (!alongZ) g.rotateY(Math.PI / 2); return g.translate(x, y, z); }
+function paulGeos(era) {
+  const out = [];
+  if (era !== '1711') {
+    out.push(GB(36, 7, 7, 0, 0, 0), GB(7, 7, 18, 4, 0, 0), prism(36.4, 7.6, 4.5, 0, 7, 0, false), prism(18.4, 7.6, 4.5, 4, 7, 0, true), GB(6.5, 16, 6.5, 4, 0, 0));
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) out.push(GB(.8, 8.5, 1.2, -16 + i * 4.4, 0, s * 3.9));
+    for (let i = 0; i < 4; i++) out.push(GB(1.1, 2.6, 1.1, 4 + (i % 2 ? 2.7 : -2.7), 16, i < 2 ? 2.7 : -2.7));
+    out.push(new T.TorusGeometry(1.6, .18, 8, 24).rotateY(Math.PI / 2).translate(-18.05, 4.6, 0));
+    if (era === '1561') out.push(new T.ConeGeometry(2.6, 24, 8).translate(4, 16 + 12, 0));
+    if (era === '1666') { for (let i = 0; i < 10; i++) out.push(GC(.35, .35, 6.2, -19.2, 0, -3.6 + i * .8, 10)); out.push(GB(1.6, 1, 8.6, -19.2, 6.2, 0)); }
+  } else {
+    out.push(GB(30, 9, 8, -2, 0, 0), GB(9, 9, 22, 4, 0, 0), GB(10, 11, 9, 4, 0, 0));
+    out.push(GC(5.6, 5.6, 4, 4, 11, 0, 32)); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; out.push(GC(.22, .22, 3.6, 4 + Math.cos(a) * 6.1, 11.2, Math.sin(a) * 6.1, 8)); }
+    out.push(GB(12.4, .5, 12.4, 4, 14.8, 0).scale(1, 1, 1)); out.push(GC(5, 5, 2.4, 4, 15.2, 0, 32));
+    const dome = new T.SphereGeometry(5.2, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2); dome.scale(1, 1.15, 1); out.push(dome.translate(4, 17.5, 0));
+    out.push(GC(.9, 1, 3, 4, 23.4, 0, 16), new T.SphereGeometry(.45, 12, 8).translate(4, 26.9, 0), GB(.15, 1.6, .15, 4, 27.2, 0), GB(.15, .15, .9, 4, 27.9, 0));
+    for (const s of [-1, 1]) { out.push(GB(3.4, 12, 3.4, -16.5, 0, s * 3.6), GC(1.2, 1.6, 2.6, -16.5, 12, s * 3.6, 12), GC(.2, .5, 2.2, -16.5, 14.6, s * 3.6, 8)); }
+    for (let i = 0; i < 8; i++) out.push(GC(.3, .3, 4.5, -18.4, 0, -2.8 + i * .8, 10), GC(.26, .26, 3.6, -18.4, 5, -2.8 + i * .8, 10));
+    out.push(GB(1.4, .5, 7, -18.4, 4.5, 0), GB(1.4, .5, 7, -18.4, 8.6, 0), prism(1.4, 7.4, 2.2, -18.4, 9.1, 0, true));
+  }
+  return out;
+}
+const PH = { grp: new T.Group(), era: null, t: 0, mats: [] }; scene.add(PH.grp); PH.grp.position.set(PAUL.x, pg, PAUL.z);
+const PAUL_TXT = {
+  1561: 'Before 4 June 1561, a lead-covered timber spire about 149 m (489 ft) tall rose from the central tower, one of the tallest in Europe. That day lightning set it alight and it crashed through the roof of the nave. It was never rebuilt.',
+  1666: 'By 1666 the cathedral had no spire and was in poor repair. Repairs had just begun, and parts were wrapped in wooden scaffolding, which helped the fire take hold. The booksellers stored their stock in St Faith’s church in the crypt. On 4 September the lead roof melted and everything was lost.',
+  1711: 'Sir Christopher Wren laid the first stone of the new cathedral on 21 June 1675, and Parliament declared it complete in 1711. Its great dome made it London’s tallest building until the 1960s.'
+};
+function paulHolo(era) {
+  PH.grp.clear(); PH.mats = []; PH.era = era; PH.t = 0;
+  const physical = [...paulParts, paulRoof, paulRoof2]; landmarks.children.forEach(c => { if (c.material === paulWinMat) physical.push(c); });
+  physical.forEach(m => m.visible = !era);
+  if (!era) return;
+  const mat = hMat(), lm = hLineMat(); PH.mats.push(mat, lm);
+  paulGeos(era).forEach(g => { PH.grp.add(new T.Mesh(g, mat)); PH.grp.add(new T.LineSegments(new T.EdgesGeometry(g, 25), lm)); });
+  const p = $('info').querySelector('p'); if (p) p.innerHTML = `<b>${era}.</b> ${PAUL_TXT[era]}`;
+  $('info').querySelectorAll('[data-era]').forEach(b => b.classList.toggle('on', b.dataset.era === era));
+  const mob = innerWidth <= 760, tgt = [PAUL.x - 2, pg + 13, PAUL.z], off = [34, 11, 56].map(v => v * (mob ? 1.7 : 1));
+  flyTo([[tgt[0] + off[0], tgt[1] + off[1], tgt[2] + off[2]], tgt], 2);
+}
+function paulHoloStep(dt) {
+  if (!PH.era) return; PH.t += dt; const k = Math.min(1, PH.t / 1.8), top = era => era === '1561' ? 41 : 29;
+  PH.mats.forEach(m => { m.uniforms.fade.value = Math.min(1, PH.t * 2); m.uniforms.cut.value = pg - 1 + (top(PH.era) + 2) * (k * k * (3 - 2 * k)) + (k >= 1 ? 1e3 : 0); });
+}
+
+// ---- then and now ----
+const TN = { k: 0, target: 0, grp: null, labs: [], mats: [] };
+const SCL = .216; // model units per metre of height, matched to Wren's 111 m cathedral
+const MODERN = [
+  ['shard', 'The Shard', 24, 57, 310, 'shard'], ['bish', '22 Bishopsgate', 39, -13, 278, 'box'], ['leaden', 'The Leadenhall Building', 44, -5, 225, 'wedge'],
+  ['gherkin', 'The Gherkin', 51, -14, 180, 'gherkin'], ['walkie', 'The Walkie-Talkie', 37, 9, 160, 'walkie'], ['monument', 'The Monument', ORIGIN.x - 3.5, ORIGIN.z + .5, 61.6, 'column']
+];
+Object.assign(INFO, {
+  monument: ['The Monument', 'Built between 1671 and 1677 to remember the fire. It is 202 feet (about 62 m) tall, exactly the distance from its base to the site of the baker’s house in Pudding Lane.'],
+  wren: ['St Paul’s Cathedral today', PAUL_TXT[1711]],
+  shard: ['The Shard', 'Completed in 2012 and about 310 m tall, the tallest building in the UK. It stands south of the river, next to London Bridge station.'],
+  bish: ['22 Bishopsgate', 'About 278 m tall, the tallest building in the City of London.'],
+  leaden: ['The Leadenhall Building', 'Nicknamed “the Cheesegrater” for its sloping shape. About 225 m tall.'],
+  gherkin: ['30 St Mary Axe', 'Nicknamed “the Gherkin”. About 180 m tall.'],
+  walkie: ['20 Fenchurch Street', 'Nicknamed “the Walkie-Talkie” because it gets wider towards the top. About 160 m tall.']
+});
+function winTex() { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 64, 256); for (let y = 4; y < 256; y += 8) for (let x = 3; x < 64; x += 8) { const on = Math.random() < .55; g.fillStyle = on ? `rgba(255,${200 + Math.random() * 40 | 0},140,${.6 + Math.random() * .4})` : 'rgba(40,60,80,.5)'; g.fillRect(x, y, 5, 5); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+function buildModern() {
+  const g = new T.Group(), wt = winTex();
+  const glass = new T.MeshStandardMaterial({ color: C('#7d93a8'), roughness: .25, metalness: .6, emissive: C('#ffeccc'), emissiveMap: wt, emissiveIntensity: 1 });
+  const stoneM = new T.MeshStandardMaterial({ color: C('#d8d2c4'), roughness: .8 });
+  TN.glass = glass;
+  MODERN.forEach(([id, , x, z, hM, kind]) => {
+    const h = hM * SCL, y = groundH(x, z); let geo;
+    if (kind === 'shard') geo = new T.CylinderGeometry(.6, 7.5, h, 4).rotateY(Math.PI / 4).translate(0, h / 2, 0);
+    else if (kind === 'box') geo = new T.BoxGeometry(9, h, 8).translate(0, h / 2, 0);
+    else if (kind === 'wedge') { const s = new T.Shape([new T.Vector2(-5, 0), new T.Vector2(5, 0), new T.Vector2(5, h * .35), new T.Vector2(-2.5, h), new T.Vector2(-5, h)]); geo = new T.ExtrudeGeometry(s, { depth: 8, bevelEnabled: false }).translate(0, 0, -4); }
+    else if (kind === 'gherkin') { const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(new T.Vector2(Math.max(.05, 4.2 * Math.sin(Math.PI * Math.min(.98, .22 + t * .78)) * (1 - Math.pow(t, 4) * .9)), t * h)); } geo = new T.LatheGeometry(pts, 24); }
+    else if (kind === 'walkie') geo = new T.CylinderGeometry(7.5, 4.8, h, 4).rotateY(Math.PI / 4).translate(0, h / 2, 0);
+    else { geo = new T.CylinderGeometry(.9, 1, h * .85, 16).translate(0, h * .15 + h * .85 / 2, 0); const base = new T.BoxGeometry(2.4, h * .15, 2.4).translate(0, h * .075, 0); const m1 = new T.Mesh(base, stoneM); m1.position.set(x, y, z); g.add(m1); const urn = new T.Mesh(new T.SphereGeometry(.9, 12, 8), new T.MeshStandardMaterial({ color: C('#e0b040'), metalness: .9, roughness: .3, emissive: C('#aa7010'), emissiveIntensity: .6 })); urn.position.set(x, y + h + .5, z); g.add(urn); }
+    let mat = stoneM; if (kind !== 'column') { mat = glass.clone(); mat.emissiveMap = wt.clone(); mat.emissiveMap.needsUpdate = true; mat.emissiveMap.repeat.set(kind === 'gherkin' ? 3 : 1, Math.max(1, h / 9)); TN.mats.push(mat); }
+    const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m);
+    TN.labs.push({ id, p: new T.Vector3(x, y + h + 3, z) });
+  });
+  // Wren's St Paul's, solid
+  const wren = new T.Group(); paulGeos('1711').forEach(geo => wren.add(new T.Mesh(geo, stoneM))); wren.position.set(PAUL.x, pg, PAUL.z); wren.children.forEach(c => c.castShadow = true); g.add(wren);
+  TN.labs.push({ id: 'wren', p: new T.Vector3(PAUL.x + 4, pg + 31, PAUL.z) });
+  // a modern street fabric of offices, avoiding the landmarks
+  const spots = H.filter((h, i) => i % 3 === 0 && h.kind !== 'bridge' && Math.hypot(h.x - PAUL.x - 2, h.z - PAUL.z) > 22 && MODERN.every(([, , x, z]) => Math.hypot(h.x - x, h.z - z) > 8));
+  const inst = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1).translate(0, .5, 0), glass, spots.length), q = new T.Quaternion(), M = new T.Matrix4();
+  let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  spots.forEach((h, i) => { const city = h.x > -10 && h.z < RIVER_Z - 2 && h.z > -45, hh = city ? 4 + r() * 11 : 2.5 + r() * 4; q.setFromAxisAngle(new T.Vector3(0, 1, 0), h.rot); inst.setMatrixAt(i, M.compose(new T.Vector3(h.x, h.g, h.z), q, new T.Vector3(3.4 + r() * 2, hh, 3.2 + r() * 2))); });
+  inst.castShadow = inst.receiveShadow = true; g.add(inst);
+  TN.labEls = TN.labs.map(l => { const b = document.createElement('button'); b.className = 'lab'; b.style.color = '#cfefff'; b.textContent = l.id === 'wren' ? 'St Paul’s Cathedral' : MODERN.find(m => m[0] === l.id)[1]; b.onclick = ev => { ev.stopPropagation(); openInfo(l.id); }; $('labels').appendChild(b); return b; });
+  g.scale.y = .001; scene.add(g); TN.grp = g;
+}
+function thenNow(open) {
+  if (!TN.grp) buildModern();
+  paulHolo(null); $('info').classList.add('hide');
+  if (S.mode !== 'watch') explore(false);
+  TN.open = open; tnPanel(); const mob = innerWidth <= 760; flyTo(mob ? [[120, 150, 230], [8, 10, 8]] : [[95, 95, 150], [5, 14, 5]], 2.4);
+  setTimeout(() => { const b = $('tnBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 300);
+}
+function tnPanel() {
+  const box = $('tnBox'); if (!box) return;
+  box.innerHTML = `<div class="tn"><div class="tnrow"><b>1666</b><input id="tnR" type="range" min="0" max="1" step="0.01" value="${TN.target}" aria-label="Then and now"><b>Today</b></div>
+    <p class="refs" style="margin:6px 0 0">Slide to rebuild the City as it is today. Heights are to scale with each other; positions are approximate. Tap a name to find out more.</p></div>`;
+  $('tnR').oninput = e => { TN.target = +e.target.value; };
+}
+const smokePts = scene.children.find(o => o.geometry === smoke.geo), emberPts = scene.children.find(o => o.geometry === embers.geo);
+function tnStep(dt) {
+  if (!TN.grp) return;
+  if (S.mode !== 'watch') TN.target = 0;
+  TN.k += (TN.target - TN.k) * Math.min(1, dt * 3); const e = TN.k, old = Math.max(.001, 1 - Math.min(1, e * 1.6)), now = Math.max(.001, Math.min(1, (e - .3) / .7));
+  [lower, upper, roofs, chims].forEach(m => { m.scale.y = old; m.visible = old > .01; });
+  landmarks.scale.y = old; landmarks.visible = old > .01;
+  TN.grp.scale.y = now; TN.grp.visible = now > .01;
+  flames.visible = smokePts.visible = emberPts.visible = e < .05;
+  TN.glass.emissiveIntensity = .1 + U.night.value * .55; TN.mats.forEach(m => m.emissiveIntensity = .08 + U.night.value * .5);
+  $('labels').style.setProperty('--old', old);
+  labEls.forEach(el => { if (e > .3) el.style.display = 'none'; });
+  const w = canvas.clientWidth, h = canvas.clientHeight, v = new T.Vector3();
+  TN.labs.forEach((l, i) => { const el = TN.labEls[i]; v.copy(l.p); v.y = l.p.y * now; v.project(camera); if (now < .9 || v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { el.style.display = 'none'; return; } el.style.display = ''; el.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * w) | 0}px,${((1 - v.y) / 2 * h) | 0}px)`; });
 }
 function smokeCol(night) { const g = lerp(.36, .11, night); return [g + .16 * night, g + .05 * night, g]; }
 resetCity(true);
