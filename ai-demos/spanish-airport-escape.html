@@ -86,6 +86,13 @@ button.go{background:var(--sun);border-color:var(--sun);color:#1a1200}
 .wave.on i{animation:wv .9s ease-in-out infinite}
 .wave i:nth-child(2){animation-delay:.1s}.wave i:nth-child(3){animation-delay:.2s}.wave i:nth-child(4){animation-delay:.3s}.wave i:nth-child(5){animation-delay:.4s}
 @keyframes wv{50%{height:22px}}
+.hbtn{margin-top:12px;background:none;border:1px dashed rgba(255,197,49,.5);color:#ffe08a;min-height:38px;font-size:14px}
+.hbtn small{color:var(--mute);font-weight:400;margin-left:4px}
+.hint>div{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:14.5px;line-height:1.5}
+.hint .h1{background:rgba(255,197,49,.1);border-left:3px solid var(--sun)}
+.hint .h2{background:rgba(120,180,255,.1);border-left:3px solid #7ab4ff}
+.hint b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.hint i{color:#ffe08a;font-style:normal;font-weight:600}
 #end{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(6,10,16,.2),rgba(6,10,16,.85));padding:20px}
 #end .box{max-width:520px;text-align:center}
 #end h2{font-size:clamp(44px,7vw,80px);font-weight:900}
@@ -117,7 +124,7 @@ body.intro #top,body.intro #panel,body.intro #sheet{display:none}
   <a class="back" href="index.html">← All AI demos</a>
   <p class="kick"><b>Última llamada</b> Vuelo SL3167 · Madrid</p>
   <h1>Catch your flight<br>to Madrid</h1>
-  <p class="lede">Your flight is boarding. Get through the airport in Spanish: check in, clear security, read the departures board and listen for announcements. Each stage gives you one digit of the boarding code.</p>
+  <p class="lede">Your flight is boarding. Get through the airport in Spanish: check in, clear security, read the departures board and listen for announcements. Each stage gives you one digit of the boarding code. Stuck? Each question has two hints, but each one adds 15 seconds.</p>
   <div class="levels">
     <button class="lvl main" data-level="ks3"><b>KS3</b><small>Simple questions, times in figures, a slow announcement</small></button>
     <button class="lvl" data-level="gcse"><b>GCSE</b><small>Formal Spanish, times in words, a longer announcement</small></button>
@@ -133,11 +140,11 @@ body.intro #top,body.intro #panel,body.intro #sheet{display:none}
 <div id="panel" aria-live="polite"></div>
 <button id="sheet">Ocultar</button>
 
-<div id="end" class="hide"><div class="box"><h2>¡Buen viaje!</h2><p>You made the flight to Madrid.</p><div class="big" id="endTime">0:00</div><p id="endMsg"></p><button class="go" id="again">Jugar otra vez</button> <a href="index.html" style="color:var(--mute);margin-left:12px">All AI demos</a></div></div>
+<div id="end" class="hide"><div class="box"><h2>¡Buen viaje!</h2><p>You made the flight to Madrid.</p><div class="big" id="endTime">0:00</div><p id="endHints" style="color:var(--mute);font-size:15px;margin-top:-4px"></p><p id="endMsg"></p><button class="go" id="again">Jugar otra vez</button> <a href="index.html" style="color:var(--mute);margin-left:12px">All AI demos</a></div></div>
 
 <div id="teach" class="hide" role="dialog" aria-label="Teacher settings"><div class="box">
   <h2 style="font-size:24px;margin-bottom:6px">Your own check-in questions</h2>
-  <p style="color:var(--mute);margin:0 0 10px">One question per line: <b>question | correct answer | wrong answer | wrong answer</b>. These replace the check-in desk questions for both levels on this device. Leave it empty to use the built-in questions.</p>
+  <p style="color:var(--mute);margin:0 0 10px">One question per line: <b>question | correct answer | wrong answer | wrong answer | English meaning</b> (the English is optional and is used as the second hint). These replace the check-in desk questions for both levels on this device. Leave it empty to use the built-in questions.</p>
   <textarea id="tq" spellcheck="false" placeholder="¿Cómo te llamas? | Me llamo Sam. | Tengo trece años. | Vivo en Leeds."></textarea>
   <div class="row"><button class="go" id="tSave">Save</button><button id="tEx">Fill in an example</button><button id="tClear">Use built-in questions</button><button id="tClose">Close</button></div>
   <p id="tMsg" style="color:var(--ok);min-height:22px;margin:8px 0 0"></p>
@@ -185,6 +192,35 @@ const L = {
     tannoy: 'Atención, por favor. Se informa a los pasajeros del vuelo S L tres, uno, seis, siete, con destino a Madrid, de que, debido a un problema técnico, la salida se ha retrasado quince minutos. El embarque tendrá lugar por la puerta siete, y no por la puerta nueve. Rogamos que tengan preparada la tarjeta de embarque. Gracias.',
     tannoyQ: [['¿Por qué puerta se embarca ahora?', ['la puerta 7', 'la puerta 9', 'la puerta 15', 'la puerta 1'], 0], ['¿Por qué hay un retraso?', ['un problema técnico', 'el mal tiempo', 'una huelga', 'un pasajero enfermo'], 0], ['¿Cuántos minutos de retraso hay?', ['quince', 'cinco', 'cincuenta', 'nueve'], 0]],
     rate: .95
+  }
+};
+const H = {
+  ks3: {
+    checkin: {
+      '¡Hola! ¿Cómo te llamas?': ['¡Hola! ¿Cómo <i>(how)</i> te llamas <i>(do you call yourself)</i>?', 'Hello! What is your name?'],
+      '¿De dónde eres?': ['¿De dónde <i>(from where)</i> eres <i>(are you)</i>?', 'Where are you from?'],
+      '¿Cuántas maletas tienes?': ['¿Cuántas <i>(how many)</i> maletas <i>(suitcases)</i> tienes?', 'How many suitcases do you have?'],
+      '¿Adónde vas?': ['¿Adónde <i>(to where)</i> vas <i>(are you going)</i>?', 'Where are you going?'],
+      '¿Tienes tu pasaporte?': ['¿Tienes <i>(do you have)</i> tu pasaporte?', 'Do you have your passport?']
+    },
+    security: ['<i>Prohibido</i> means “not allowed”. Match the three words on the sign (agua, tijeras, mecheros) to the items.', 'Banned: water, scissors and lighters. Take out una botella de agua, unas tijeras and un mechero.'],
+    board: [['Find the row where <i>Vuelo</i> (flight) is SL3167. <i>Puerta</i> means gate.', 'SL3167 to Madrid is at gate 9. The other Madrid flight is cancelled.']],
+    tannoy: [['Listen for “la puerta de embarque <i>(the boarding gate)</i> … ahora es <i>(now it is)</i> …” and the number after it.', 'The boarding gate has changed. It is now gate 7 (siete).']]
+  },
+  gcse: {
+    checkin: {
+      'Buenos días. ¿Me deja su pasaporte, por favor?': ['Buenos días. ¿Me deja <i>(can you let me have)</i> su pasaporte, por favor?', 'Good morning. Can I see your passport, please?'],
+      '¿Ha hecho usted mismo la maleta?': ['¿Ha hecho <i>(have you made / packed)</i> usted mismo <i>(yourself)</i> la maleta?', 'Did you pack your suitcase yourself?'],
+      '¿Prefiere ventanilla o pasillo?': ['¿Prefiere ventanilla <i>(window)</i> o pasillo <i>(aisle)</i>?', 'Would you like a window seat or an aisle seat?'],
+      '¿Lleva algún líquido en el equipaje de mano?': ['¿Lleva <i>(are you carrying)</i> algún líquido en el equipaje de mano <i>(hand luggage)</i>?', 'Are you carrying any liquids in your hand luggage?'],
+      '¿Cuánto tiempo va a quedarse en España?': ['¿Cuánto tiempo <i>(how long)</i> va a quedarse <i>(are you going to stay)</i> en España?', 'How long are you going to stay in Spain?']
+    },
+    security: ['<i>No se permiten</i> (are not allowed): líquidos de más de 100 ml <i>(liquids over 100 ml)</i>, objetos cortantes <i>(sharp objects)</i>, encendedores <i>(lighters)</i>.', 'Take out the 500 ml water, the 250 ml shampoo, the knife (navaja) and the lighter (encendedor). The 50 ml perfume and the laptop are allowed.'],
+    board: [['¿Por qué puerta <i>(through which gate)</i> se embarca <i>(do you board)</i>? Find flight SL3167.', 'Which gate do you board from? SL3167 to Madrid is at gate 9.'],
+      ['Son las nueve y cuarto <i>(it is quarter past nine)</i>. El embarque cierra <i>(boarding closes)</i> veinte minutos antes de la salida <i>(20 minutes before departure)</i>.', 'Your flight leaves at 9:45 (las diez menos cuarto), so boarding closes at 9:25. It is 9:15 now, so you have 10 minutes.']],
+    tannoy: [['Listen for “por la puerta … y no por la puerta …” <i>(through gate … and not through gate …)</i>.', 'Boarding will be through gate 7, not gate 9.'],
+      ['Listen for “debido a <i>(because of)</i> …”.', 'The flight is delayed because of a technical problem (un problema técnico).'],
+      ['Listen for “se ha retrasado <i>(has been delayed)</i> … minutos”.', 'The flight has been delayed by fifteen (quince) minutes.']]
   }
 };
 const NUM = ['', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce'];
@@ -391,8 +427,18 @@ function stampSet() { [...document.querySelectorAll('#pass .st')].forEach((s, i)
 function head(i, title) { return `<div class="where"><i>${i + 1}/5</i>${ST[i].name}</div><h2>${title}</h2>`; }
 function reward(d, txt) { G.digits.push(d); stampSet(); return `<div class="reward"><div class="st on">${d}</div><div><b>Sello conseguido</b><br><span style="color:var(--mute)">${txt}</span></div></div><button class="go" id="nx">Siguiente →</button>`; }
 function wireNext(i) { const b = $('nx'); if (b) { b.onclick = () => stage(i + 1); b.focus({ preventScroll: true }); } }
+function hintUI(h) {
+  return `<div class="hint" id="hintBox" aria-live="polite"></div><button class="hbtn" id="hintB">💡 Pista 1 <small>some English</small></button>`;
+}
+function wireHint(h) {
+  let n = 0; const b = $('hintB'), box = $('hintBox'); if (!b) return;
+  b.onclick = () => {
+    if (n >= 2) return; G.hints++; box.innerHTML += `<div class="h${n + 1}"><b>Pista ${n + 1}</b> ${h[n]}</div>`; n++;
+    if (n === 1) b.innerHTML = '💡 Pista 2 <small>in English</small>'; else { b.disabled = true; b.innerHTML = 'No more hints'; }
+  };
+}
 function start(level) {
-  G.level = level; G.digits = []; G.t0 = performance.now(); G.running = true; G.done = false; stampSet();
+  G.level = level; G.digits = []; G.hints = 0; G.t0 = performance.now(); G.running = true; G.done = false; stampSet();
   document.body.classList.remove('intro'); $('title').classList.add('hide'); $('end').classList.add('hide');
   plane.position.copy(PLANE0); plane.rotation.set(0, -Math.PI / 2, 0); gateDoor.position.x = 44; drawBoard(level, false);
   stage(0);
@@ -406,10 +452,12 @@ function stage(i) {
 function checkin() {
   const qs = shuffle(custom() || L[G.level].checkin).slice(0, 3); let k = 0;
   const ask = () => {
-    const [q, right, ...wrong] = qs[k];
+    const [q, right, w1, w2, en] = qs[k], wrong = [w1, w2].filter(Boolean);
+    const hh = H[G.level].checkin[q] || ['Read the question again. Pick the reply that makes sense as an answer to it.', en ? esc(en) : 'Ask yourself: what is the agent asking for? A name, a place, a number, a yes or no?'];
     panel.innerHTML = head(0, 'Check in for your flight') + `<p>Answer the agent in Spanish. ${k + 1} of ${qs.length}</p><div class="prog"><i style="width:${k / qs.length * 100}%"></i></div>
       <div class="say"><small>Agente de facturación</small>${esc(q)}<button id="sayQ" aria-label="Listen">🔊</button></div>
-      <div class="opts">${shuffle([right, ...wrong]).map(o => `<button data-a="${esc(o)}">${esc(o)}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+      <div class="opts">${shuffle([right, ...wrong]).map(o => `<button data-a="${esc(o)}">${esc(o)}</button>`).join('')}</div><div class="fb" id="fb"></div>${hintUI()}`;
+    wireHint(hh);
     $('sayQ').onclick = () => speak(q, L[G.level].rate);
     panel.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       if (b.dataset.a === right) { b.classList.add('right'); $('fb').className = 'fb ok'; $('fb').textContent = '¡Muy bien!'; panel.querySelectorAll('[data-a]').forEach(x => x.disabled = true); k++; setTimeout(() => k < qs.length ? ask() : done(), 800); }
@@ -426,7 +474,8 @@ function security() {
   panel.innerHTML = head(1, 'Pass through security') + `<p>Tap every item you are <b>not</b> allowed to take through. Then press the button.</p>
     <div class="rule"><small>${esc(rule[0])}</small>${esc(rule[1])}</div>
     <div class="items">${shuffle(items.map((x, i) => [...x, i])).map(([ic, n, bad, i]) => `<button class="item" data-i="${i}" aria-pressed="false"><span class="ic">${ic}</span>${esc(n)}</button>`).join('')}</div>
-    <button class="go" id="scan" style="width:100%">Pasar por el escáner</button><div class="fb" id="fb"></div>`;
+    <button class="go" id="scan" style="width:100%">Pasar por el escáner</button><div class="fb" id="fb"></div>${hintUI()}`;
+  wireHint(H[G.level].security);
   panel.querySelectorAll('.item').forEach(b => b.onclick = () => { const on = b.classList.toggle('sel'); b.setAttribute('aria-pressed', on); });
   $('scan').onclick = () => {
     const sel = [...panel.querySelectorAll('.item.sel')].map(b => +b.dataset.i), wrongSel = sel.filter(i => !items[i][2]).length, missed = items.filter((x, i) => x[2] && !sel.includes(i)).length;
@@ -443,7 +492,8 @@ function board() {
     const opts = kind === 'gate' ? [['9', 1], ['12', 0], ['3', 0], ['15', 0]] : [['diez minutos', 1], ['veinte minutos', 0], ['treinta minutos', 0], ['cinco minutos', 0]];
     panel.innerHTML = head(2, 'Read the departures board') + `<p>Look at the <b>SALIDAS</b> board. ${qs.length > 1 ? `Question ${k + 1} of ${qs.length}.` : ''}</p>
       <div class="say"><small>Tú</small>${q}</div><div class="opts">${shuffle(opts).map(([o, r]) => `<button data-r="${r}">${o}</button>`).join('')}</div><div class="fb" id="fb"></div>
-      <p class="tr">Tip: one Madrid flight is <i>cancelado</i>. Check the flight number.</p>`;
+      ${hintUI()}`;
+    wireHint(H[G.level].board[k]);
     panel.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
       if (b.dataset.r === '1') { b.classList.add('right'); panel.querySelectorAll('[data-r]').forEach(x => x.disabled = true); k++; setTimeout(() => k < qs.length ? ask() : done(), 700); }
       else { b.classList.add('wrong'); b.disabled = true; $('fb').className = 'fb no'; $('fb').textContent = kind === 'gate' ? 'That is not your flight. Check SL3167.' : 'Departure is at a quarter to ten. Boarding closes 20 minutes before.'; }
@@ -461,7 +511,8 @@ function tannoy() {
       <div class="voice"><button class="go" id="play">▶ Escuchar el anuncio</button><span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></span></div>
       <div id="trans"></div>
       <div class="say"><small>Pregunta ${lv.tannoyQ.length > 1 ? `${k + 1} de ${lv.tannoyQ.length}` : ''}</small>${esc(q)}</div>
-      <div class="opts">${shuffle(opts).map(o => `<button data-a="${esc(o)}">${esc(o)}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+      <div class="opts">${shuffle(opts).map(o => `<button data-a="${esc(o)}">${esc(o)}</button>`).join('')}</div><div class="fb" id="fb"></div>${hintUI()}`;
+    wireHint(H[G.level].tannoy[k]);
     $('play').onclick = () => { plays++; G.spoken++; speak(lv.tannoy, lv.rate, true); if (plays >= 2 || !hasVoice()) showTrans(); };
     if (!hasVoice()) showTrans(true);
     panel.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
@@ -480,7 +531,8 @@ function gate() {
   const draw = msg => {
     panel.innerHTML = head(4, 'Boarding') + `<p>The gate agent asks for the boarding code. Enter the four digits from your stamps, in order.</p>
       <div class="code">${[0, 1, 2, 3].map(i => `<span>${code[i] || ''}</span>`).join('')}</div>
-      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="go">OK</button></div><div class="fb ${msg ? 'no' : ''}" id="fb">${msg || ''}</div>`;
+      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="go">OK</button></div><div class="fb ${msg ? 'no' : ''}" id="fb">${msg || ''}</div>${hintUI()}`;
+    wireHint(['Look at the stamps at the top of the screen. Each stage gave you one digit.', 'Type the four digits on your stamps, from left to right, then press OK.']);
     panel.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
       const k = b.dataset.k;
       if (k === 'del') code = code.slice(0, -1); else if (k === 'ok') { if (code === G.digits.join('')) return board_(); draw('Código incorrecto. Check your stamps at the top of the screen.'); code = ''; return; } else if (code.length < 4) code += k;
@@ -490,11 +542,11 @@ function gate() {
   draw();
 }
 function board_() {
-  G.running = false; G.done = true; const secs = Math.round((performance.now() - G.t0) / 1000);
+  G.running = false; G.done = true; const raw = Math.round((performance.now() - G.t0) / 1000), secs = raw + G.hints * 15;
   panel.innerHTML = head(4, '¡A bordo!') + `<p>Welcome aboard flight SL3167 to Madrid. Fasten your seatbelt…</p>`;
   speak('Bienvenidos a bordo del vuelo con destino a Madrid. ¡Buen viaje!', .95);
   takeoff = 0;
-  setTimeout(() => { if (!G.done) return; $('endTime').textContent = fmt(secs); $('endMsg').textContent = secs < 240 ? '¡Increíble! A very quick check-in.' : secs < 480 ? '¡Muy bien! You made it with time to spare.' : 'Just in time. Try again for a faster time.'; document.body.classList.add('closed'); $('end').classList.remove('hide'); }, 9500);
+  setTimeout(() => { if (!G.done) return; $('endTime').textContent = fmt(secs); $('endHints').textContent = G.hints ? `Includes ${G.hints * 15} seconds for ${G.hints} hint${G.hints === 1 ? '' : 's'} (pistas).` : 'No hints used. ¡Excelente!'; $('endMsg').textContent = secs < 240 ? '¡Increíble! A very quick check-in.' : secs < 480 ? '¡Muy bien! You made it with time to spare.' : 'Just in time. Try again for a faster time.'; document.body.classList.add('closed'); $('end').classList.remove('hide'); }, 9500);
 }
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -519,7 +571,7 @@ function beep() { try { tone(880, 0, .15, .1); tone(880, .2, .15, .1); } catch (
 /* ============ teacher settings ============ */
 $('teachBtn').onclick = () => { try { $('tq').value = localStorage.getItem('ult-custom') || ''; } catch (e) {} $('tMsg').textContent = ''; $('teach').classList.remove('hide'); };
 $('tClose').onclick = () => $('teach').classList.add('hide');
-$('tEx').onclick = () => { $('tq').value = '¿Cómo te llamas? | Me llamo Sam. | Tengo trece años. | Vivo en Leeds.\n¿Qué te gusta hacer? | Me gusta jugar al fútbol. | Soy de Inglaterra. | Son las tres.\n¿Cuántos años tienes? | Tengo trece años. | Tengo dos hermanos. | Me llamo Sam.'; };
+$('tEx').onclick = () => { $('tq').value = '¿Cómo te llamas? | Me llamo Sam. | Tengo trece años. | Vivo en Leeds. | What is your name?\n¿Qué te gusta hacer? | Me gusta jugar al fútbol. | Soy de Inglaterra. | Son las tres. | What do you like doing?\n¿Cuántos años tienes? | Tengo trece años. | Tengo dos hermanos. | Me llamo Sam. | How old are you?'; };
 $('tSave').onclick = () => { const v = $('tq').value.trim(); const ok = v.split('\n').filter(r => r.split('|').length >= 3).length; try { localStorage.setItem('ult-custom', v); $('tMsg').textContent = ok ? `Saved ${ok} question${ok === 1 ? '' : 's'}. The check-in desk will use them.` : 'Saved. No valid lines, so the built-in questions will be used.'; } catch (e) { $('tMsg').textContent = 'This browser will not save settings here.'; } };
 $('tClear').onclick = () => { try { localStorage.removeItem('ult-custom'); } catch (e) {} $('tq').value = ''; $('tMsg').textContent = 'Built-in questions restored.'; };
 document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => start(b.dataset.level));
@@ -552,7 +604,7 @@ function frame(now) {
   blinkT += dt; if (blinkT > .6) { blinkT = 0; drawBoard(G.level, Math.floor(clk / .6) % 2 === 0); }
   rings.forEach((r, i) => { const p = ((clk * .8 + i / 3) % 1); r.material.opacity = talking ? (1 - p) * .8 : 0; r.scale.setScalar(.6 + p * 1.6); });
   plane2.position.x = -60 + Math.sin(clk * .05) * 40;
-  if (G.running) $('tm').textContent = fmt(Math.floor((performance.now() - G.t0) / 1000));
+  if (G.running) $('tm').textContent = fmt(Math.floor((performance.now() - G.t0) / 1000) + G.hints * 15);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
