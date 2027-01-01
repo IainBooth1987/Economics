@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>View in your room · BIZ-OMICS AI demos</title>
+<meta name="claude:search" content="Augmented reality viewer for the AI demo models: place a life-size brain, a First World War tank, helmet, Sopwith Camel, poppy or trench, or a working gear train on your desk through your phone's camera.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
+<style>
+:root{color-scheme:dark;--ink:#eef3f6;--mute:#9aa8b1;--line:rgba(255,255,255,.14);--acc:#5fd6ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 40%,#182330 0%,#0a0f15 60%,#05080c 100%);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+model-viewer{position:fixed;inset:0;width:100%;height:100%;--poster-color:transparent;--progress-bar-color:var(--acc)}
+#top{position:fixed;left:14px;right:14px;top:max(12px,env(safe-area-inset-top));display:flex;justify-content:space-between;gap:10px;align-items:flex-start;z-index:3;pointer-events:none}
+#top>*{pointer-events:auto}
+.card{background:rgba(8,12,18,.82);border:1px solid var(--line);border-radius:14px;padding:10px 14px;backdrop-filter:blur(10px)}
+.k{font:700 11px Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--acc)}
+h1{font:800 22px/1.1 Archivo,sans-serif;margin:3px 0 2px}
+#sub{color:var(--mute);font-size:13.5px;max-width:30em}
+a{color:var(--acc)}
+#pick{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 12px;z-index:3}
+#pick button{font:600 13.5px Inter,sans-serif;color:var(--ink);background:rgba(8,12,18,.82);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+#pick button.on{background:#fff;color:#0a0d12}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#arBtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 104px);font:800 17px Archivo,sans-serif;color:#041018;background:var(--acc);border:0;border-radius:999px;padding:14px 26px;min-height:52px;box-shadow:0 10px 40px rgba(95,214,255,.35);display:flex;gap:10px;align-items:center;cursor:pointer}
+#qr{position:fixed;right:16px;bottom:16px;z-index:4;text-align:center;width:250px}
+#qr .box{background:#fff;border-radius:12px;padding:10px;display:grid;place-items:center}
+#qr .box img{width:190px;height:190px;image-rendering:pixelated}
+#qr p{margin:8px 0 0;font-size:13.5px;color:#d8e2e8}
+#qr b{display:block;font:800 16px Archivo,sans-serif;color:#fff}
+#hintAR{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:none}
+.hide{display:none!important}
+@media(max-width:700px){#qr{display:none}h1{font-size:19px}#pick{gap:5px}#pick button{padding:6px 11px;font-size:12.5px;min-height:36px}}
+@media(min-width:701px){#arBtn{display:none}#pick{right:290px;left:0}}
+</style>
+</head>
+<body>
+<model-viewer id="mv" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="0" rotation-per-second="18deg" shadow-intensity="1.1" shadow-softness=".8" exposure="1.05" environment-image="neutral" ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto" ar-placement="floor" interaction-prompt="none" autoplay alt="A 3D model">
+  <button slot="ar-button" id="arBtn" aria-label="View this model in your room">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>View in your room
+  </button>
+</model-viewer>
+<div id="top">
+  <div class="card"><div class="k" id="kick">View in your room</div><h1 id="ttl">Model</h1><div id="sub"></div><div style="margin-top:4px;font-size:12.5px"><a id="back" href="index.html">← Back to the demo</a></div></div>
+</div>
+<div id="pick" role="tablist" aria-label="Choose a model"></div>
+<div id="qr" class="card"><b>Put it on your desk</b><div class="box" id="qrbox"></div><p>Scan with your phone camera, then tap <strong>View in your room</strong> and point at a table or the floor.</p></div>
+<script>
+const M = {
+  brain:  { t: 'The human brain', k: 'Psychology', s: 'Life size, about 17 cm long. Walk round it and look for the four lobes.', back: 'brain-explorer.html' },
+  tank:   { t: 'Mark I tank, 1916', k: 'History', s: 'A desk-sized model of the first tank used in battle, at Flers-Courcelette.', back: 'ww1-living-book.html' },
+  helmet: { t: 'Brodie helmet, 1915', k: 'History', s: 'Roughly life size. The British Army’s steel “soup bowl” helmet.', back: 'ww1-living-book.html' },
+  camel:  { t: 'Sopwith Camel, 1917', k: 'History', s: 'A desk-sized model of the single-seat British fighter.', back: 'ww1-living-book.html' },
+  poppy:  { t: 'The remembrance poppy', k: 'History', s: 'A symbol of remembrance since the First World War.', back: 'ww1-living-book.html' },
+  trench: { t: 'A front-line trench', k: 'History', s: 'A simplified section of trench, with sandbags, duckboards and barbed wire.', back: 'ww1-living-book.html' },
+  gears:  { t: 'A simple gear train', k: 'D&T', s: 'A 20-tooth driver turning a 40-tooth driven gear: a velocity ratio of 2:1.', back: 'mechanisms-workshop.html' },
+};
+const params = new URLSearchParams(location.search);
+let key = params.get('m'); if (!M[key]) key = 'brain';
+const set = params.get('set'); // e.g. set=ww1 shows only that demo's models
+const list = Object.keys(M).filter(k => !set || M[k].back === M[key].back);
+const mv = document.getElementById('mv'), pick = document.getElementById('pick');
+function show(k) {
+  key = k; const m = M[k];
+  mv.src = 'models/' + k + '.glb'; mv.alt = m.t;
+  document.getElementById('ttl').textContent = m.t; document.getElementById('sub').textContent = m.s; document.getElementById('kick').textContent = m.k + ' · view in your room';
+  document.getElementById('back').href = m.back;
+  pick.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  const u = new URL(location.href); u.searchParams.set('m', k); history.replaceState(null, '', u);
+  drawQR(u.href);
+}
+function drawQR(url) {
+  try { const q = qrcode(0, 'M'); q.addData(url); q.make(); document.getElementById('qrbox').innerHTML = q.createImgTag(6, 0); } catch (e) { document.getElementById('qrbox').textContent = url; }
+}
+list.forEach(k => { const b = document.createElement('button'); b.textContent = M[k].t.split(',')[0].replace('The ', '').replace('A ', ''); b.dataset.k = k; b.onclick = () => show(k); pick.appendChild(b); });
+if (list.length < 2) pick.classList.add('hide');
+show(key);
+mv.addEventListener('load', () => { if (!mv.canActivateAR) document.getElementById('arBtn').style.display = 'none'; });
+</script>
+</body>
+</html>

@@ -50,6 +50,8 @@ button:focus-visible{outline:3px solid #d9b36a;outline-offset:2px}
   #holo h2{font-size:24px}
   #nav span{min-width:90px}
 }
+.arlink{pointer-events:auto;display:inline-flex;align-items:center;gap:7px;font:700 13.5px Inter,system-ui,sans-serif;color:#041018;background:#5fd6ff;border-radius:999px;padding:8px 14px;text-decoration:none;box-shadow:0 6px 24px rgba(95,214,255,.3);min-height:38px;white-space:nowrap}.arlink:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#holo .arlink{margin:2px 0 8px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
@@ -60,7 +62,7 @@ button:focus-visible{outline:3px solid #d9b36a;outline-offset:2px}
 <div id="intro"><h1>The Great War</h1><p>An interactive history book, 1914–1918</p><span class="tap">Tap the book to open it</span></div>
 <div id="nav" class="hide"><button id="prev" aria-label="Previous page">‹</button><span id="pg">Chapter I</span><button id="next" aria-label="Next page">›</button></div>
 <div id="hint" class="hide">Tap things on the page · look for ◈ to raise a hologram</div>
-<div id="holo" class="hide" role="dialog" aria-live="polite"><div class="k">◈ Hologram</div><h2 id="hT"></h2><div class="d" id="hD"></div><ul id="hL"></ul><div class="row"><small>Drag to turn it round</small><button id="hX">Back to the page</button></div></div>
+<div id="holo" class="hide" role="dialog" aria-live="polite"><div class="k">◈ Hologram</div><h2 id="hT"></h2><div class="d" id="hD"></div><ul id="hL"></ul><a class="arlink" id="hAR" href="ar.html?set=1" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>View in your room</a><div class="row"><small>Drag to turn it round</small><button id="hX">Back to the page</button></div></div>
 
 <script>
 {
@@ -435,6 +437,9 @@ const MODELS = {
     const s = new T.Shape(); s.moveTo(-.95, .05); s.lineTo(-.7, .55); s.lineTo(.55, .55); s.lineTo(1.0, .2); s.lineTo(.85, 0); s.lineTo(-.75, 0); s.closePath();
     const side = d => { const g = new T.ExtrudeGeometry(s, { depth: .16, bevelEnabled: false }); g.translate(0, 0, d); return g; };
     const out = [side(.26), side(-.42), B(1.15, .32, .52, -.05, .42, 0), B(.26, .24, .26, .05, .62, 0)];
+    // track plates around the rhomboid outline
+    const P = [[-.95, .05], [-.7, .55], [.55, .55], [1.0, .2], [.85, 0], [-.75, 0]]; let per = 0; for (let i = 0; i < P.length; i++) { const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length]; per += Math.hypot(x2 - x1, y2 - y1); }
+    for (const zc of [.34, -.34]) for (let d = 0; d < per; d += .075) { let acc = d; for (let i = 0; i < P.length; i++) { const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length], L = Math.hypot(x2 - x1, y2 - y1); if (acc <= L) { const t = acc / L, nx = (y2 - y1) / L, ny = -(x2 - x1) / L; out.push(B(.045, .035, .2, x1 + (x2 - x1) * t - nx * .02, y1 + (y2 - y1) * t - ny * .02, zc, 0, 0, Math.atan2(y2 - y1, x2 - x1))); break; } acc -= L; } }
     for (const z of [.52, -.52]) { out.push(B(.42, .26, .14, -.05, .3, z)); out.push(CY(.035, .035, .34, .28, .31, z, 10, 0, Math.PI / 2)); }
     out.push(B(.5, .05, .05, -1.15, .1, .16)); out.push(B(.5, .05, .05, -1.15, .1, -.16)); out.push(CY(.13, .13, .06, -1.42, .13, .16, 20, Math.PI / 2)); out.push(CY(.13, .13, .06, -1.42, .13, -.16, 20, Math.PI / 2));
     return out;
@@ -486,7 +491,7 @@ function openHolo(key, from) {
   const len = HOLO_Y + .05 - from.y; beam.scale.set(1, len, 1); beam.position.set(hx, from.y + len / 2, hz);
   baseRing.position.copy(from).y += .004;
   for (let i = 0; i < SP; i++) { spP[i * 3] = from.x + (Math.random() - .5) * .3; spP[i * 3 + 1] = from.y + Math.random() * len; spP[i * 3 + 2] = from.z + (Math.random() - .5) * .3; spV[i] = .1 + Math.random() * .3; }
-  $('hT').textContent = info.t; $('hD').textContent = info.d; $('hL').innerHTML = info.L.map(l => `<li>${l}</li>`).join(''); $('holo').classList.remove('hide'); $('holo').style.borderColor = info.c;
+  $('hAR').href = 'ar.html?m=' + key + '&set=1'; $('hT').textContent = info.t; $('hD').textContent = info.d; $('hL').innerHTML = info.L.map(l => `<li>${l}</li>`).join(''); $('holo').classList.remove('hide'); $('holo').style.borderColor = info.c;
   holoT = 0; hum();
 }
 function closeHolo(instant) {
