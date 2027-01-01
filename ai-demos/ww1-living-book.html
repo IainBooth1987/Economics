@@ -45,7 +45,8 @@ button:focus-visible{outline:3px solid #d9b36a;outline-offset:2px}
 #holo button{border-color:rgba(127,243,255,.5);color:#dffcff}
 @media(max-width:760px){
   .brand b{font-size:16px}#hint{display:none}
-  #holo{top:auto;bottom:86px;right:8px;left:8px;width:auto;transform:none;max-height:42vh;overflow:auto;padding:12px 14px}
+  #holo{top:auto;bottom:84px;right:8px;left:8px;width:auto;transform:none;max-height:34vh;overflow:auto;padding:10px 14px}
+  #holo h2{margin-top:2px}#holo .row{position:sticky;bottom:-10px;background:rgb(7,18,24);margin:0 -14px -10px;padding:6px 14px 10px}#holo li{font-size:13.5px;margin:4px 0}#holo .d{margin-bottom:2px}
   #holo h2{font-size:24px}
   #nav span{min-width:90px}
 }
@@ -88,6 +89,7 @@ function wrap(g, text, x, y, maxW, lh, font, col = INK, align = 'left') {
   for (const w of words) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { g.fillText(line, x, yy); line = w; yy += lh; } else line = t; }
   if (line) g.fillText(line, x, yy); return yy + lh;
 }
+function nLines(g, text, maxW, font) { g.font = font; let n = 1, line = ''; for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { n++; line = w; } else line = t; } return n; }
 function head(g, kicker, title, y = 130) { g.textAlign = 'center'; g.fillStyle = RED; g.font = `30px ${FELLSC}`; g.fillText(kicker, PW / 2, y); g.fillStyle = INK; g.font = `68px ${FELL}`; const e = wrap(g, title, PW / 2, y + 78, PW - 180, 70, `66px ${FELL}`, INK, 'center'); g.strokeStyle = 'rgba(43,33,22,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(PW / 2 - 160, e - 30); g.lineTo(PW / 2 + 160, e - 30); g.stroke(); g.textAlign = 'left'; return e + 10; }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function holoBadge(g, hot, x, y, label, key) {
@@ -123,15 +125,15 @@ newPage('causes', 'L', (g, st, hot) => {
   y = wrap(g, 'In the summer of 1914, one assassination set off a chain of events that pulled Europe’s great powers into war in just over five weeks.', 110, y + 20, PW - 220, 44, `34px ${FELL}`);
   y += 20;
   JULY.forEach(([d, txt], i) => {
-    const open = st.open[i], h = open ? 170 : 92, x = 110, w = PW - 220;
+    const x = 110, w = PW - 220, open = st.open[i], h = open ? 96 + nLines(g, txt, w - 60, `30px ${FELL}`) * 36 : 88;
     g.strokeStyle = 'rgba(43,33,22,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(140, y + h); g.lineTo(140, y + h + 20); g.stroke();
     rr(g, x, y, w, h, 14); g.fillStyle = open ? 'rgba(138,31,20,.07)' : 'rgba(255,250,235,.55)'; g.fill(); g.strokeStyle = open ? RED : 'rgba(43,33,22,.4)'; g.lineWidth = 2.5; g.stroke();
     g.fillStyle = RED; g.font = `600 34px ${TYPE}`; g.fillText(d, x + 30, y + 58);
     if (open) wrap(g, txt, x + 30, y + 106, w - 60, 36, `30px ${FELL}`); else { g.fillStyle = 'rgba(43,33,22,.5)'; g.font = `italic 28px ${FELL}`; g.textAlign = 'right'; g.fillText('tap to reveal', x + w - 30, y + 56); g.textAlign = 'left'; }
     hot.push({ x, y, w, h, fn: () => { st.open[i] = !st.open[i]; } });
-    y += h + 20;
+    y += h + 16;
   });
-  footer(g, 'Tap each date to see what happened.');
+  if (!Object.values(st.open).some(Boolean)) footer(g, 'Tap each date to see what happened.');
 });
 newPage('enlist', 'R', (g, st, hot) => {
   paper(g, 'R');
@@ -193,10 +195,11 @@ newPage('trench', 'L', (g, st, hot) => {
     hot.push({ x: lx, y: ly, w, h: 46, fn: () => { st.sel = k; } });
   });
   y = gy + 330;
-  rr(g, 110, y, PW - 220, 170, 14); g.fillStyle = 'rgba(255,250,235,.6)'; g.fill(); g.strokeStyle = 'rgba(43,33,22,.35)'; g.lineWidth = 2; g.stroke();
+  const ih = st.sel ? 92 + nLines(g, TRENCH[st.sel][1], PW - 280, `31px ${FELL}`) * 38 : 150;
+  rr(g, 110, y, PW - 220, ih, 14); g.fillStyle = 'rgba(255,250,235,.6)'; g.fill(); g.strokeStyle = 'rgba(43,33,22,.35)'; g.lineWidth = 2; g.stroke();
   if (st.sel) { g.fillStyle = RED; g.font = `34px ${FELLSC}`; g.fillText(TRENCH[st.sel][0], 140, y + 52); wrap(g, TRENCH[st.sel][1], 140, y + 100, PW - 280, 38, `31px ${FELL}`); }
   else { g.fillStyle = 'rgba(43,33,22,.55)'; g.font = `italic 32px ${FELL}`; g.fillText('Tap a label on the drawing to find out more.', 140, y + 96); }
-  holoBadge(g, hot, 110, y + 200, 'Raise the trench in 3D', 'trench');
+  holoBadge(g, hot, 110, y + ih + 28, 'Raise the trench in 3D', 'trench');
 });
 newPage('owen', 'R', (g, st, hot) => {
   paper(g, 'R');
@@ -205,18 +208,18 @@ newPage('owen', 'R', (g, st, hot) => {
   g.save(); g.translate(PW / 2, y + 190); g.rotate(.012); rr(g, -370, -170, 740, 340, 8); g.fillStyle = '#fbf5e4'; g.fill(); g.strokeStyle = 'rgba(43,33,22,.5)'; g.lineWidth = 2; g.stroke();
   g.fillStyle = INK; g.font = `italic 35px ${FELL}`; const L4 = ['What passing-bells for these who die as cattle?', '— Only the monstrous anger of the guns.', 'Only the stuttering rifles’ rapid rattle', 'Can patter out their hasty orisons.'];
   L4.forEach((l, i) => g.fillText(l, -335, -90 + i * 52));
-  g.font = `600 24px ${TYPE}`; g.fillStyle = RED; g.fillText('Wilfred Owen, “Anthem for Doomed Youth” (opening lines)', -335, 140); g.restore();
-  y += 420;
+  g.font = `600 24px ${TYPE}`; g.fillStyle = RED; g.fillText('Wilfred Owen, “Anthem for Doomed Youth”', -335, 140); g.restore();
+  y += 390;
+  y = wrap(g, 'How useful is this poem to a historian studying what soldiers experienced? Tap the questions to find out more.', 110, y + 14, PW - 220, 38, `italic 29px ${FELL}`) + 4;
   const Q = [['who', 'Who wrote it?', 'Wilfred Owen, an officer in the Manchester Regiment who fought on the Western Front.'], ['when', 'When and where?', 'In 1917, while he was being treated for shell shock at Craiglockhart War Hospital near Edinburgh. It was published in 1920, after his death.'], ['fate', 'What happened to him?', 'He was killed on 4 November 1918 near Ors in France, one week before the war ended. The news reached his parents on Armistice Day.']];
   Q.forEach(([k, q, a]) => {
-    const open = st[k], h = open ? 190 : 80;
+    const open = st[k], h = open ? 92 + nLines(g, a, PW - 280, `28px ${FELL}`) * 35 : 78;
     rr(g, 110, y, PW - 220, h, 14); g.fillStyle = open ? 'rgba(138,31,20,.07)' : 'rgba(255,250,235,.6)'; g.fill(); g.strokeStyle = open ? RED : 'rgba(43,33,22,.4)'; g.lineWidth = 2.5; g.stroke();
     g.fillStyle = RED; g.font = `34px ${FELLSC}`; g.fillText(q, 140, y + 52);
-    if (open) wrap(g, a, 140, y + 100, PW - 280, 38, `30px ${FELL}`);
+    if (open) wrap(g, a, 140, y + 98, PW - 280, 35, `28px ${FELL}`);
     hot.push({ x: 110, y, w: PW - 220, h, fn: () => { st[k] = !st[k]; } });
-    y += h + 16;
+    y += h + 12;
   });
-  y += 10; wrap(g, 'Think about it: how useful is this poem to a historian studying what soldiers experienced? Think about who wrote it, when, and why.', 110, y + 20, PW - 220, 42, `italic 31px ${FELL}`);
 });
 
 // ---------- Chapter III: technology ----------
@@ -240,7 +243,7 @@ newPage('tech', 'L', (g, st, hot) => {
     if (!(k === 'gas' && st.gas)) sketch(g, k, x + cw / 2, yy + 140);
     g.textAlign = 'center'; g.fillStyle = INK; g.font = `44px ${FELL}`; g.fillText(t, x + cw / 2, yy + (k === 'gas' && st.gas ? 64 : 270)); g.fillStyle = RED; g.font = `600 26px ${TYPE}`; g.fillText(d, x + cw / 2, yy + (k === 'gas' && st.gas ? 104 : 312));
     if (holo) { g.fillStyle = HOLO; g.font = `600 26px ${TYPE}`; g.fillText('◈ tap to raise it in 3D', x + cw / 2, yy + 362); }
-    else if (st.gas) { g.textAlign = 'left'; wrap(g, 'Germany released chlorine gas at Ypres on 22 April 1915. At first soldiers had only cotton pads; by 1918 filter respirators were common.', x + 24, yy + 160, cw - 48, 34, `27px ${FELL}`); }
+    else if (st.gas) { g.textAlign = 'left'; wrap(g, 'On 22 April 1915, Germany released chlorine gas at Ypres. Soon both sides were using gas, and soldiers were given gas masks.', x + 24, yy + 160, cw - 48, 32, `27px ${FELL}`); }
     else { g.fillStyle = 'rgba(43,33,22,.55)'; g.font = `italic 26px ${FELL}`; g.fillText('tap to read', x + cw / 2, yy + 362); }
     g.textAlign = 'left';
     hot.push(holo ? { x, y: yy, w: cw, h: ch, holo } : { x, y: yy, w: cw, h: ch, fn: () => { st.gas = !st.gas; } });
@@ -292,7 +295,7 @@ newPage('timeline', 'R', (g, st, hot) => {
     const [t, rank] = EVENTS[ei], yy = y + 10 + i * 118, done = st.got.includes(rank), wrong = st.wrong === rank;
     rr(g, 110, yy, PW - 220, 100, 14); g.fillStyle = done ? 'rgba(60,110,50,.12)' : wrong ? 'rgba(138,31,20,.12)' : 'rgba(255,250,235,.65)'; g.fill(); g.strokeStyle = done ? '#3c6e32' : wrong ? RED : 'rgba(43,33,22,.4)'; g.lineWidth = 2.5; g.stroke();
     g.beginPath(); g.arc(170, yy + 50, 30, 0, 7); g.fillStyle = done ? '#3c6e32' : 'rgba(43,33,22,.1)'; g.fill(); if (done) { g.fillStyle = '#fff'; g.font = `600 32px ${TYPE}`; g.textAlign = 'center'; g.fillText(String(rank), 170, yy + 61); g.textAlign = 'left'; }
-    wrap(g, t, 220, yy + 60, PW - 380, 36, `32px ${FELL}`);
+    const tn = nLines(g, t, PW - 380, `32px ${FELL}`); wrap(g, t, 220, yy + (tn > 1 ? 42 : 61), PW - 380, 34, `32px ${FELL}`);
     if (!done) hot.push({ x: 110, y: yy, w: PW - 220, h: 100, fn: () => { if (rank === st.got.length + 1) { st.got.push(rank); st.wrong = 0; } else { st.wrong = rank; setTimeout(() => { if (st.wrong === rank) { st.wrong = 0; redraw('timeline'); } }, 700); } } });
   });
   y += 10 + 6 * 118 + 30;
@@ -543,7 +546,7 @@ function hum() { const a = actx(); if (!a) return; const o = a.createOscillator(
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const camP = new T.Vector3(1.2, 2.6, 2.6), camL = new T.Vector3(0, 0, 0);
-let last = performance.now(), clk = 0, dimK = 0;
+let last = performance.now(), clk = 0, dimK = 0, offY = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = Math.min(.25, (now - last) / 1000), dt = Math.min(.05, raw); last = now; clk += dt; U.time.value = clk;
@@ -551,12 +554,16 @@ function frame(now) {
   const dim = holoKey ? 1 : 0; dimK += (dim - dimK) * (1 - Math.pow(.02, raw)); lamp.intensity = 2.4 - 1.95 * dimK; hemi.intensity = .35 - .25 * dimK; renderer.toneMappingExposure = 1.05 - .35 * dimK;
   const portrait = innerWidth < innerHeight, open = S > 0 || turning;
   let tp, tl;
-  if (holoKey) { tp = new T.Vector3(holo.position.x, portrait ? 2.1 : 1.5, portrait ? 2.5 : 2.15); tl = new T.Vector3(holo.position.x, portrait ? .02 : .55, holo.position.z); }
+  if (holoKey) { tp = new T.Vector3(holo.position.x, portrait ? 2.2 : 1.5, portrait ? 3.1 : 2.15); tl = new T.Vector3(holo.position.x, .55, holo.position.z); }
   else if (!open) { tp = new T.Vector3(.45 + Math.sin(clk * .3) * .08, portrait ? 3.1 : 2.05, portrait ? 2.2 : 1.6); tl = new T.Vector3(.45, 0, 0); }
   else if (portrait && narrow()) { const sx = side === 'L' ? -.5 : .5; tp = new T.Vector3(sx, 2.05, .62); tl = new T.Vector3(sx, 0, .06); }
   else { tp = new T.Vector3(0, portrait ? 3.9 : 2.25, portrait ? 1.0 : .95); tl = new T.Vector3(0, 0, .04); }
   camP.lerp(tp, 1 - Math.pow(.04, dt)); camL.lerp(tl, 1 - Math.pow(.04, dt)); camera.position.copy(camP); camera.lookAt(camL);
-  camera.fov = portrait ? 50 : 38; camera.updateProjectionMatrix();
+  camera.fov = portrait ? 50 : 38;
+  // on phones, lift the hologram clear of the fact panel
+  const wantY = holoKey && innerWidth <= 760 ? ($('holo').offsetHeight + 84) / 2 - 30 : 0; offY += (wantY - offY) * (1 - Math.pow(.02, raw));
+  if (Math.abs(offY) > .5) camera.setViewOffset(innerWidth, innerHeight, 0, offY, innerWidth, innerHeight); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
   markers.forEach((m, i) => { const k = (clk * .8 + i * .3) % 1; m.scale.setScalar(1 + k * 1.6); m.material.opacity = (1 - k) * .9; });
   if (H0) {
     holoT += raw; const k = Math.min(1, holoT / 1.2), fade = Math.min(1, holoT / .4);
