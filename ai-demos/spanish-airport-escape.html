@@ -47,7 +47,7 @@ button.go{background:var(--sun);border-color:var(--sun);color:#1a1200}
 #pass span{font-size:12px;color:var(--mute);margin-right:4px}
 .st{width:38px;height:38px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);display:grid;place-items:center;font:800 17px Archivo,sans-serif;color:transparent;transition:.4s}
 .st.on{border:2px solid var(--sun);color:#1a1200;background:var(--sun);transform:rotate(-8deg)}
-#clock{background:var(--panel);border-radius:12px;padding:6px 14px;text-align:center;font:800 22px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+#clock{cursor:default;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:var(--panel);border-radius:12px;padding:6px 14px;text-align:center;font:800 22px Archivo,sans-serif;font-variant-numeric:tabular-nums}
 #clock small{display:block;font:600 11px Inter,sans-serif;color:var(--mute);letter-spacing:.1em;text-transform:uppercase}
 
 #panel{position:fixed;right:12px;top:84px;bottom:12px;width:440px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;overflow:auto;backdrop-filter:blur(8px);z-index:2}
@@ -93,6 +93,11 @@ button.go{background:var(--sun);border-color:var(--sun);color:#1a1200}
 .hint .h2{background:rgba(120,180,255,.1);border-left:3px solid #7ab4ff}
 .hint b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
 .hint i{color:#ffe08a;font-style:normal;font-weight:600}
+#pres{position:fixed;left:12px;bottom:12px;z-index:25;display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(12,18,28,.94);border:1px solid var(--sun);border-radius:14px;padding:8px 10px;max-width:calc(100% - 24px)}
+#pres b{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--sun);margin-right:4px}
+#pres button{min-height:34px;padding:4px 10px;font-size:13px}
+#pres button.on{background:var(--sun);color:#1a1200;border-color:var(--sun)}
+@media(max-width:760px){#pres{top:64px;bottom:auto}}
 #end{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(6,10,16,.2),rgba(6,10,16,.85));padding:20px}
 #end .box{max-width:520px;text-align:center}
 #end h2{font-size:clamp(44px,7vw,80px);font-weight:900}
@@ -140,6 +145,10 @@ body.intro #top,body.intro #panel,body.intro #sheet{display:none}
 <div id="panel" aria-live="polite"></div>
 <button id="sheet">Ocultar</button>
 
+<div id="pres" class="hide" role="toolbar" aria-label="Presenter controls"><b>Presenter</b>
+  <button data-lv="ks3">KS3</button><button data-lv="gcse">GCSE</button>
+  <button data-jump="0">1 Check-in</button><button data-jump="1">2 Security</button><button data-jump="2">3 Board</button><button data-jump="3">4 Tannoy</button><button data-jump="4">5 Gate</button><button data-jump="5">Take-off</button>
+  <button id="presX" aria-label="Close presenter controls">✕</button></div>
 <div id="end" class="hide"><div class="box"><h2>¡Buen viaje!</h2><p>You made the flight to Madrid.</p><div class="big" id="endTime">0:00</div><p id="endHints" style="color:var(--mute);font-size:15px;margin-top:-4px"></p><p id="endMsg"></p><button class="go" id="again">Jugar otra vez</button> <a href="index.html" style="color:var(--mute);margin-left:12px">All AI demos</a></div></div>
 
 <div id="teach" class="hide" role="dialog" aria-label="Teacher settings"><div class="box">
@@ -577,6 +586,22 @@ $('tClear').onclick = () => { try { localStorage.removeItem('ult-custom'); } cat
 document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => start(b.dataset.level));
 $('again').onclick = () => { G.done = false; takeoff = -1; $('end').classList.add('hide'); document.body.classList.add('intro'); $('title').classList.remove('hide'); };
 $('sheet').onclick = () => document.body.classList.toggle('closed');
+/* presenter cheat code: type 1552, or tap the clock three times and enter it */
+const CODE = '1552'; let typed = '', taps = 0, tapT = 0, pLevel = 'ks3';
+function openPres() { $('pres').classList.remove('hide'); document.querySelectorAll('[data-lv]').forEach(b => b.classList.toggle('on', b.dataset.lv === (G.stage >= 0 ? G.level : pLevel))); }
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || !/^\d$/.test(e.key)) return; typed = (typed + e.key).slice(-4); if (typed === CODE) { typed = ''; openPres(); } });
+$('clock').addEventListener('pointerup', () => { const now = Date.now(); taps = now - tapT < 1500 ? taps + 1 : 1; tapT = now; if (taps >= 3) { taps = 0; const v = prompt('Presenter code'); if (v && v.trim() === CODE) openPres(); } });
+$('presX').onclick = () => $('pres').classList.add('hide');
+document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { pLevel = b.dataset.lv; document.querySelectorAll('[data-lv]').forEach(x => x.classList.toggle('on', x === b)); if (G.stage >= 0 && !G.done) jump(Math.min(G.stage, 4)); });
+function jump(i) {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  $('end').classList.add('hide'); takeoff = -1;
+  start(pLevel);
+  const all = [4, L[pLevel].items.filter(x => x[2]).length, 9, 7];
+  G.digits = all.slice(0, Math.min(i, 4)); stampSet();
+  if (i >= 5) { G.digits = all.slice(); stampSet(); G.stage = 4; goto(4); board_(); } else stage(i);
+}
+document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => jump(+b.dataset.jump));
 
 /* ============ loop ============ */
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 62 : 48; camera.updateProjectionMatrix(); }
