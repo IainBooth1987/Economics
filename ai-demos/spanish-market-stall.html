@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El mercado · Spanish speaking market stall</title>
+<meta name="claude:search" content="A 3D Spanish market stall for KS3 and GCSE speaking practice. Students read an English shopping list, order aloud in Spanish using the microphone, hear the stallholder reply in Spanish, then listen to the total and pay with euro coins and notes. Includes hints, a typing fallback and presenter controls.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fbf6ee;--mute:#c4b8a6;--panel:rgba(30,20,14,.9);--line:rgba(251,246,238,.15);--acc:#ff6b3d;--gold:#ffc53d;--ok:#5ad68f;--no:#ff8a80}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#1a120c;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.05}
+button,input{font:600 15px Inter,system-ui,sans-serif;color:var(--ink)}
+button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--gold)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.go{background:var(--gold);border-color:var(--gold);color:#241800}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#1a120c;z-index:30;color:var(--mute);transition:opacity 1s}
+#loading.fade{opacity:0;pointer-events:none}
+#title{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end;padding:6vh 6vw;background:linear-gradient(0deg,rgba(20,12,6,.95) 0%,rgba(20,12,6,.55) 45%,rgba(20,12,6,0) 75%);overflow:auto}
+#title .back{position:absolute;top:18px;left:22px;color:var(--mute);font-size:13px}
+.kick{color:var(--gold);font:700 13px Inter,sans-serif;letter-spacing:.24em;text-transform:uppercase;margin:0 0 12px;animation:rise 1.2s .2s both}
+#title h1{font-weight:900;font-size:clamp(54px,10vw,140px);letter-spacing:-.02em;animation:rise 1.4s .4s both}
+#title .lede{max-width:640px;font-size:17px;color:#efe4d4;margin:14px 0 0;animation:rise 1.4s .6s both}
+.levels{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px;animation:rise 1.4s .8s both}
+.lvl{min-width:230px;text-align:left;padding:14px 18px;border-radius:14px;background:rgba(40,26,16,.82);backdrop-filter:blur(6px)}
+.lvl b{display:block;font:800 22px Archivo,sans-serif}
+.lvl small{color:var(--mute);font-weight:400}
+.lvl.main{border-color:var(--gold);box-shadow:0 0 30px rgba(255,197,61,.2)}
+.note{color:var(--mute);font-size:13.5px;margin-top:14px;animation:rise 1.4s 1s both}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+body.intro #top,body.intro #panel,body.intro #sheet,body.ended #panel,body.ended #sheet{display:none}
+#top{position:fixed;left:12px;right:12px;top:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;z-index:3;pointer-events:none}
+#top>*{pointer-events:auto}
+.brand{background:var(--panel);border-radius:12px;padding:8px 14px}
+.brand h1{font-size:19px}
+.brand a{color:var(--gold);font-size:12.5px}
+#cust{background:var(--panel);border-radius:12px;padding:6px 14px;text-align:center;font-weight:700;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#cust small{display:block;color:var(--mute);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+#panel{position:fixed;right:12px;top:84px;bottom:12px;width:430px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;overflow:auto;backdrop-filter:blur(8px);z-index:2;display:flex;flex-direction:column;gap:10px}
+.list{background:#fff8e6;color:#2e2112;border-radius:10px;padding:10px 14px;transform:rotate(-.6deg);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.list h3{font:800 14px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#a0522d;margin-bottom:4px}
+.list li{list-style:none;display:flex;gap:8px;align-items:center;font:600 17px Inter,sans-serif;margin:3px 0}
+.list ul{margin:0;padding:0}
+.list li .bx{width:18px;height:18px;border:2px solid #a0522d;border-radius:4px;display:grid;place-items:center;font-size:13px;flex:none}
+.list li.done{text-decoration:line-through;opacity:.55}
+.list li.done .bx{background:#5a9a3a;border-color:#5a9a3a;color:#fff}
+.chat{display:flex;flex-direction:column;gap:8px}
+.b{border-radius:14px;padding:10px 12px;font-size:16px;max-width:92%;position:relative}
+.b small{display:block;font-size:11.5px;opacity:.7;margin-bottom:1px}
+.b.them{background:#fff;color:#2a1c10;border-bottom-left-radius:4px;align-self:flex-start;padding-right:46px}
+.b.them button{position:absolute;right:6px;top:6px;min-height:30px;padding:2px 9px;background:#f3ece1;color:#2a1c10;border:0;font-size:13px}
+.b.me{background:rgba(255,197,61,.16);border:1px solid rgba(255,197,61,.45);align-self:flex-end;border-bottom-right-radius:4px}
+.b.me.live{opacity:.75;font-style:italic}
+.mic{display:flex;gap:10px;align-items:center}
+#micB{flex:1;min-height:60px;font-size:18px;border-radius:999px;background:var(--acc);border-color:var(--acc);color:#fff;display:flex;gap:10px;align-items:center;justify-content:center}
+#micB.on{background:#c4302b;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(255,107,61,.2)}}
+.type{display:flex;gap:6px}
+.type input{flex:1;min-height:42px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);padding:6px 12px}
+.type button{min-height:42px}
+.msg{font-size:14px;color:var(--mute);min-height:20px}
+.msg.no{color:var(--no)}.msg.ok{color:var(--ok)}
+.hbtn{align-self:flex-start;background:none;border:1px dashed rgba(255,197,61,.55);color:#ffe08a;min-height:36px;font-size:14px}
+.hbtn small{color:var(--mute);font-weight:400;margin-left:4px}
+.hint{font-size:14.5px;background:rgba(255,197,61,.1);border-left:3px solid var(--gold);border-radius:8px;padding:8px 10px}
+.hint b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.money{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.money button{min-height:56px;font:800 17px Archivo,sans-serif;display:flex;align-items:center;justify-content:center}
+.coin{border-radius:999px!important;background:radial-gradient(circle at 35% 30%,#ffe9a6,#d9a33a 60%,#9a6a18)!important;color:#3a2600!important;border:0!important;aspect-ratio:1;min-height:0!important;width:62px;justify-self:center}
+.coin.cu{background:radial-gradient(circle at 35% 30%,#ffd1b0,#c2703c 60%,#7a3c16)!important}
+.coin.bi{background:radial-gradient(circle at 35% 30%,#f2f2f2 30%,#d9a33a 32%,#b38220 60%)!important}
+.note5{background:linear-gradient(135deg,#c9c9c2,#8f9a8a)!important;color:#222!important}
+.note10{background:linear-gradient(135deg,#f0a8a0,#c46a5a)!important;color:#2a0c06!important}
+.note20{background:linear-gradient(135deg,#a8c8f0,#5a84c4)!important;color:#061a36!important}
+.tray{min-height:48px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(0,0,0,.25);border:1px dashed var(--line);border-radius:12px;padding:6px 8px}
+.tray span{font:800 13px Archivo,sans-serif;background:rgba(255,255,255,.12);border-radius:999px;padding:4px 9px;cursor:pointer}
+.tray em{color:var(--mute);font-style:normal;font-size:13px}
+.sum{display:flex;justify-content:space-between;align-items:center}
+.sum b{font:800 24px Archivo,sans-serif}
+#end{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(20,12,6,.3),rgba(20,12,6,.9));padding:20px}
+#end .box{max-width:560px;text-align:center}
+#end h2{font-size:clamp(44px,7vw,84px);font-weight:900}
+#end ul{list-style:none;padding:0;margin:18px 0;display:grid;gap:8px;text-align:left}
+#end li{background:rgba(255,255,255,.07);border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;gap:12px}
+#end li b{color:var(--gold)}
+#pres{position:fixed;left:12px;bottom:12px;z-index:25;display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(30,20,14,.95);border:1px solid var(--gold);border-radius:14px;padding:8px 10px;max-width:calc(100% - 24px)}
+#pres b{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-right:4px}
+#pres button{min-height:34px;padding:4px 10px;font-size:13px}
+#pres button.on{background:var(--gold);color:#241800;border-color:var(--gold)}
+#sheet{display:none}
+@media(max-width:760px){
+  .brand{display:none}
+  #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:58vh;border-radius:18px 18px 0 0;padding:12px 14px;gap:8px}
+  body.closed #panel{display:none}
+  #sheet{display:block;position:fixed;right:10px;top:12px;z-index:4;background:var(--panel);border-radius:999px;min-height:34px;padding:4px 14px;font-size:13px}
+  #title{padding:20px}.levels{flex-direction:column}.lvl{min-width:0}
+  #pres{top:60px;bottom:auto}
+  .coin{width:52px}
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body class="intro">
+<canvas id="view" aria-label="3D Spanish market stall"></canvas>
+<div id="loading">Montando el puesto…</div>
+<section id="title">
+  <a class="back" href="index.html">← All AI demos</a>
+  <p class="kick">Spanish speaking · KS3 and GCSE</p>
+  <h1>El mercado</h1>
+  <p class="lede">You have a shopping list in English. Order from the stallholder out loud in Spanish. She listens, answers you in Spanish, then tells you the total. Listen carefully and pay with the right coins.</p>
+  <div class="levels">
+    <button class="lvl main" data-level="ks3"><b>KS3</b><small>Kilos and loaves, whole-euro prices</small></button>
+    <button class="lvl" data-level="gcse"><b>GCSE</b><small>Halves, dozens and grams, prices with cents</small></button>
+  </div>
+  <p class="note">Works best in Chrome or Edge with the microphone allowed. You can type instead if speaking is not possible.</p>
+</section>
+<div id="top">
+  <div class="brand"><h1>El mercado</h1><a href="index.html">All AI demos</a></div>
+  <div id="cust"><small>Cliente</small><span id="custN">1 / 3</span></div>
+</div>
+<div id="panel" aria-live="polite"></div>
+<button id="sheet">Ocultar</button>
+<div id="end" class="hide"><div class="box"><h2>¡Hasta mañana!</h2><p style="color:#efe4d4">The stall is closing. Here is how you did.</p><ul id="endList"></ul><button class="go" id="again">Jugar otra vez</button> <a href="index.html" style="color:var(--mute);margin-left:12px">All AI demos</a></div></div>
+<div id="pres" class="hide" role="toolbar" aria-label="Presenter controls"><b>Presenter</b><button data-lv="ks3">KS3</button><button data-lv="gcse">GCSE</button><button id="pSay">Say it for me</button><button id="pPay">Skip to paying</button><button id="pNext">Next customer</button><button id="pX" aria-label="Close presenter controls">✕</button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+if (!window.THREE) { $('loading').textContent = 'This needs an internet connection to load the 3D engine.'; throw new Error('no three'); }
+const T = THREE, C = h => new T.Color(h).convertSRGBToLinear();
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* ============ products and levels ============ */
+// price in cents per unit; unit is kilo, docena or barra
+const P = {
+  tomates: { es: 'tomates', unit: 'kilo', col: '#d8321e' }, manzanas: { es: 'manzanas', unit: 'kilo', col: '#8cc63e' }, naranjas: { es: 'naranjas', unit: 'kilo', col: '#f28a12' },
+  platanos: { es: 'plátanos', unit: 'kilo', col: '#f3d23a' }, patatas: { es: 'patatas', unit: 'kilo', col: '#b08350' }, fresas: { es: 'fresas', unit: 'kilo', col: '#e0203a' },
+  pan: { es: 'pan', unit: 'barra', col: '#d49a4a' }, huevos: { es: 'huevos', unit: 'docena', col: '#f4eee2' }, queso: { es: 'queso', unit: 'kilo', col: '#f2c84a' }
+};
+const LV = {
+  ks3: { price: { tomates: 200, manzanas: 300, naranjas: 200, platanos: 200, patatas: 100, fresas: 400, pan: 100, huevos: 300, queso: 800 }, per: 2,
+    pool: [['tomates', 1, '1 kg of tomatoes'], ['patatas', 2, '2 kg of potatoes'], ['manzanas', 1, '1 kg of apples'], ['pan', 1, '1 loaf of bread'], ['huevos', 1, '12 eggs'], ['naranjas', 1, '1 kg of oranges'], ['fresas', 1, '1 kg of strawberries'], ['pan', 2, '2 loaves of bread'], ['naranjas', 2, '2 kg of oranges']],
+    hello: '¡Hola! ¿Qué quieres?', sorry: 'Perdona, no te he entendido. ¿Puedes repetir?', rate: .85 },
+  gcse: { price: { tomates: 240, manzanas: 280, naranjas: 190, platanos: 175, patatas: 120, fresas: 450, pan: 120, huevos: 320, queso: 1200 }, per: 3,
+    pool: [['queso', .5, '½ kg of cheese'], ['tomates', 1.5, '1½ kg of tomatoes'], ['pan', 2, '2 loaves of bread'], ['huevos', .5, '6 eggs'], ['naranjas', 2, '2 kg of oranges'], ['fresas', .5, '500 g of strawberries'], ['platanos', 1, '1 kg of bananas'], ['manzanas', 1.5, '1½ kg of apples']],
+    hello: '¡Buenos días! ¿Qué le pongo?', sorry: 'Perdone, no le he entendido. ¿Puede repetir?', rate: .95 }
+};
+const UNIT_ES = { kilo: ['kilo', 'kilos'], docena: ['docena', 'docenas'], barra: ['barra', 'barras'] };
+function qtyEs(n, unit) { // e.g. "medio kilo", "un kilo y medio", "dos barras"
+  const fem = unit !== 'kilo', one = fem ? 'una' : 'un', half = fem ? 'media' : 'medio';
+  if (n === .5) return `${half} ${unit}`;
+  if (n === 1.5) return `${one} ${unit} y ${half}`;
+  if (n === 1) return `${one} ${unit}`;
+  return `${['', '', 'dos', 'tres', 'cuatro'][n]} ${UNIT_ES[unit][1]}`;
+}
+const orderEs = (it, n) => `${qtyEs(n, P[it].unit)} de ${P[it].es}`;
+const W1 = ['cero', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+const TENS = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+function numEs(n, masc1 = true) { if (n < 30) { const w = W1[n]; return masc1 ? w : w.replace(/^un$/, 'uno').replace(/veintiún$/, 'veintiuno'); } const t = Math.floor(n / 10), u = n % 10; return TENS[t] + (u ? ' y ' + (u === 1 ? (masc1 ? 'un' : 'uno') : W1[u]) : ''); }
+function priceEs(c) { const e = Math.floor(c / 100), ct = c % 100; const eu = e === 1 ? 'un euro' : `${numEs(e)} euros`; return ct ? (e ? `${eu} con ${numEs(ct, false)}` : `${numEs(ct, false)} céntimos`) : eu; }
+const euro = c => (c / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €';
+
+/* ============ understanding what was said ============ */
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(\d)[.,](\d)/g, '$1.$2').replace(/[¿?¡!,;:]|\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+const ITEM_RX = [['tomates', /\btomat/], ['manzanas', /\bmanzan/], ['naranjas', /\bnaranj/], ['platanos', /\b(platan|banan)/], ['patatas', /\b(patat|papas?\b)/], ['fresas', /\bfres/], ['huevos', /\bhuevo/], ['queso', /\bques/], ['pan', /\b(pan|panes|barras?)\b/]];
+const NUMW = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, doce: 12, medio: .5, media: .5 };
+function parse(text) {
+  const s = norm(text), out = { raw: s, please: /por favor/.test(s), no: /^(no\b|nada\b)|\bnada mas\b|\bno,? gracias\b|\beso es todo\b/.test(s) };
+  for (const [k, rx] of ITEM_RX) if (rx.test(s)) { out.item = k; break; }
+  if (!out.item) return out;
+  const unit = P[out.item].unit;
+  const numBefore = w => { const toks = s.split(' '), i = toks.findIndex(t => w.test(t)); if (i < 0) return null; for (let j = i - 1; j >= Math.max(0, i - 2); j--) { const t = toks[j]; if (NUMW[t] != null) return NUMW[t]; if (/^\d+([.,]\d+)?$/.test(t)) return parseFloat(t.replace(',', '.')); } return null; };
+  if (/\b(500|quinientos) ?(g|gr|gramos)\b/.test(s)) { out.n = .5; return out; }
+  if (/\b(1000|mil) ?(g|gr|gramos)\b/.test(s)) { out.n = 1; return out; }
+  if (/\bkilo y medio\b|\b1[.,]5 ?(kg|kilos?)\b/.test(s)) { out.n = 1.5; return out; }
+  if (/\bmedia docena\b/.test(s)) { out.n = .5; return out; }
+  if (/\bmedio kilo\b/.test(s)) { out.n = .5; return out; }
+  if (unit === 'kilo') { const n = numBefore(/^(kilos?|kg|kilogramos?)$/); if (n != null) out.n = n; else if (/\b(kilo|kg)\b/.test(s)) out.n = 1; }
+  if (unit === 'docena') { const n = numBefore(/^docenas?$/); if (n != null) out.n = n; else if (/\bdocena\b/.test(s)) out.n = 1; else { const h = numBefore(/^huevos?$/); if (h != null) out.n = h / 12; } }
+  if (unit === 'barra') { const n = numBefore(/^(barras?|panes|pan)$/); if (n != null) out.n = n; else if (/\bbarra\b/.test(s)) out.n = 1; }
+  return out;
+}
+
+/* ============ scene ============ */
+const canvas = $('view');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const PR = Math.min(devicePixelRatio, innerWidth < 760 ? 1.5 : 1.75);
+renderer.setPixelRatio(PR); renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+const scene = new T.Scene(); scene.background = C('#9fcdf0'); scene.fog = new T.Fog(0xcfe0ee, 18, 60);
+const camera = new T.PerspectiveCamera(42, 1, .05, 200);
+scene.add(new T.HemisphereLight(0xfff4e0, 0x8a6a4a, .75));
+const sun = new T.DirectionalLight(0xfff0d6, 1.7); sun.position.set(6, 12, 8); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -4, near: 1, far: 40 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.radius = 3;
+scene.add(sun);
+const std = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: C(c), roughness: .65 }, o));
+function tex(draw, w = 256, h = 256, rep = [1, 1]) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = 8; return t; }
+function add(m, x = 0, y = 0, z = 0, p = scene) { m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; }
+const box = (w, h, d, mat, x, y, z, p) => add(new T.Mesh(new T.BoxGeometry(w, h, d), mat), x, y, z, p);
+// cobbles
+const cob = tex((g, w, h) => { g.fillStyle = '#8d8173'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 20) for (let x = (y / 20) % 2 * 14; x < w; x += 28) { g.fillStyle = `hsl(30,${10 + Math.random() * 10}%,${52 + Math.random() * 14}%)`; g.beginPath(); g.ellipse(x + 14, y + 10, 12, 8, 0, 0, 7); g.fill(); } }, 256, 256, [16, 16]);
+const ground = add(new T.Mesh(new T.PlaneGeometry(80, 80), new T.MeshStandardMaterial({ map: cob, roughness: .9 }))); ground.rotation.x = -Math.PI / 2;
+// facades behind the market
+const facTex = (wall) => tex((g, w, h) => { g.fillStyle = wall; g.fillRect(0, 0, w, h); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const x = 30 + c * 76, y = 30 + r * 76; g.fillStyle = '#3a4a5a'; g.fillRect(x, y, 40, 56); g.fillStyle = '#2f6a3a'; g.fillRect(x - 8, y, 7, 56); g.fillRect(x + 41, y, 7, 56); g.fillStyle = '#3a2a1a'; g.fillRect(x - 10, y + 56, 60, 5); } }, 256, 256);
+['#f1e4c8', '#e9b67a', '#f4efe4', '#d98c62', '#efd7a0', '#e8d2bd'].forEach((c, i) => { const w = 5 + (i % 2), h = 7 + (i % 3) * 1.4; box(w, h, 2, new T.MeshStandardMaterial({ map: facTex(c), roughness: .9 }), -14 + i * 5.6, h / 2, -9); box(w + .3, .3, 2.3, std('#7a4a2a'), -14 + i * 5.6, h, -8.9); });
+// background stalls
+function awningTex(a, b) { return tex((g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? a : b; g.fillRect(i * w / 8, 0, w / 8, h); } g.fillStyle = a; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(i * w / 8 + w / 16, h, w / 16, Math.PI, 0); g.fill(); } }, 256, 128); }
+[[-6.5, -4, '#2a6fd0'], [6.5, -4.5, '#2f9a4a'], [-10, -1.5, '#e0a020'], [10, -2, '#8a3ab0']].forEach(([x, z, c]) => {
+  box(2.8, .9, 1.2, std('#8a5a30'), x, .45, z); for (const dx of [-1.3, 1.3]) box(.08, 2.2, .08, std('#5a3a20'), x + dx, 1.1, z + .5);
+  const aw = add(new T.Mesh(new T.PlaneGeometry(3.2, 1.6), new T.MeshStandardMaterial({ map: awningTex(c, '#f6f0e4'), side: T.DoubleSide })), x, 2.2, z + .2); aw.rotation.x = -1.1;
+  for (let k = 0; k < 10; k++) add(new T.Mesh(new T.SphereGeometry(.12, 10, 8), std(['#d8321e', '#f28a12', '#8cc63e', '#f3d23a'][k % 4])), x - 1 + k * .22, 1.0, z + Math.random() * .3);
+});
+// bunting
+for (let s = 0; s < 3; s++) { const y = 3.4 + s * .25, z = -2 - s * 2.2; for (let i = 0; i < 22; i++) { const f = add(new T.Mesh(new T.ConeGeometry(.16, .34, 3), std(['#e0402a', '#f3c020', '#2a6fd0', '#2f9a4a'][i % 4])), -6 + i * .56, y - Math.sin(i / 21 * Math.PI) * .5, z); f.rotation.x = Math.PI; f.castShadow = false; } }
+
+/* ---- our stall ---- */
+const wood = tex((g, w, h) => { g.fillStyle = '#9a6536'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(60,30,10,${.1 + Math.random() * .2})`; g.beginPath(); const y = Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(w / 3, y + 8, w / 2, y - 8, w, y); g.stroke(); } for (let y = 0; y < h; y += 42) { g.fillStyle = 'rgba(40,20,5,.5)'; g.fillRect(0, y, w, 2); } }, 256, 256, [2, 1]);
+const woodM = new T.MeshStandardMaterial({ map: wood, roughness: .75 });
+box(3.6, .95, 1.1, woodM, 0, .475, 0);
+box(3.8, .08, 1.3, woodM, 0, .99, 0);
+for (const x of [-1.85, 1.85]) for (const z of [-.6, .55]) box(.1, 3.0, .1, std('#5a3a20'), x, 1.35, z);
+const awn = add(new T.Mesh(new T.PlaneGeometry(4.2, 1.9), new T.MeshStandardMaterial({ map: awningTex('#d8321e', '#fbf3e6'), side: T.DoubleSide, roughness: .8 })), 0, 2.85, .3); awn.rotation.x = -1.15;
+const signT = tex((g, w, h) => { g.fillStyle = '#2a1a10'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f3c020'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#fbf3e6'; g.font = '900 72px Archivo, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Frutas Carmen', w / 2, h / 2 + 4); }, 768, 160);
+add(new T.Mesh(new T.PlaneGeometry(2.6, .54), new T.MeshStandardMaterial({ map: signT, roughness: .7 })), 0, 3.3, .98);
+box(3.8, .5, .6, woodM, 0, 1.2, -.35); // back shelf
+// produce crates
+const crates = {};
+function crate(key, x, z, y = 1.03, tilt = .28) {
+  const g = new T.Group(); g.position.set(x, y, z); g.rotation.x = tilt; scene.add(g);
+  box(.78, .16, .5, std('#b98a52'), 0, .08, 0, g);
+  const p = P[key], m = std(p.col, { roughness: key === 'huevos' ? .5 : .45 });
+  let geo = new T.SphereGeometry(.07, 12, 10), n = 22, sc = [1, 1, 1];
+  if (key === 'platanos') { geo = T.CapsuleGeometry ? new T.CapsuleGeometry(.04, .22, 4, 8) : new T.CylinderGeometry(.045, .04, .26, 10); n = 10; }
+  if (key === 'patatas') sc = [1.2, .8, .9];
+  if (key === 'huevos') { sc = [.8, 1.05, .8]; n = 12; }
+  if (key === 'fresas') { geo = new T.ConeGeometry(.045, .09, 10); n = 34; }
+  if (key === 'pan') { geo = new T.CylinderGeometry(.06, .06, .5, 14); geo.rotateZ(Math.PI / 2); n = 4; }
+  if (key === 'queso') { geo = new T.CylinderGeometry(.16, .16, .11, 24); n = 3; }
+  const im = new T.InstancedMesh(geo, m, n); im.castShadow = true; im.receiveShadow = true;
+  const d = new T.Object3D();
+  for (let i = 0; i < n; i++) {
+    if (key === 'pan') d.position.set(0, .2, -.18 + i * .12);
+    else if (key === 'queso') d.position.set(-.22 + i * .22, .22, 0);
+    else if (key === 'huevos') d.position.set(-.27 + (i % 6) * .108, .21, -.07 + Math.floor(i / 6) * .14);
+    else d.position.set((Math.random() - .5) * .66, .2 + Math.random() * .08, (Math.random() - .5) * .4);
+    d.rotation.set(Math.random() * (key === 'pan' || key === 'queso' || key === 'huevos' ? .1 : 3), Math.random() * 3, key === 'platanos' ? 1.3 + Math.random() * .4 : Math.random() * .2);
+    d.scale.set(...sc); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+  }
+  g.add(im);
+  if (key === 'huevos') box(.72, .05, .32, std('#c9b48a'), 0, .17, 0, g);
+  // chalk price tag
+  const tagT = tex((gg, w, h) => { gg.fillStyle = '#1e241e'; gg.fillRect(0, 0, w, h); gg.fillStyle = '#ffffff'; gg.textAlign = 'center'; gg.font = '800 44px Archivo, Arial'; gg.fillText(P[key].es[0].toUpperCase() + P[key].es.slice(1), w / 2, 60); gg.fillStyle = '#ffe08a'; gg.font = '800 50px Archivo, Arial'; gg.fillText('', w / 2, 122); }, 256, 150);
+  const tag = add(new T.Mesh(new T.PlaneGeometry(.36, .21), new T.MeshStandardMaterial({ map: tagT, roughness: .9 })), 0, .33, .27, g); tag.rotation.x = -tilt + .1;
+  crates[key] = { g, tag, tagT };
+}
+[['tomates', -1.35, .2], ['naranjas', -.45, .2], ['manzanas', .45, .2], ['fresas', 1.35, .2], ['patatas', -1.35, -.35, 1.5, .1], ['platanos', -.45, -.35, 1.5, .1], ['huevos', .45, -.35, 1.5, .1], ['pan', 1.35, -.35, 1.5, .1]].forEach(a => crate(...a));
+crate('queso', 0, .55, 1.0, .05); crates.queso.g.position.set(2.45, .95, .15); crates.queso.g.scale.setScalar(.9);
+box(.9, .95, .9, woodM, 2.45, .47, .15); // cheese table
+function setTags(lv) {
+  for (const k in crates) { const c = crates[k], cv = c.tagT.image, g = cv.getContext('2d'); g.fillStyle = '#1e241e'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '800 42px Archivo, Arial'; g.fillText(P[k].es[0].toUpperCase() + P[k].es.slice(1), cv.width / 2, 56);
+    g.fillStyle = '#ffe08a'; g.font = '800 40px Archivo, Arial'; g.fillText(`${euro(LV[lv].price[k])}/${{ kilo: 'kg', docena: 'doc.', barra: 'barra' }[P[k].unit]}`, cv.width / 2, 116); c.tagT.needsUpdate = true; }
+}
+// the stallholder, Carmen
+const carmen = new T.Group(); scene.add(carmen); carmen.position.set(.35, .16, -1.0);
+add(new T.Mesh(new T.CylinderGeometry(.24, .22, 1, 12), std('#2b3442')), 0, .5, 0, carmen);
+add(new T.Mesh(new T.CylinderGeometry(.33, .27, .85, 14), std('#c2453b')), 0, 1.42, 0, carmen);
+add(new T.Mesh(new T.CylinderGeometry(.34, .3, .6, 14, 1, true, -1, 2), std('#f4efe4', { side: T.DoubleSide })), 0, 1.3, .01, carmen);
+const headG = new T.Group(); carmen.add(headG); headG.position.y = 2.08;
+add(new T.Mesh(new T.SphereGeometry(.23, 20, 16), std('#d9a27e')), 0, 0, 0, headG);
+add(new T.Mesh(new T.SphereGeometry(.245, 20, 16, 0, Math.PI * 2, 0, Math.PI * .55), std('#2a1a12')), 0, .03, -.02, headG);
+add(new T.Mesh(new T.SphereGeometry(.12, 12, 10), std('#2a1a12')), 0, .12, -.2, headG);
+for (const x of [-.08, .08]) add(new T.Mesh(new T.SphereGeometry(.028, 10, 8), std('#1a1a1a')), x, .03, .21, headG);
+const mouth = add(new T.Mesh(new T.SphereGeometry(.045, 12, 8), std('#8a2a2a')), 0, -.09, .2, headG); mouth.scale.set(1.3, .35, .5);
+for (const s of [-1, 1]) { const arm = add(new T.Mesh(new T.CylinderGeometry(.08, .07, .7, 10), std('#c2453b')), s * .38, 1.45, .05, carmen); arm.rotation.z = s * .25; }
+// the customer's basket
+const basket = new T.Group(); scene.add(basket);
+{ const bt = tex((g, w, h) => { g.fillStyle = '#b68a4e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7a5428'; g.lineWidth = 3; for (let i = 0; i < w; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 20, h); g.stroke(); g.beginPath(); g.moveTo(i + 20, 0); g.lineTo(i, h); g.stroke(); } }, 128, 128, [4, 1]);
+  const b = add(new T.Mesh(new T.CylinderGeometry(.36, .28, .3, 24, 1, true), new T.MeshStandardMaterial({ map: bt, side: T.DoubleSide, roughness: .9 })), 0, 0, 0, basket);
+  add(new T.Mesh(new T.CircleGeometry(.28, 24), new T.MeshStandardMaterial({ map: bt })), 0, -.149, 0, basket).rotation.x = -Math.PI / 2;
+  const h = add(new T.Mesh(new T.TorusGeometry(.34, .025, 8, 30, Math.PI), std('#7a5428')), 0, .15, 0, basket); }
+basket.position.set(-1.25, 1.2, 1.25);
+const inBasket = [];
+function dropInBasket(key) {
+  const p = P[key], n = key === 'pan' ? 1 : key === 'queso' ? 1 : 4;
+  for (let i = 0; i < n; i++) {
+    let geo = new T.SphereGeometry(.06, 10, 8); if (key === 'pan') { geo = new T.CylinderGeometry(.05, .05, .42, 12); geo.rotateZ(1.2); } if (key === 'queso') { geo = new T.CylinderGeometry(.11, .11, .08, 18, 1, false, 0, 5.4); }
+    const m = add(new T.Mesh(geo, std(p.col)), (Math.random() - .5) * .3, .9 + i * .12, (Math.random() - .5) * .25, basket);
+    m.userData = { vy: 0, floor: -.05 + inBasket.length * .006 }; inBasket.push(m);
+  }
+}
+
+/* ============ camera ============ */
+const CAMP = new T.Vector3(0, 1.95, 3.9), LOOK = new T.Vector3(0, 1.6, 0);
+let orbit = 0;
+
+/* ============ game state ============ */
+const G = { lv: 'ks3', cust: 0, list: [], phase: 'idle', stats: { orders: 0, first: 0, please: 0, pays: 0, payFirst: 0, hints: 0 }, tries: 0, tray: [], total: 0 };
+const panel = $('panel');
+let chatLog = [];
+function say(txt, who = 'them', speakIt = true) { chatLog.push([who, txt]); if (chatLog.length > 3) chatLog.shift(); renderChat(); if (who === 'them' && speakIt) speak(txt); }
+function renderChat() { const c = $('chat'); if (!c) return; c.innerHTML = chatLog.map(([w, t], i) => w === 'them' ? `<div class="b them"><small>Carmen</small>${esc(t)}<button data-rep="${i}" aria-label="Listen again">🔊</button></div>` : `<div class="b me"><small>Tú</small>${esc(t)}</div>`).join('') + `<div class="b me live hide" id="live"></div>`; c.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => speak(chatLog[+b.dataset.rep][1])); }
+function start(lv) {
+  G.lv = lv; G.cust = 0; G.stats = { orders: 0, first: 0, please: 0, pays: 0, payFirst: 0, hints: 0 }; setTags(lv);
+  document.body.classList.remove('intro', 'ended'); $('title').classList.add('hide'); $('end').classList.add('hide');
+  nextCustomer();
+}
+function nextCustomer() {
+  G.cust++; if (G.cust > 3) return finish();
+  $('custN').textContent = `${G.cust} / 3`;
+  inBasket.splice(0).forEach(m => basket.remove(m));
+  const pool = shuffle(LV[G.lv].pool), list = []; for (const it of pool) { if (!list.some(l => l[0] === it[0])) list.push(it); if (list.length === LV[G.lv].per) break; }
+  G.list = list.map(([item, n, en]) => ({ item, n, en, done: false })); G.phase = 'order'; G.tries = 0; G.tray = []; chatLog = [];
+  G.total = G.list.reduce((s, l) => s + Math.round(l.n * LV[G.lv].price[l.item]), 0);
+  draw(); setTimeout(() => say(LV[G.lv].hello), 500);
+}
+function draw() {
+  const pay = G.phase === 'pay';
+  panel.innerHTML = `<div class="list"><h3>Tu lista · shopping list</h3><ul>${G.list.map(l => `<li class="${l.done ? 'done' : ''}"><span class="bx">${l.done ? '✓' : ''}</span>${esc(l.en)}</li>`).join('')}</ul></div>
+    <div class="chat" id="chat"></div>
+    ${pay ? payHTML() : `<div class="mic"><button id="micB">🎤 <span id="micT">Pulsa y habla</span></button></div>
+    <div class="type"><input id="typeI" placeholder="…o escríbelo aquí" aria-label="Type your answer in Spanish" autocomplete="off"><button id="typeB">Enviar</button></div>`}
+    <div class="msg" id="msg"></div><div id="hints"></div><button class="hbtn" id="hintB">💡 Pista <small>${pay ? 'what did she say?' : 'what should I say?'}</small></button>`;
+  renderChat();
+  if (!pay) { $('micB').onclick = listen; $('typeB').onclick = () => { const v = $('typeI').value.trim(); if (v) { $('typeI').value = ''; handle([v]); } }; $('typeI').onkeydown = e => { if (e.key === 'Enter') $('typeB').click(); }; if (!SR) { $('micT').textContent = 'Microphone not available here'; $('micB').disabled = true; } }
+  else wirePay();
+  let hn = 0; $('hintB').onclick = () => {
+    const h = hintFor(); if (hn >= h.length) return; G.stats.hints++;
+    $('hints').innerHTML += `<div class="hint"><b>Pista ${hn + 1}</b>${h[hn]}</div>`; hn++; if (hn >= h.length) { $('hintB').disabled = true; $('hintB').textContent = 'No more hints'; }
+  };
+}
+function hintFor() {
+  if (G.phase === 'pay') return [`She said: <i>“Son ${esc(priceEs(G.total))}.”</i>`, `That is <b>${euro(G.total)}</b>.`];
+  if (G.phase === 'more') return ['She asked <i>¿Algo más?</i> (anything else?). You have everything, so say no politely.', 'Say: <b>“No, nada más, gracias.”</b>'];
+  const l = G.list.find(x => !x.done);
+  return [`Start with <b>Quiero…</b> (I want…), then the amount and the food. Kilo = <i>kilo</i>, a dozen = <i>una docena</i>, a loaf = <i>una barra</i>, half = <i>medio / media</i>.`, `Say: <b>“Quiero ${esc(orderEs(l.item, l.n))}, por favor.”</b>`];
+}
+function msg(t, cls = '') { const m = $('msg'); if (m) { m.className = 'msg ' + cls; m.textContent = t; } }
+
+/* ---- the conversation ---- */
+function handle(alts) {
+  stopListen();
+  const heard = alts[0]; say(heard, 'me', false);
+  if (G.phase === 'order' || G.phase === 'more') {
+    let best = null;
+    for (const a of alts) { const p = parse(a); if (p.item || p.no) { best = p; break; } }
+    best = best || parse(heard);
+    if (best.please) G.stats.please++;
+    const remaining = G.list.filter(l => !l.done);
+    if (best.item) {
+      const l = remaining.find(x => x.item === best.item), had = G.list.find(x => x.item === best.item && x.done);
+      if (had) { G.tries++; return say('Eso ya lo tienes. ¿Algo más?'); }
+      if (!l) { G.tries++; return say(G.lv === 'ks3' ? 'Mmm… eso no está en tu lista.' : 'Mmm… eso no está en su lista.'); }
+      if (best.n == null) { G.tries++; return say(G.lv === 'ks3' ? '¿Cuánto quieres? Mira tu lista.' : '¿Cuánto le pongo? Mire su lista.'); }
+      if (Math.abs(best.n - l.n) > .01) { G.tries++; return say(G.lv === 'ks3' ? '¿Seguro? Mira tu lista otra vez.' : '¿Seguro? Mire su lista otra vez.'); }
+      l.done = true; G.stats.orders++; if (G.tries === 0) G.stats.first++; G.tries = 0; dropInBasket(l.item);
+      const polite = best.please ? (G.lv === 'ks3' ? '¡Qué educado! ' : '¡Muy amable! ') : '';
+      const left = G.list.filter(x => !x.done).length;
+      G.phase = left ? 'order' : 'more';
+      draw(); say(`${polite}Muy bien, ${orderEs(l.item, l.n)}. ¿Algo más?`);
+      msg(left ? 'Understood! Order the next thing on your list.' : 'Everything is in your basket. She is asking if you want anything else.', 'ok');
+      return;
+    }
+    if (best.no) {
+      if (G.phase === 'order') { G.tries++; return say(G.lv === 'ks3' ? '¡Pero todavía tienes cosas en tu lista!' : '¡Pero todavía tiene cosas en su lista!'); }
+      G.phase = 'pay'; G.tries = 0; draw(); say(`Vale. Son ${priceEs(G.total)}, por favor.`); msg('Listen to the total, then pay with the right money.', ''); return;
+    }
+    G.tries++; say(LV[G.lv].sorry); msg('Tip: say the amount and the food, for example “un kilo de…”.', 'no');
+  }
+}
+function payHTML() {
+  const M = [[2000, '20 €', 'note20'], [1000, '10 €', 'note10'], [500, '5 €', 'note5'], [200, '2 €', 'coin bi'], [100, '1 €', 'coin bi'], [50, '50 c', 'coin'], [20, '20 c', 'coin'], [10, '10 c', 'coin'], [5, '5 c', 'coin cu']];
+  return `<div class="money">${M.map(([v, t, c]) => `<button class="${c}" data-m="${v}" aria-label="Add ${t}">${t}</button>`).join('')}</div>
+    <div class="tray" id="tray"></div><div class="sum"><span>En la bandeja: <b id="sumV">0 €</b></span><button class="go" id="payB">Pagar</button></div>`;
+}
+function wirePay() {
+  const up = () => { const s = G.tray.reduce((a, b) => a + b, 0); $('sumV').textContent = euro(s); $('tray').innerHTML = G.tray.length ? G.tray.map((v, i) => `<span data-r="${i}" title="Remove">${euro(v)} ✕</span>`).join('') : '<em>Tap coins and notes to add them. Tap one here to take it back.</em>'; $('tray').querySelectorAll('[data-r]').forEach(s => s.onclick = () => { G.tray.splice(+s.dataset.r, 1); up(); }); };
+  panel.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { G.tray.push(+b.dataset.m); clink(); up(); });
+  $('payB').onclick = () => {
+    const s = G.tray.reduce((a, b) => a + b, 0);
+    if (s === G.total) { G.stats.pays++; if (G.tries === 0) G.stats.payFirst++; G.phase = 'done'; say('¡Gracias! ¡Hasta luego!'); msg('¡Perfecto! Next customer coming…', 'ok'); $('payB').disabled = true; setTimeout(nextCustomer, 2600); }
+    else { G.tries++; say(s < G.total ? `No es suficiente. Son ${priceEs(G.total)}.` : `Es demasiado. Son ${priceEs(G.total)}.`); msg(s < G.total ? 'Not enough. Listen again.' : 'Too much. Pay the exact amount.', 'no'); }
+  };
+  up();
+}
+function finish() {
+  G.phase = 'idle'; document.body.classList.add('ended');
+  const s = G.stats;
+  $('endList').innerHTML = `<li><span>Orders understood first time</span><b>${s.first} / ${s.orders}</b></li><li><span>Times you said <i>por favor</i></span><b>${s.please}</b></li><li><span>Paid the right amount first time</span><b>${s.payFirst} / ${s.pays}</b></li><li><span>Hints used</span><b>${s.hints}</b></li>`;
+  $('end').classList.remove('hide'); speak('¡Hasta mañana!');
+}
+$('again').onclick = () => { $('end').classList.add('hide'); document.body.classList.remove('closed', 'ended'); document.body.classList.add('intro'); $('title').classList.remove('hide'); };
+document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => start(b.dataset.level));
+
+/* ============ speech in and out ============ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+function listen() {
+  if (listening) { rec && rec.stop(); return; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel(); talking = 0;
+  rec = new SR(); rec.lang = 'es-ES'; rec.interimResults = true; rec.maxAlternatives = 3; rec.continuous = false;
+  let final = false;
+  rec.onresult = e => { const r = e.results[e.results.length - 1], alts = [...r].map(a => a.transcript); const lv = $('live'); if (lv) { lv.classList.remove('hide'); lv.textContent = alts[0] + '…'; } if (r.isFinal) { final = true; handle(alts); } };
+  rec.onerror = e => { listening = false; uiMic(); msg(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked. Allow it in the browser’s address bar, or type instead.' : e.error === 'no-speech' ? 'No te he oído. Try again, a little closer to the microphone.' : e.error === 'network' ? 'Speech recognition needs an internet connection. You can type instead.' : 'Something went wrong with the microphone. Try again or type.', 'no'); };
+  rec.onend = () => { listening = false; uiMic(); const lv = $('live'); if (lv && !final) lv.classList.add('hide'); };
+  try { rec.start(); listening = true; uiMic(); msg('Te escucho… speak now.'); } catch (e) { msg('Could not start the microphone. Type instead.', 'no'); }
+}
+function stopListen() { if (rec && listening) try { rec.abort(); } catch (e) {} listening = false; uiMic(); }
+function uiMic() { const b = $('micB'); if (!b) return; b.classList.toggle('on', listening); $('micT').textContent = listening ? 'Escuchando… (tap to stop)' : 'Pulsa y habla'; }
+let voices = [];
+function loadVoices() { try { voices = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang)); } catch (e) { voices = []; } }
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+let talking = 0, talkEnd = 0;
+function speak(txt) {
+  talkEnd = performance.now() + 700 + txt.length * 70; // rough mouth timing if the voice gives no events
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'es-ES'; u.rate = LV[G.lv].rate;
+  const v = voices.find(v => v.lang === 'es-ES' && /female|mujer|monica|helena|elvira|lucia|paulina/i.test(v.name)) || voices.find(v => v.lang === 'es-ES') || voices[0]; if (v) u.voice = v;
+  u.onstart = () => { talking = 1; }; u.onend = u.onerror = () => { talking = 0; talkEnd = 0; };
+  speechSynthesis.speak(u);
+}
+let ac; function clink() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 2400 + Math.random() * 600; o.type = 'triangle'; g.gain.setValueAtTime(.08, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .18); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + .2); } catch (e) {} }
+
+/* ============ presenter controls: code 1552 ============ */
+const CODE = '1552'; let typed = '', taps = 0, tapT = 0;
+function openPres() { $('pres').classList.remove('hide'); document.querySelectorAll('[data-lv]').forEach(b => b.classList.toggle('on', b.dataset.lv === G.lv)); }
+addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || !/^\d$/.test(e.key)) return; typed = (typed + e.key).slice(-4); if (typed === CODE) { typed = ''; openPres(); } });
+$('cust').addEventListener('pointerup', () => { const now = Date.now(); taps = now - tapT < 1500 ? taps + 1 : 1; tapT = now; if (taps >= 3) { taps = 0; const v = prompt('Presenter code'); if (v && v.trim() === CODE) openPres(); } });
+$('pX').onclick = () => $('pres').classList.add('hide');
+document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-lv]').forEach(x => x.classList.toggle('on', x === b)); start(b.dataset.lv); });
+$('pSay').onclick = () => { if (document.body.classList.contains('intro')) start(G.lv); if (G.phase === 'order') { const l = G.list.find(x => !x.done); handle([`Quiero ${orderEs(l.item, l.n)}, por favor`]); } else if (G.phase === 'more') handle(['No, nada más, gracias']); else if (G.phase === 'pay') { G.tray = [G.total]; $('payB').click(); } };
+$('pPay').onclick = () => { if (document.body.classList.contains('intro')) start(G.lv); G.list.forEach(l => { if (!l.done) { l.done = true; dropInBasket(l.item); } }); G.phase = 'pay'; draw(); say(`Son ${priceEs(G.total)}, por favor.`); };
+$('pNext').onclick = () => { if (document.body.classList.contains('intro')) return start(G.lv); stopListen(); nextCustomer(); };
+$('sheet').onclick = () => document.body.classList.toggle('closed');
+
+/* ============ loop ============ */
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 60 : 42; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now(), clk = 0, VO = { x: 0, y: 0 };
+const camPos = new T.Vector3(4, 3, 7), camLook = LOOK.clone();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clk += dt;
+  const intro = document.body.classList.contains('intro');
+  const tp = intro ? new T.Vector3(Math.sin(orbit += dt * .1) * 4.5, 2.2 + Math.sin(clk * .3) * .2, 4.6 + Math.cos(orbit) * .8) : CAMP.clone().add(new T.Vector3(Math.sin(clk * .25) * .08, Math.sin(clk * .4) * .03, 0));
+  camPos.lerp(tp, 1 - Math.pow(.05, dt)); camera.position.copy(camPos); camera.lookAt(camLook);
+  const speaking = talking || performance.now() < talkEnd;
+  mouth.scale.y = speaking ? .35 + Math.abs(Math.sin(clk * 14)) * .9 : .35;
+  headG.rotation.z = Math.sin(clk * 1.3) * .04 + (speaking ? Math.sin(clk * 5) * .03 : 0); headG.rotation.x = speaking ? Math.sin(clk * 3.3) * .05 : 0;
+  carmen.rotation.y = Math.sin(clk * .5) * .08;
+  inBasket.forEach(m => { if (m.position.y > m.userData.floor) { m.userData.vy -= 9.8 * dt; m.position.y = Math.max(m.userData.floor, m.position.y + m.userData.vy * dt); } });
+  const mob = innerWidth <= 760, open = !intro && !document.body.classList.contains('closed');
+  const tx = !mob && open ? 222 : 0, ty = mob && open ? panel.getBoundingClientRect().height / 2 - 20 : 0, kk = Math.min(1, dt * 4);
+  VO.x += (tx - VO.x) * kk; VO.y += (ty - VO.y) * kk; camera.setViewOffset(innerWidth, innerHeight, VO.x, VO.y, innerWidth, innerHeight);
+  if (mob) $('sheet').textContent = open ? 'Ocultar' : 'Mostrar';
+  renderer.render(scene, camera);
+}
+setTags('ks3');
+requestAnimationFrame(frame);
+setTimeout(() => $('loading').classList.add('fade'), 200);
+}
+</script>
+</body>
+</html>
