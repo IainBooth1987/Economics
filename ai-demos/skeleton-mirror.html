@@ -808,6 +808,7 @@ function figure(P, t, labels, view, collect) {
   else if (view === 'organs') { PAL = 'x'; ctx.globalAlpha = .35; skeleton(P, t, false); ctx.globalAlpha = 1; L = organs(P, t, labels, collect); }
   else if (view === 'xray') { PAL = 'x'; ctx.shadowColor = 'rgba(127,227,212,.55)'; ctx.shadowBlur = Math.max(4, W / 180); L = skeleton(P, t, labels); }
   else { PAL = 'a'; L = skeleton(P, t, labels); }
+  if (collect && (view === 'skel' || view === 'xray')) boneHot(P, torso(P), head(P));
   ctx.restore();
   if (labels && L.length) { const fr = torso(P); drawLabels(L, fr ? fr.O.x : W / 2); }
 }
@@ -1049,7 +1050,7 @@ function loadThree() {
 }
 async function openOrgan(key, view = 0) {
   modalOpen = true; $('modal').classList.remove('hide');
-  const o = ORG[key];
+  const o = ORG[key]; setTabsFor(key);
   document.querySelectorAll('[data-org]').forEach(b => b.setAttribute('aria-pressed', b.dataset.org === key));
   $('oName').textContent = o.name; $('oSys').textContent = o.sys; $('oLead').textContent = o.lead;
   $('oNums').innerHTML = o.nums.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
@@ -1301,6 +1302,136 @@ function buildLarge() {
 const VIEWS = { heart: [['Heart', buildHeart]], lungs: [['Whole lungs', buildLungs], ['Alveoli close-up', buildAlveoli]], brain: [['Brain', buildBrain]],
   stomach: [['Stomach', buildStomach]], liver: [['Liver', buildLiver]], small: [['Whole organ', buildSmall], ['Villi close-up', buildVilli]], large: [['Large intestine', buildLarge]] };
 
+/* ---------- bone holograms ---------- */
+Object.assign(ORG, {
+  skull: { name: 'Skull', sys: 'Skeletal system · hologram', lead: 'A bony case that protects the brain and holds the eyes, ears and teeth.',
+    nums: [['22', 'bones in the adult skull'], ['1', 'skull bone that moves: the mandible'], ['206', 'bones in the adult skeleton']],
+    facts: ['Protection is one of the main functions of the skeleton. The cranium protects the brain.',
+      'The cranium is made of plates of bone joined at sutures. These are fixed joints that do not move.',
+      'The mandible (lower jaw) is the only skull bone that can move.',
+      'In babies the plates have not yet fused. Soft gaps called fontanelles let the skull change shape at birth and the brain grow.'],
+    note: 'Drag to turn the hologram round.',
+    q: 'What type of joint is a suture, and why is that useful in the skull?', a: 'A fixed (immovable) joint. The bones are locked together, which gives the brain strong, rigid protection.',
+    spec: 'GCSE PE and Biology: the skeleton – functions of the skeleton and types of joint.' },
+  ribs: { name: 'Rib cage', sys: 'Skeletal system · hologram', lead: 'A flexible cage of bone and cartilage that protects the heart and lungs and helps you breathe.',
+    nums: [['12', 'pairs of ribs'], ['7', 'pairs of true ribs'], ['2', 'pairs of floating ribs']],
+    facts: ['True ribs (the top 7 pairs) join the sternum directly with cartilage.', 'False ribs (the next 3 pairs) join the sternum indirectly, through the cartilage of the rib above.',
+      'Floating ribs (the bottom 2 pairs) are not attached at the front at all.', 'It protects the heart and lungs.',
+      'Breathing in: the intercostal muscles between the ribs contract, lifting the ribs up and out. The chest gets bigger, the pressure inside falls and air rushes in.'],
+    note: 'Watch the ribs rise and fall as the hologram breathes.',
+    q: 'Explain how the rib cage helps you breathe in.', a: 'The intercostal muscles contract and pull the ribs up and out. This increases the volume of the chest, so the pressure inside falls below the air pressure outside and air is drawn into the lungs.',
+    spec: 'GCSE PE and Biology: the skeleton and the mechanics of breathing.' },
+  spine: { name: 'Vertebral column', sys: 'Skeletal system · hologram', lead: 'A flexible column of 33 vertebrae that supports the body and protects the spinal cord.',
+    nums: [['33', 'vertebrae'], ['5', 'regions'], ['26', 'separate bones once the lowest ones fuse']],
+    facts: ['Cervical (7): the neck. The top two let the head nod and turn.', 'Thoracic (12): each one joins a pair of ribs.', 'Lumbar (5): the largest vertebrae, because they carry the most body weight.',
+      'Sacrum (5 fused) and coccyx (4 fused) at the base.', 'Discs of cartilage between the vertebrae absorb shock and allow small movements.', 'It protects the spinal cord, part of the central nervous system.'],
+    note: '',
+    q: 'Why are the lumbar vertebrae bigger than the cervical vertebrae?', a: 'The lumbar vertebrae support the weight of the whole upper body, so they need to be larger and stronger.',
+    spec: 'GCSE PE: the structure and functions of the skeleton.' },
+  humerus: { name: 'Humerus', sys: 'Skeletal system · hologram', lead: 'The long bone of the upper arm, with a different type of joint at each end.',
+    nums: [['Ball and socket', 'joint at the shoulder'], ['Hinge', 'joint at the elbow'], ['2', 'muscles of an antagonistic pair: biceps and triceps']],
+    facts: ['At the shoulder the rounded head fits into a shallow socket on the scapula: a ball-and-socket joint that allows movement in almost every direction.',
+      'At the elbow it forms a hinge joint, which allows flexion and extension.', 'The biceps and triceps attach to the arm bones and work as an antagonistic pair.', 'Long bones like the humerus act as levers when muscles pull on them.'],
+    note: '',
+    q: 'Which types of joint are found at each end of the humerus?', a: 'A ball-and-socket joint at the shoulder and a hinge joint at the elbow.',
+    spec: 'GCSE PE: joints and the movements they allow.' },
+  femur: { name: 'Femur', sys: 'Skeletal system · hologram', lead: 'The thigh bone: the longest and strongest bone in the body. This hologram is cut open to show the inside.',
+    nums: [['Longest', 'bone in the body'], ['Ball and socket', 'joint at the hip'], ['Hinge', 'joint at the knee']],
+    facts: ['Compact bone: the hard, dense outer layer that gives strength.', 'Spongy bone at each end is lighter, with spaces that help absorb forces.',
+      'Bone marrow inside makes red blood cells, white blood cells and platelets: blood cell production is a function of the skeleton.', 'Bones also store minerals such as calcium and phosphorus.',
+      'The round head fits into the hip socket (a ball-and-socket joint); at the knee it forms a hinge joint.'],
+    note: 'The yellow core is the bone marrow cavity.',
+    q: 'Name two functions of the skeleton that the femur carries out.', a: 'Any two: support, movement (as a lever), blood cell production (in the marrow), mineral storage.',
+    spec: 'GCSE PE and Biology: the structure and functions of the skeleton.' }
+});
+const BONES = ['skull', 'ribs', 'spine', 'humerus', 'femur'];
+function hMat(col, base = .06) {
+  return new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, fade: { value: 0 }, col: { value: new THREE.Color(col) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 vN;varying vec3 vV;varying float vY;void main(){vec4 w=modelMatrix*vec4(position,1.);vY=w.y;vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float t,fade;uniform vec3 col;varying vec3 vN;varying vec3 vV;varying float vY;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.);float scan=.75+.25*sin(vY*40.-t*5.);float sweep=smoothstep(.0,.08,fract(t*.25)-fract((vY+1.5)/3.))*0.;gl_FragColor=vec4(col*(.55+f*1.3),(${base.toFixed(3)}+f*.75)*scan*fade);}` });
+}
+function holoGroup(parts) { const g = new THREE.Group(), mats = []; parts.forEach(([geo, col, base]) => { const m = hMat(col, base); mats.push(m); g.add(new THREE.Mesh(geo, m)); const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); e.userData.edge = true; g.add(e); }); return { g, mats }; }
+function holoAnim(h, extra) { const t0 = performance.now() / 1000; return t => { const k = Math.min(1, (t - t0) / 1.2); h.mats.forEach(m => { m.uniforms.t.value = t; m.uniforms.fade.value = k; }); h.g.traverse(o => { if (o.userData.edge) o.material.opacity = .28 * k; }); extra?.(t); }; }
+const CY = '#7ff3ff', MAR = '#ffd24a';
+const lathe = (pts, seg = 40, a0 = 0, al = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, a0, al);
+function holoLongBone(len, rShaft, head, cut) {
+  const parts = [], H = len / 2, prof = [];
+  for (let i = 0; i <= 24; i++) { const y = -H + i / 24 * len, e = Math.abs(y) / H, r = rShaft * (1 + 1.2 * Math.pow(e, 8) + .15 * e * e); prof.push([r, y]); }
+  parts.push([lathe(prof, 40, cut ? Math.PI : 0, cut ? Math.PI : Math.PI * 2), CY, .05]);
+  if (cut) { parts.push([new THREE.CylinderGeometry(rShaft * .55, rShaft * .55, len * .62, 24, 1, true, Math.PI, Math.PI), MAR, .2]); }
+  return parts;
+}
+function buildFemur() {
+  const parts = holoLongBone(2.6, .13, true, true);
+  const head = new THREE.SphereGeometry(.2, 24, 16).translate(-.33, 1.42, 0), neck = new THREE.CylinderGeometry(.09, .12, .4, 16).rotateZ(-.9).translate(-.17, 1.32, 0), gt = new THREE.SphereGeometry(.15, 16, 12).scale(1, 1.3, 1).translate(.14, 1.33, 0);
+  const c1 = new THREE.SphereGeometry(.2, 20, 14).translate(-.13, -1.36, 0), c2 = new THREE.SphereGeometry(.2, 20, 14).translate(.15, -1.36, 0);
+  parts.push([head, CY], [neck, CY], [gt, CY], [c1, CY], [c2, CY]);
+  // spongy bone at each end
+  const pts = []; for (let i = 0; i < 420; i++) { const top = i % 2, y = (top ? 1 : -1) * (.95 + Math.random() * .4), r = Math.random() * .22; const a = Math.PI + Math.random() * Math.PI; pts.push(Math.cos(a) * r, y, Math.sin(a) * r); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const h = holoGroup(parts); h.g.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xbff8ff, size: .025, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false })));
+  return { g: h.g, labels: [['Head (ball of the hip joint)', V(-.33, 1.6, 0)], ['Compact bone', V(.2, .4, 0)], ['Bone marrow', V(0, -.2, -.05)], ['Spongy bone', V(0, 1.1, -.1)], ['Condyles (knee joint)', V(0, -1.55, 0)]], anim: holoAnim(h), rotY: -.6 };
+}
+function buildHumerus() {
+  const parts = holoLongBone(2.2, .1, true, false);
+  parts.push([new THREE.SphereGeometry(.2, 24, 16).translate(-.08, 1.15, 0), CY], [new THREE.SphereGeometry(.12, 16, 12).translate(.14, 1.08, .06), CY]);
+  parts.push([new THREE.CylinderGeometry(.12, .12, .42, 20).rotateZ(Math.PI / 2).translate(0, -1.14, 0), CY]);
+  // the scapula socket and forearm bones as ghosts to show the joints
+  parts.push([new THREE.SphereGeometry(.26, 20, 12, 0, Math.PI * 2, 0, Math.PI * .4).rotateZ(Math.PI * .7).translate(-.28, 1.27, 0), '#ff9ad8', .02]);
+  parts.push([new THREE.CylinderGeometry(.06, .07, 1.5, 12).translate(-.08, -1.95, 0), '#ff9ad8', .02], [new THREE.CylinderGeometry(.05, .06, 1.5, 12).translate(.12, -1.95, 0), '#ff9ad8', .02]);
+  const h = holoGroup(parts);
+  return { g: h.g, labels: [['Head: ball-and-socket joint at the shoulder', V(-.15, 1.4, 0)], ['Shaft', V(.12, .2, 0)], ['Hinge joint at the elbow', V(0, -1.2, .1)], ['Radius and ulna', V(.1, -2.2, 0)]], anim: holoAnim(h), rotY: .4 };
+}
+function buildSkull() {
+  const cr = new THREE.SphereGeometry(1, 40, 28); { const p = cr.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); x *= .82; z *= 1.02; if (y < -.2) { y = -.2 + (y + .2) * .6; } if (z > .3 && y < .15) { z -= (.15 - y) * .35; } p.setXYZ(i, x, y, z); } cr.computeVertexNormals(); }
+  const parts = [[cr, CY, .04]];
+  for (const s of [-1, 1]) parts.push([new THREE.TorusGeometry(.17, .035, 10, 24).translate(s * .27, -.1, .74), CY], [new THREE.SphereGeometry(.14, 14, 10).scale(1, 1, .4).translate(s * .27, -.1, .72), '#ff9ad8', .1]);
+  parts.push([new THREE.ConeGeometry(.09, .22, 3).rotateX(Math.PI).translate(0, -.34, .78), CY]);
+  const jaw = new THREE.TorusGeometry(.5, .11, 10, 30, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI).scale(1, 1, 1.15).translate(0, -.7, .33); parts.push([jaw, '#ffd24a', .06]);
+  for (let i = 0; i < 8; i++) parts.push([new THREE.BoxGeometry(.06, .08, .05).translate(-.24 + i * .068, -.55, .74 - Math.abs(i - 3.5) * .02), CY]);
+  // sutures
+  const sut = []; for (let i = 0; i <= 60; i++) { const a = -Math.PI / 2 + i / 60 * Math.PI, zig = (i % 2 ? .025 : -.025); sut.push(new THREE.Vector3((.02 + zig) * 1, Math.sin(a + Math.PI / 2) * 1.0, Math.cos(a + Math.PI / 2) * 1.02)); }
+  const h = holoGroup(parts);
+  h.g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(sut.filter(v => v.y > .1)), new THREE.LineBasicMaterial({ color: 0xffd24a, transparent: true, opacity: .9, blending: THREE.AdditiveBlending })));
+  const jawG = h.g.children.find(m => m.geometry === jaw);
+  return { g: h.g, labels: [['Cranium', V(0, .85, .2)], ['Suture (fixed joint)', V(0, .95, -.2)], ['Eye socket (orbit)', V(.27, -.1, .76)], ['Mandible: the only skull bone that moves', V(0, -.85, .8)]], anim: holoAnim(h), rotY: .5 };
+}
+function buildRibs() {
+  const parts = [], ribs = [];
+  parts.push([new THREE.BoxGeometry(.2, 1.5, .08).translate(0, .15, .95), CY]);
+  for (let i = 0; i < 12; i++) parts.push([new THREE.CylinderGeometry(.09, .09, .1, 12).translate(0, .95 - i * .17, -.75), CY]);
+  for (let i = 0; i < 12; i++) for (const s of [-1, 1]) {
+    const y = .9 - i * .17, w = .55 + Math.sin(Math.min(1, (i + 2) / 8) * Math.PI / 2) * .45, depth = .85, front = i < 7 ? [s * .1, y - .25 - i * .02, .93] : i < 10 ? [s * (.25 + (i - 6) * .05), y - .3, .85] : [s * w * .85, y - .2, .1];
+    const pts = [[s * .08, y, -.75], [s * w * .7, y + .02, -.55], [s * w, y - .08, 0], [s * w * .8, y - .18, .55]]; if (i < 10) pts.push(front); else pts[3] = front;
+    const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+    const geo = new THREE.TubeGeometry(curve, 30, .035, 6, false); parts.push([geo, i < 7 ? CY : i < 10 ? '#9ad0ff' : '#ff9ad8', .08]); ribs.push(parts.length - 1);
+  }
+  const h = holoGroup(parts), meshes = h.g.children.filter(o => !o.userData.edge);
+  const ribMeshes = ribs.map(i => meshes[i]);
+  const anim = holoAnim(h, t => { const b = (Math.sin(t * 1.3) + 1) / 2; ribMeshes.forEach((m, j) => { m.rotation.x = -b * .05; m.scale.x = 1 + b * .04; }); });
+  return { g: h.g, labels: [['Sternum', V(0, .8, 1)], ['True ribs (pairs 1–7)', V(.9, .4, .3)], ['False ribs (pairs 8–10)', V(-.95, -.5, .4)], ['Floating ribs (pairs 11–12)', V(.8, -.95, .1)], ['Thoracic vertebrae', V(0, .2, -.85)]], anim, rotY: .6 };
+}
+function buildSpine() {
+  const parts = [], seq = [...Array(7).fill('c'), ...Array(12).fill('t'), ...Array(5).fill('l')];
+  let y = 1.9; const xz = yy => Math.sin((yy + 1.9) * 1.6) * .12;
+  seq.forEach((k, i) => { const r = k === 'c' ? .09 : k === 't' ? .12 : .17, h = k === 'c' ? .07 : k === 't' ? .09 : .12; parts.push([new THREE.CylinderGeometry(r, r, h, 16).translate(0, y, xz(y)), k === 'c' ? '#9ad0ff' : k === 't' ? CY : '#ffd24a']);
+    parts.push([new THREE.ConeGeometry(.04, .14, 6).rotateX(-Math.PI / 2.3).translate(0, y - .02, xz(y) - r - .06), CY, .02]);
+    y -= h; parts.push([new THREE.CylinderGeometry(r * .9, r * .9, .035, 16).translate(0, y, xz(y)), '#ff9ad8', .2]); y -= .035; });
+  parts.push([new THREE.ConeGeometry(.2, .45, 4).rotateX(Math.PI).scale(1.2, 1, .6).translate(0, y - .22, xz(y)), '#c9a0ff'], [new THREE.ConeGeometry(.06, .16, 4).rotateX(Math.PI).translate(0, y - .52, xz(y) + .03), '#c9a0ff']);
+  const h = holoGroup(parts);
+  return { g: h.g, labels: [['Cervical (7)', V(.15, 1.65, 0)], ['Thoracic (12)', V(.2, .9, 0)], ['Lumbar (5)', V(.25, -.15, 0)], ['Sacrum and coccyx (fused)', V(.2, -.7, 0)], ['Intervertebral discs', V(-.2, .25, 0)]], anim: holoAnim(h), rotY: 1.2 };
+}
+Object.assign(VIEWS, { skull: [['Skull', buildSkull]], ribs: [['Rib cage', buildRibs]], spine: [['Vertebral column', buildSpine]], humerus: [['Humerus', buildHumerus]], femur: [['Femur (cut open)', buildFemur]] });
+function setTabsFor(key) {
+  const list = BONES.includes(key) ? BONES : ORDER;
+  $('tabs').innerHTML = list.map(k => `<button data-org="${k}" aria-pressed="false">${ORG[k].name}</button>`).join('');
+}
+function boneHot(P, fr, hd) {
+  if (hd) hot.push({ k: 'skull', p: hd.toS(0, -.25), r: hd.hw * .75 });
+  if (fr) { hot.push({ k: 'ribs', p: fr.F(0, .3), r: fr.S * .42 }); hot.push({ k: 'spine', p: fr.F(0, .78), r: fr.S * .2 }); }
+  for (const [a, b, k] of [[11, 13, 'humerus'], [12, 14, 'humerus'], [23, 25, 'femur'], [24, 26, 'femur']]) if (vis(P[a], .4) && vis(P[b], .4)) hot.push({ k, p: { x: (P[a].x + P[b].x) / 2, y: (P[a].y + P[b].y) / 2 }, r: dist(P[a], P[b]) * .4 });
+}
+
 $('vviews').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) show3D(V3.key, +b.dataset.v); });
 $('vlab').addEventListener('click', () => { V3.labels = !V3.labels; $('vlab').setAttribute('aria-pressed', V3.labels); });
 $('vsee').addEventListener('click', () => { V3.see = !V3.see; $('vsee').setAttribute('aria-pressed', V3.see); const m = V3.built?.see; if (m) { m.opacity = V3.see ? .42 : 1; m.depthWrite = !V3.see; m.needsUpdate = true; } });
@@ -1315,13 +1446,14 @@ function canvasPoint(e) {
   return { x: (e.clientX - r.left - ox) / s, y: (e.clientY - r.top - oy) / s };
 }
 const hotAt = p => { let best = null, bd = Infinity; for (const h of hot) { const d = dist(h.p, p); if (d < h.r && d < bd) { best = h; bd = d; } } return best; };
-cv.addEventListener('click', e => { if (S.view !== 'organs') return; const h = hotAt(canvasPoint(e)); if (h) openOrgan(h.k); });
-cv.addEventListener('pointermove', e => { cv.style.cursor = S.view === 'organs' && hotAt(canvasPoint(e)) ? 'pointer' : ''; });
+const clickable = () => S.view === 'organs' || S.view === 'skel' || S.view === 'xray';
+cv.addEventListener('click', e => { if (!clickable()) return; const h = hotAt(canvasPoint(e)); if (h) openOrgan(h.k); });
+cv.addEventListener('pointermove', e => { cv.style.cursor = clickable() && hotAt(canvasPoint(e)) ? 'pointer' : ''; });
 
 /* ---------- controls ---------- */
 function setView(v) {
   S.view = v; document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
-  $('sub').textContent = v === 'organs' ? 'Click an organ for a 3D close-up' : 'Biology · live pose tracking on this laptop';
+  $('sub').textContent = v === 'organs' ? 'Click an organ for a 3D close-up' : v === 'skel' || v === 'xray' ? 'Click a bone to raise it as a hologram' : 'Biology · live pose tracking on this laptop';
 }
 function toggle(key, id) { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); }
 function full() { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); }
